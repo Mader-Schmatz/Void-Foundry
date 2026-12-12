@@ -4,8 +4,8 @@ import { RESOURCE_IDS, type FieldState, type GameState, type ResourceId, type Se
 import { SAVE_VERSION, migrate } from "./migrations";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV5 {
-  version: 5;
+interface SaveV6 {
+  version: 6;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -17,11 +17,13 @@ interface SaveV5 {
   systemSeed: number;
   fields: FieldState;
   story: StoryState;
+  structures: Record<string, number>;
+  upgrades: string[];
 }
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV5 = {
+  const save: SaveV6 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -33,6 +35,8 @@ export function serialize(state: GameState, savedAt: number): string {
     systemSeed: state.systemSeed,
     fields: state.fields,
     story: state.story,
+    structures: state.structures,
+    upgrades: state.upgrades,
   };
   return JSON.stringify(save);
 }
@@ -78,10 +82,22 @@ export function deserialize(json: string): GameState {
     systemSeed: parseSeed(save.systemSeed),
     fields: parseFields(save.fields),
     story: parseStory(save.story),
+    structures: parseLevels(save.structures),
+    upgrades: strings(save.upgrades),
   };
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+function parseLevels(value: unknown): Record<string, number> {
+  if (!isRecord(value)) throw new Error("Invalid structures");
+  const out: Record<string, number> = {};
+  for (const [id, level] of Object.entries(value)) {
+    if (typeof level !== "number" || !Number.isInteger(level) || level < 0) throw new Error(`Invalid level for ${id}`);
+    out[id] = level;
+  }
+  return out;
+}
 
 function parseFields(value: unknown): FieldState {
   if (!isRecord(value)) throw new Error("Invalid fields");

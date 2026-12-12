@@ -3,5 +3,6 @@ import { claudeBalance } from "./balance";
 import { fields } from "./fields";
 import { generators } from "./generators";
 import { story } from "./story";
+import { structures, upgrades } from "./structures";
 
-export const rules: GameRules = { generators, fields, story, claude: claudeBalance };
+export const rules: GameRules = { generators, fields, story, structures, upgrades, claude: claudeBalance };

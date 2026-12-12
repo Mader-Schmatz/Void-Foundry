@@ -6,7 +6,7 @@ const v1 = readFileSync(new URL("./fixtures/saves/v1.json", import.meta.url), "u
 
 describe("savegame", () => {
   it("round-trips the current format with Decimal strings", () => {
-    const s = { ...newGame(1000, 0), resources: { ore: D("1.5e300"), metal: D(2), crystals: D(0), computeCores: D(3) }, generators: { miningDrone: 4 } };
+    const s = { ...newGame(1000, 0), resources: { ore: D("1.5e300"), metal: D(2), crystals: D(0), credits: D(9), computeCores: D(3) }, generators: { miningDrone: 4 } };
     const json = serialize(s, 2000);
     expect(typeof JSON.parse(json).resources.ore).toBe("string");
     const back = deserialize(json);
@@ -96,5 +96,20 @@ describe("migration v4 -> v5", () => {
     const back = deserialize(serialize(s, 1));
     expect(back.fields).toEqual(s.fields);
     expect(back.story).toEqual(s.story);
+  });
+});
+
+describe("migration v5 -> v6", () => {
+  it("adds empty stations and licences", () => {
+    const s = deserialize(v1);
+    expect(s.structures).toEqual({});
+    expect(s.upgrades).toEqual([]);
+    expect(s.resources.credits.toNumber()).toBe(0);
+  });
+  it("round-trips stations and licences", () => {
+    const s = { ...newGame(0, 0), structures: { nexus: 2 }, upgrades: ["droneFirmware"] };
+    const back = deserialize(serialize(s, 1));
+    expect(back.structures).toEqual({ nexus: 2 });
+    expect(back.upgrades).toEqual(["droneFirmware"]);
   });
 });

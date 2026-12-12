@@ -9,6 +9,7 @@ export interface OfflineReport {
   oreGained: Decimal;
   metalGained: Decimal;
   crystalsGained: Decimal;
+  creditsGained: Decimal;
 }
 
 /** Catches the state up to nowMs, respecting the offline cap. */
@@ -26,8 +27,9 @@ export function catchUp(
       elapsedMs,
       // Net values: ore used by refineries is not counted as gained.
       oreGained: advanced.resources.ore.sub(state.resources.ore).max(0),
-      metalGained: advanced.resources.metal.sub(state.resources.metal),
-      crystalsGained: advanced.resources.crystals.sub(state.resources.crystals),
+      metalGained: advanced.resources.metal.sub(state.resources.metal).max(0),
+      crystalsGained: advanced.resources.crystals.sub(state.resources.crystals).max(0),
+      creditsGained: advanced.resources.credits.sub(state.resources.credits),
     },
   };
 }

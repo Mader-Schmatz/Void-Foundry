@@ -46,8 +46,11 @@ export function App() {
         <div className="hud-block">
           <div className="system-name">{t("map.system", { name: system.name })}</div>
           <Res label={t("resource.ore")} value={formatNumber(state.resources.ore)} rate={r.ore - r.oreUse} />
-          {state.stats.producedMetal.gt(0) || r.metal > 0 ? <Res label={t("resource.metal")} value={formatNumber(state.resources.metal)} rate={r.metal} /> : null}
-          {state.resources.crystals.gt(0) ? <Res label={t("resource.crystals")} value={formatNumber(state.resources.crystals)} rate={r.crystals} /> : null}
+          {state.stats.producedMetal.gt(0) || r.metal > 0 ? <Res label={t("resource.metal")} value={formatNumber(state.resources.metal)} rate={r.metal - (r.trade.find((x) => x.resource === "metal")?.rate ?? 0)} /> : null}
+          {state.resources.crystals.gt(0) ? <Res label={t("resource.crystals")} value={formatNumber(state.resources.crystals)} rate={r.crystals - (r.trade.find((x) => x.resource === "crystals")?.rate ?? 0)} /> : null}
+          {r.trade.length > 0 || state.resources.credits.gt(0) ? (
+            <Res label={t("resource.credits")} value={formatNumber(state.resources.credits)} rate={r.trade.reduce((sum, x) => sum + x.rate * x.price, 0)} />
+          ) : null}
           {r.energy.supply > 0 || r.energy.demand > 0 ? (
             <div className="res">
               <span className="label">{t("resource.energy")}</span>
@@ -104,6 +107,7 @@ export function App() {
             <p>{t("offline.body", { duration: formatDuration(offline.elapsedMs), ore: formatNumber(offline.oreGained) })}</p>
             {offline.metalGained.gt(0) && <p>{t("offline.metal", { value: formatNumber(offline.metalGained) })}</p>}
             {offline.crystalsGained.gt(0) && <p>{t("offline.crystals", { value: formatNumber(offline.crystalsGained) })}</p>}
+            {offline.creditsGained.gt(0) && <p>{t("offline.credits", { value: formatNumber(offline.creditsGained) })}</p>}
             <button onClick={dismissOffline}>{t("offline.ok")}</button>
           </div>
         </div>

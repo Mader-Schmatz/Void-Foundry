@@ -19,6 +19,21 @@ function stepChunk(state: GameState, dt: number, rules: GameRules): GameState {
   const metalGain = r.metal * seconds * share;
   const crystalGain = r.crystals * seconds;
 
+  // Trade stations sell what is in stock after production; never more than there is.
+  const stock: Record<string, number> = {
+    ore: state.resources.ore.toNumber() + oreGain - oreUsed,
+    metal: state.resources.metal.toNumber() + metalGain,
+    crystals: state.resources.crystals.toNumber() + crystalGain,
+  };
+  const sold: Record<string, number> = { ore: 0, metal: 0, crystals: 0 };
+  let creditGain = 0;
+  for (const tr of r.trade) {
+    const avail = Math.max(0, (stock[tr.resource] ?? 0) - (sold[tr.resource] ?? 0));
+    const amount = Math.min(avail, tr.rate * seconds);
+    sold[tr.resource] = (sold[tr.resource] ?? 0) + amount;
+    creditGain += amount * tr.price;
+  }
+
   let fields = state.fields;
   const end = state.lastTickAt + dt;
   if (fields.scouting && end >= fields.scouting.doneAt) {
@@ -31,9 +46,10 @@ function stepChunk(state: GameState, dt: number, rules: GameRules): GameState {
     lastTickAt: end,
     resources: {
       ...state.resources,
-      ore: state.resources.ore.add(oreGain - oreUsed).max(0),
-      metal: state.resources.metal.add(metalGain),
-      crystals: state.resources.crystals.add(crystalGain),
+      ore: state.resources.ore.add(oreGain - oreUsed - (sold.ore ?? 0)).max(0),
+      metal: state.resources.metal.add(metalGain - (sold.metal ?? 0)).max(0),
+      crystals: state.resources.crystals.add(crystalGain - (sold.crystals ?? 0)).max(0),
+      credits: state.resources.credits.add(creditGain),
     },
     stats: {
       producedOre: state.stats.producedOre.add(oreGain),
@@ -80,7 +96,7 @@ export function buyGenerator(state: GameState, def: GeneratorDef): GameState {
 export function newGame(nowMs: number, startingOre: number, systemSeed = hashSeed(nowMs), firstField = "alpha"): GameState {
   return {
     lastTickAt: nowMs,
-    resources: { ore: D(startingOre), metal: D(0), crystals: D(0), computeCores: D(0) },
+    resources: { ore: D(startingOre), metal: D(0), crystals: D(0), credits: D(0), computeCores: D(0) },
     generators: {},
     stats: { producedOre: D(0), producedMetal: D(0) },
     claude: emptyClaudeState(),
@@ -88,5 +104,7 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     systemSeed,
     fields: { scouted: [firstField], active: firstField, scouting: null },
     story: { introSeen: false, log: [], read: 0 },
+    structures: {},
+    upgrades: [],
   };
 }

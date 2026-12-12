@@ -66,3 +66,4 @@ button.has-unread { border-color: #8a7440; color: #e6d39c; }
 .log-entry.from-aurex strong { color: #d9c38a; }
 .modal-box.intro { max-width: 440px; line-height: 1.5; }
 .modal-box.intro h2 { color: #d9c38a; }
+h2.section { margin-top: 16px; }

@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, Sprite, Text, type FederatedPointerEvent, type Texture } from "pixi.js";
-import { beltRotation, createRng, planetPosition, type FieldDef, type GameState, type PlanetDef, type SystemDef } from "../../core";
+import { beltRotation, createRng, planetPosition, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
 import { t } from "../../content/i18n";
 import { hex, radialTexture, shade } from "./textures";
 
@@ -48,6 +48,10 @@ export class SolarSystemMap {
   private fieldKey = "";
   private selectionKey = "";
   private drones = new Container();
+  private stations = new Container();
+  private nexus = new Container();
+  private shuttles = new Container();
+  private stationKey = "";
   private mode: WindowMode = "focused";
   private startAngle = 0;
   private selection = new Graphics();
@@ -60,6 +64,7 @@ export class SolarSystemMap {
   constructor(
     private system: SystemDef,
     private fields: readonly FieldDef[],
+    private structures: readonly StructureDef[],
     private getState: () => GameState | null,
     private callbacks: MapCallbacks,
   ) {
@@ -83,7 +88,9 @@ export class SolarSystemMap {
     this.buildPlanets();
     this.buildFields();
     this.world.addChild(this.drones);
+    this.world.addChild(this.stations, this.shuttles);
     this.buildShip();
+    this.world.addChild(this.nexus);
     this.world.addChild(this.selection);
 
     // Start with the inner system and the belt in view, slightly towards the ship.
@@ -375,6 +382,104 @@ export class SolarSystemMap {
     }
   }
 
+  /** Space sites in the order stations claim them. */
+  private stationSite(def: StructureDef): { x: number; y: number } | undefined {
+    const spaceDefs = this.structures.filter((s) => s.site === "space");
+    return this.system.spaceSites[spaceDefs.indexOf(def)];
+  }
+
+  private updateStations(state: GameState | null, now: number, z: number): void {
+    if (!state) return;
+    const key = this.structures.map((d) => `${d.id}:${state.structures[d.id] ?? 0}`).join("|");
+    if (key !== this.stationKey) {
+      this.stationKey = key;
+      this.rebuildStations(state);
+    }
+    for (const c of this.stations.children) {
+      const label = c.children[2];
+      if (label) {
+        label.scale.set(1 / z);
+        label.y = 13 / Math.max(z, 1);
+        label.visible = z > 0.35;
+      }
+    }
+    // Nexus rings turn slowly.
+    this.nexus.rotation = (now / 60_000) * 0.6;
+    // Cargo shuttles between Nexus and each trade station.
+    for (const c of this.shuttles.children) c.visible = false;
+    let i = 0;
+    const { x: sx, y: sy } = this.system.start;
+    for (const def of this.structures) {
+      const level = state.structures[def.id] ?? 0;
+      const site = this.stationSite(def);
+      if (level === 0 || !site || def.effect.kind !== "trade") continue;
+      const n = Math.min(level, 4);
+      for (let k = 0; k < n; k++) {
+        const phase = (now / 1000 / 30 + k / n) % 1;
+        const tt = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
+        const ease = tt * tt * (3 - 2 * tt);
+        let dot = this.shuttles.children[i] as Graphics | undefined;
+        if (!dot) {
+          dot = new Graphics().rect(-2.5, -1.5, 5, 3).fill(0xffffff);
+          this.shuttles.addChild(dot);
+        }
+        dot.visible = true;
+        dot.position.set(sx + (site.x - sx) * ease, sy + (site.y - sy) * ease);
+        dot.rotation = Math.atan2(site.y - sy, site.x - sx);
+        dot.scale.set(1 / Math.max(z, 0.6));
+        dot.tint = phase < 0.5 ? 0xd9c38a : 0x9fe3c0;
+        i++;
+      }
+    }
+  }
+
+  private rebuildStations(state: GameState): void {
+    this.nexus.removeChildren().forEach((c) => c.destroy());
+    this.stations.removeChildren().forEach((c) => c.destroy());
+    this.nexus.position.set(this.system.start.x, this.system.start.y);
+
+    const nexusDef = this.structures.find((d) => d.site === "ship");
+    const nexusLevel = nexusDef ? (state.structures[nexusDef.id] ?? 0) : 0;
+    if (nexusLevel > 0) {
+      const g = new Graphics();
+      for (let l = 0; l < nexusLevel; l++) {
+        const r = 14 + l * 6;
+        g.circle(0, 0, r).stroke({ width: 2.2, color: 0x9fb4d8, alpha: 0.75 - l * 0.08 });
+        // Spokes and modules on each ring.
+        const spokes = 3 + l;
+        for (let k = 0; k < spokes; k++) {
+          const a = (k / spokes) * Math.PI * 2 + l * 0.4;
+          g.rect(Math.cos(a) * r - 2, Math.sin(a) * r - 2, 4, 4).fill(0xdfe8f5);
+        }
+      }
+      g.moveTo(-14 - (nexusLevel - 1) * 6, 0).lineTo(14 + (nexusLevel - 1) * 6, 0).stroke({ width: 1, color: 0x9fb4d8, alpha: 0.5 });
+      this.nexus.addChild(g);
+    }
+
+    for (const def of this.structures) {
+      const level = state.structures[def.id] ?? 0;
+      const site = this.stationSite(def);
+      if (level === 0 || !site) continue;
+      const c = new Container();
+      c.position.set(site.x, site.y);
+      const crystal = def.effect.kind === "trade" && def.effect.resource === "crystals";
+      const color = crystal ? 0x9fe3e0 : 0xd9c38a;
+      const glow = new Sprite(radialTexture(64, [[0, `${hex(color)}66`], [1, "rgba(0,0,0,0)"]]));
+      glow.anchor.set(0.5);
+      glow.width = glow.height = 44;
+      glow.blendMode = "add";
+      const body = new Graphics()
+        .poly([0, -9, 8, 0, 0, 9, -8, 0]).stroke({ width: 1.5, color })
+        .rect(-12, -1, 24, 2).fill({ color, alpha: 0.8 })
+        .circle(0, 0, 2.5).fill(0xffffff);
+      const label = new Text({ text: t(def.nameKey), style: { fill: color, fontSize: 11, fontFamily: "Segoe UI, system-ui, sans-serif" } });
+      label.anchor.set(0.5, 0);
+      label.y = 13;
+      c.addChild(glow, body, label);
+      this.stations.addChild(c);
+    }
+  }
+
   private buildShip(): void {
     const ship = new Container();
     const glow = new Sprite(radialTexture(128, [[0, "rgba(120,200,255,0.55)"], [1, "rgba(0,0,0,0)"]]));
@@ -402,6 +507,7 @@ export class SolarSystemMap {
     const state = this.getState();
     this.updateFields(state, now, z);
     this.updateDrones(state, now, z);
+    this.updateStations(state, now, z);
 
     for (const p of this.planets) {
       const pos = planetPosition(p.def, now);

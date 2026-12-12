@@ -38,6 +38,8 @@ export interface SystemDef {
   belt: { inner: number; outer: number; periodMin: number; asteroids: AsteroidDef[] };
   /** Where the player's ship starts: between two planets, at the belt's inner edge. */
   start: { x: number; y: number };
+  /** Free spots in space for stations (trade stations etc.), near the ship. */
+  spaceSites: { x: number; y: number }[];
 }
 
 const SYLLABLES = ["ka", "ve", "lor", "tis", "mar", "on", "dra", "xi", "nu", "sel", "qua", "rin", "tho", "ae", "zen", "or", "ly", "pha"];
@@ -126,7 +128,14 @@ export function generateSystem(seed: number): SystemDef {
 
   const startAngle = rng() * Math.PI * 2;
   const startDist = belt.inner - range(rng, 40, 70);
+  // Drawn last so existing systems keep everything above unchanged.
+  const spaceSites = Array.from({ length: 4 }, (_, i) => {
+    const a = startAngle + (i % 2 === 0 ? 1 : -1) * (0.22 + Math.floor(i / 2) * 0.2) + range(rng, -0.04, 0.04);
+    const d = startDist - range(rng, 30, 70);
+    return { x: Math.cos(a) * d, y: Math.sin(a) * d };
+  });
   return {
+    spaceSites,
     seed,
     name: systemName,
     star,

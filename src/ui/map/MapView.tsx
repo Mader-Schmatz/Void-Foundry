@@ -22,7 +22,7 @@ export function MapView({ system, selectedId, onSelect }: Props) {
 
   useEffect(() => {
     if (!host.current) return;
-    const m = new SolarSystemMap(system, rules.fields, () => useGame.getState().state, { onSelect: (id) => onSelectRef.current(id) });
+    const m = new SolarSystemMap(system, rules.fields, rules.structures, () => useGame.getState().state, { onSelect: (id) => onSelectRef.current(id) });
     map.current = m;
     m.setMode(useGame.getState().windowMode);
     void m.mount(host.current);

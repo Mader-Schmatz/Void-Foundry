@@ -12,6 +12,8 @@ function triggered(state: GameState, t: StoryTrigger): boolean {
       return state.resources[t.resource].gte(t.amount);
     case "scouted":
       return state.fields.scouted.length >= t.count;
+    case "structure":
+      return (state.structures[t.structure] ?? 0) >= t.level;
   }
 }
 

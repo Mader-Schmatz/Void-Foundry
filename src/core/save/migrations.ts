@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 type RawSave = Record<string, unknown>;
 
@@ -22,6 +22,8 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     fields: { scouted: ["alpha"], active: "alpha", scouting: null },
     story: { introSeen: true, log: [], read: 0 },
   }),
+  // v6: stations, trade (credits) and licences.
+  5: (save) => ({ ...save, structures: {}, upgrades: [] }),
 };
 
 export function migrate(save: RawSave): RawSave {

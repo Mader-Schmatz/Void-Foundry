@@ -4,8 +4,11 @@ import {
   applyClaudeEvents,
   buyGenerator,
   catchUp,
+  buildStructure,
+  buyUpgrade,
   checkStory,
   markStoryRead,
+  offlineCapMs,
   setActiveField,
   startSurvey,
   claudeStatus,
@@ -17,7 +20,7 @@ import {
   serialize,
   step,
 } from "../core";
-import type { ActivityState, ClaudeStatus, FieldDef, GameState, GeneratorDef, OfflineReport } from "../core";
+import type { ActivityState, ClaudeStatus, FieldDef, GameState, GeneratorDef, OfflineReport, StructureDef, UpgradeDef } from "../core";
 import { activityBalance, balance } from "../content/balance";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -36,6 +39,8 @@ interface GameStore {
   dismissOffline: () => void;
   setNotifyWhenWaiting: (on: boolean) => void;
   survey: (field: FieldDef) => void;
+  build: (def: StructureDef) => void;
+  license: (def: UpgradeDef) => void;
   selectField: (id: string) => void;
   readStory: () => void;
 }
@@ -53,6 +58,14 @@ export const useGame = create<GameStore>((set, get) => ({
     if (s) set({ state: buyGenerator(s, def) });
   },
   dismissOffline: () => set({ offline: null }),
+  build: (def) => {
+    const s = get().state;
+    if (s) set({ state: buildStructure(s, def) });
+  },
+  license: (def) => {
+    const s = get().state;
+    if (s) set({ state: buyUpgrade(s, def) });
+  },
   survey: (field) => {
     const s = get().state;
     if (s) set({ state: startSurvey(s, field, Date.now()) });
@@ -100,7 +113,7 @@ export async function startGame(): Promise<void> {
   let state = loaded.state ?? newGame(now, balance.startingOre);
   let offline: OfflineReport | null = null;
   if (loaded.state) {
-    const caught = catchUp(state, now, balance.offlineCapMs, rules);
+    const caught = catchUp(state, now, offlineCapMs(state, rules, balance.offlineCapMs), rules);
     state = caught.state;
     if (caught.report.elapsedMs >= balance.offlinePopupMinMs) offline = caught.report;
   }
@@ -116,7 +129,7 @@ export async function startGame(): Promise<void> {
       const t = Date.now();
       const dt = t - s.lastTickAt;
       // Clock jump while running: same clamping as offline progress.
-      const next = dt > balance.offlineCapMs || dt < 0 ? catchUp(s, t, balance.offlineCapMs, rules).state : step(s, dt, rules);
+      const next = dt > offlineCapMs(s, rules, balance.offlineCapMs) || dt < 0 ? catchUp(s, t, offlineCapMs(s, rules, balance.offlineCapMs), rules).state : step(s, dt, rules);
       useGame.setState({ state: checkStory(rollClaudeDay(next, localDay(t), rules.claude), rules.story, t) });
     }
     setTimeout(tick, tickDelay[useGame.getState().windowMode]);

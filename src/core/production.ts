@@ -1,10 +1,34 @@
 import { claudeBoost } from "./claude";
 import { D, type Decimal } from "./decimal";
-import type { FieldDef, GameRules, GameState, GeneratorDef } from "./types";
+import type { FieldDef, GameRules, GameState, GeneratorDef, Requirement, UpgradeTarget } from "./types";
 
-/** Global production multiplier: 1 + today's Claude boost. Later also upgrades and prestige. */
+/** Global production multiplier: 1 + today's Claude boost + station bonuses. */
 export function productionMultiplier(state: GameState, rules: GameRules): number {
-  return 1 + claudeBoost(state.claude, rules.claude);
+  let bonus = claudeBoost(state.claude, rules.claude);
+  for (const def of rules.structures) {
+    const level = state.structures[def.id] ?? 0;
+    if (level > 0 && def.effect.kind === "productionBonus") bonus += def.effect.perLevel * level;
+  }
+  return 1 + bonus;
+}
+
+/** Product of bought upgrade multipliers for one target. */
+export function upgradeMultiplier(state: GameState, rules: GameRules, target: UpgradeTarget): number {
+  let m = 1;
+  for (const u of rules.upgrades) if (u.effect.kind === "multiplier" && u.effect.target === target && state.upgrades.includes(u.id)) m *= u.effect.value;
+  return m;
+}
+
+export function meetsRequirement(state: GameState, req: Requirement | undefined): boolean {
+  if (!req) return true;
+  switch (req.kind) {
+    case "structure":
+      return (state.structures[req.structure] ?? 0) >= req.level;
+    case "produced":
+      return (req.resource === "ore" ? state.stats.producedOre : state.stats.producedMetal).gte(req.amount);
+    case "generator":
+      return (state.generators[req.generator] ?? 0) >= req.count;
+  }
 }
 
 export function activeField(state: GameState, rules: GameRules): FieldDef | undefined {
@@ -34,6 +58,8 @@ export interface Rates {
   ore: number;
   metal: number;
   crystals: number;
+  /** Metal (or other goods) trade stations want to sell per second, and credits per unit. */
+  trade: { resource: string; rate: number; price: number }[];
   /** Ore that converters would like to use per second (at current efficiency). */
   oreUse: number;
   energy: EnergyBalance;
@@ -44,22 +70,32 @@ export function rates(state: GameState, rules: GameRules): Rates {
   const mult = productionMultiplier(state, rules);
   const field = activeField(state, rules);
   const energy = energyBalance(state, rules);
-  const r: Rates = { ore: 0, metal: 0, crystals: 0, oreUse: 0, energy };
+  const r: Rates = { ore: 0, metal: 0, crystals: 0, oreUse: 0, energy, trade: [] };
+  const oreM = mult * upgradeMultiplier(state, rules, "ore");
+  const metalM = mult * upgradeMultiplier(state, rules, "metal");
+  const crystalM = mult * upgradeMultiplier(state, rules, "crystals");
+  const creditM = upgradeMultiplier(state, rules, "credits");
   for (const def of rules.generators) {
     const owned = state.generators[def.id] ?? 0;
     if (owned === 0) continue;
     const eff = def.energy && def.energy < 0 ? energy.efficiency : 1;
     if (def.mining) {
-      r.ore += (def.produces?.rate ?? 0) * owned * mult * (field?.oreMultiplier ?? 1);
-      r.crystals += owned * (field?.crystalRate ?? 0) * mult;
+      r.ore += (def.produces?.rate ?? 0) * owned * oreM * (field?.oreMultiplier ?? 1);
+      r.crystals += owned * (field?.crystalRate ?? 0) * crystalM;
     } else if (def.consumes && def.produces) {
       r.oreUse += def.consumes.rate * owned * eff;
-      if (def.produces.resource === "metal") r.metal += def.produces.rate * owned * eff * mult;
+      if (def.produces.resource === "metal") r.metal += def.produces.rate * owned * eff * metalM;
     } else if (def.produces) {
-      const amount = def.produces.rate * owned * eff * mult;
-      if (def.produces.resource === "ore") r.ore += amount;
-      if (def.produces.resource === "metal") r.metal += amount;
-      if (def.produces.resource === "crystals") r.crystals += amount;
+      const base = def.produces.rate * owned * eff;
+      if (def.produces.resource === "ore") r.ore += base * oreM;
+      if (def.produces.resource === "metal") r.metal += base * metalM;
+      if (def.produces.resource === "crystals") r.crystals += base * crystalM;
+    }
+  }
+  for (const def of rules.structures) {
+    const level = state.structures[def.id] ?? 0;
+    if (level > 0 && def.effect.kind === "trade") {
+      r.trade.push({ resource: def.effect.resource, rate: def.effect.ratePerLevel * level, price: def.effect.price * creditM });
     }
   }
   return r;
@@ -71,4 +107,11 @@ export function generatorCost(def: GeneratorDef, owned: number): Decimal {
 
 export function isUnlocked(state: GameState, def: GeneratorDef): boolean {
   return !def.requires || (state.generators[def.requires.generator] ?? 0) >= def.requires.count;
+}
+
+/** Offline cap including research/licence upgrades. */
+export function offlineCapMs(state: GameState, rules: GameRules, baseMs: number): number {
+  let hours = 0;
+  for (const u of rules.upgrades) if (u.effect.kind === "offlineCap" && state.upgrades.includes(u.id)) hours += u.effect.hours;
+  return baseMs + hours * 3_600_000;
 }

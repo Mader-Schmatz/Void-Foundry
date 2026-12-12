@@ -1,8 +1,8 @@
 import type { ClaudeBalance, ClaudeState } from "./claude";
 import type { Decimal } from "./decimal";
 
-export type ResourceId = "ore" | "metal" | "crystals" | "computeCores";
-export const RESOURCE_IDS: readonly ResourceId[] = ["ore", "metal", "crystals", "computeCores"];
+export type ResourceId = "ore" | "metal" | "crystals" | "credits" | "computeCores";
+export const RESOURCE_IDS: readonly ResourceId[] = ["ore", "metal", "crystals", "credits", "computeCores"];
 export type GeneratorId = string;
 
 export interface GameState {
@@ -21,6 +21,10 @@ export interface GameState {
   systemSeed: number;
   fields: FieldState;
   story: StoryState;
+  /** Level per structure id (0 or missing: not built). */
+  structures: Record<string, number>;
+  /** Bought upgrade ids. */
+  upgrades: string[];
 }
 
 export interface Settings {
@@ -75,12 +79,45 @@ export interface FieldDef {
   survey: { resource: ResourceId; amount: number; minutes: number } | null;
 }
 
+export type Requirement =
+  | { kind: "structure"; structure: string; level: number }
+  | { kind: "produced"; resource: "ore" | "metal"; amount: number }
+  | { kind: "generator"; generator: GeneratorId; count: number };
+
+export interface StructureDef {
+  id: string;
+  nameKey: string;
+  descKey: string;
+  /** Where it appears on the map. */
+  site: "ship" | "space";
+  maxLevel: number;
+  cost: Cost;
+  effect:
+    /** +perLevel to every production multiplier. */
+    | { kind: "productionBonus"; perLevel: number }
+    /** Sells `resource` automatically: rate per level and second, price in credits per unit. */
+    | { kind: "trade"; resource: ResourceId; ratePerLevel: number; price: number };
+  requires?: Requirement;
+}
+
+export type UpgradeTarget = "ore" | "metal" | "crystals" | "credits";
+
+export interface UpgradeDef {
+  id: string;
+  nameKey: string;
+  descKey: string;
+  cost: { resource: ResourceId; amount: number };
+  effect: { kind: "multiplier"; target: UpgradeTarget; value: number } | { kind: "offlineCap"; hours: number };
+  requires?: Requirement;
+}
+
 export type StoryTrigger =
   | { kind: "start" }
   | { kind: "owned"; generator: GeneratorId; count: number }
   | { kind: "produced"; resource: "ore" | "metal"; amount: number }
   | { kind: "resource"; resource: ResourceId; amount: number }
-  | { kind: "scouted"; count: number };
+  | { kind: "scouted"; count: number }
+  | { kind: "structure"; structure: string; level: number };
 
 export interface StoryEntry {
   id: string;
@@ -95,5 +132,7 @@ export interface GameRules {
   generators: readonly GeneratorDef[];
   fields: readonly FieldDef[];
   story: readonly StoryEntry[];
+  structures: readonly StructureDef[];
+  upgrades: readonly UpgradeDef[];
   claude: ClaudeBalance;
 }
