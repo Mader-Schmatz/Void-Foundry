@@ -27,6 +27,8 @@ pub enum ClaudeEvent {
         timestamp: i64,
         role: String,
         stop_reason: Option<String>,
+        /// Folder name of the working directory, e.g. "Void-Foundry".
+        project: Option<String>,
     },
     /// A line from the hook inbox (Stop / Notification).
     #[serde(rename_all = "camelCase")]
@@ -34,6 +36,7 @@ pub enum ClaudeEvent {
         event: String,
         session_id: Option<String>,
         notification_type: Option<String>,
+        project: Option<String>,
         timestamp: i64,
     },
     #[serde(rename_all = "camelCase")]
@@ -130,6 +133,7 @@ impl TranscriptAdapter for V2Adapter {
             timestamp,
             role: kind.unwrap_or_default().to_string(),
             stop_reason: str_at(message, "stop_reason").map(str::to_string),
+            project: str_at(line, "cwd").and_then(project_name),
         });
         if kind != Some("assistant") {
             return;
@@ -167,6 +171,11 @@ impl TranscriptAdapter for V2Adapter {
             }
         }
     }
+}
+
+/// Last path component of a working directory (Windows or Unix separators).
+pub fn project_name(cwd: &str) -> Option<String> {
+    cwd.trim_end_matches(['\\', '/']).rsplit(['\\', '/']).next().filter(|s| !s.is_empty()).map(str::to_string)
 }
 
 pub fn now_ms() -> i64 {
@@ -290,6 +299,13 @@ mod tests {
             serde_json::to_string(&e).unwrap(),
             r#"{"kind":"toolUse","sessionId":"s","toolUseId":"t","name":"Bash","timestamp":1}"#
         );
+    }
+
+    #[test]
+    fn project_name_from_cwd() {
+        assert_eq!(project_name("C:\\Users\\x\\Void-Foundry").as_deref(), Some("Void-Foundry"));
+        assert_eq!(project_name("/home/x/fire-tv/").as_deref(), Some("fire-tv"));
+        assert_eq!(project_name(""), None);
     }
 
     #[test]

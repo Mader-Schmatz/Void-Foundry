@@ -36,6 +36,7 @@ pub fn inbox_line(payload: &str, now_ms: i64) -> String {
         "event": s("hook_event_name").unwrap_or_else(|| "unknown".into()),
         "sessionId": s("session_id"),
         "notificationType": s("notification_type"),
+        "project": s("cwd").and_then(|c| crate::transcripts::parser::project_name(&c)),
         "timestamp": now_ms,
     })
     .to_string()
@@ -269,7 +270,7 @@ mod tests {
     fn inbox_line_drops_message_text() {
         let line = inbox_line(r#"{"hook_event_name":"Notification","session_id":"s","notification_type":"permission_prompt","message":"secret"}"#, 5);
         let v: Value = serde_json::from_str(&line).unwrap();
-        assert_eq!(v, json!({ "event": "Notification", "sessionId": "s", "notificationType": "permission_prompt", "timestamp": 5 }));
+        assert_eq!(v, json!({ "event": "Notification", "sessionId": "s", "notificationType": "permission_prompt", "project": null, "timestamp": 5 }));
         assert!(!inbox_line("garbage", 1).contains("garbage"));
     }
 

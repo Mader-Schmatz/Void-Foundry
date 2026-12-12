@@ -35,3 +35,9 @@ export function markStoryRead(state: GameState): GameState {
 export function unreadCount(state: GameState): number {
   return Math.max(0, state.story.log.length - state.story.read);
 }
+
+/** Marks the next unread entry as read (logbook popups show entries one by one). */
+export function readNextStory(state: GameState): GameState {
+  if (state.story.read >= state.story.log.length) return state.story.introSeen ? state : { ...state, story: { ...state.story, introSeen: true } };
+  return { ...state, story: { ...state.story, introSeen: true, read: state.story.read + 1 } };
+}

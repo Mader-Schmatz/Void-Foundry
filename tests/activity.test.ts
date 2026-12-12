@@ -53,3 +53,18 @@ describe("Claude status", () => {
     expect(claudeStatus(a, 5000 + b.waitingQuietMs, b)).toBe("working");
   });
 });
+
+describe("status per project", () => {
+  it("lists working and waiting projects separately, waiting first", async () => {
+    const { projectStatuses } = await import("../src/core");
+    const a = applyActivity(emptyActivity(), [
+      { kind: "activity", sessionId: "s1", timestamp: 1000, role: "assistant", stopReason: "tool_use", project: "Void-Foundry" },
+      { kind: "activity", sessionId: "s2", timestamp: 1000, role: "assistant", stopReason: "end_turn", project: "Fire-TV-Cube" },
+      { kind: "hook", event: "Stop", sessionId: "s2", notificationType: null, timestamp: 1100, project: "Fire-TV-Cube" },
+    ]);
+    expect(projectStatuses(a, 1200, b)).toEqual([
+      { project: "Fire-TV-Cube", status: "waiting" },
+      { project: "Void-Foundry", status: "working" },
+    ]);
+  });
+});

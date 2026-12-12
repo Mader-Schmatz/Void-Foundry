@@ -66,7 +66,7 @@ describe("migration v2 -> v3", () => {
     expect(s.settings.notifyWhenWaiting).toBe(false);
   });
   it("stores the toast setting", () => {
-    const s = { ...newGame(0, 0), settings: { notifyWhenWaiting: true } };
+    const s = { ...newGame(0, 0), settings: { notifyWhenWaiting: true, maxFps: 60, throttleBackground: false } };
     expect(deserialize(serialize(s, 1)).settings.notifyWhenWaiting).toBe(true);
   });
 });
@@ -111,5 +111,17 @@ describe("migration v5 -> v6", () => {
     const back = deserialize(serialize(s, 1));
     expect(back.structures).toEqual({ nexus: 2 });
     expect(back.upgrades).toEqual(["droneFirmware"]);
+  });
+});
+
+describe("migration v7 -> v8", () => {
+  it("adds performance settings with calm defaults", () => {
+    const s = deserialize(v1);
+    expect(s.settings.maxFps).toBe(15);
+    expect(s.settings.throttleBackground).toBe(true);
+  });
+  it("clamps the frame rate", () => {
+    const json = JSON.stringify({ ...JSON.parse(serialize(newGame(0, 0), 1)), settings: { maxFps: 999 } });
+    expect(deserialize(json).settings.maxFps).toBe(120);
   });
 });

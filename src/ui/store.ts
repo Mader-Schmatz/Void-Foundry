@@ -10,6 +10,9 @@ import {
   buyUpgrade,
   checkStory,
   markStoryRead,
+  projectStatuses,
+  readNextStory,
+  withSettings,
   offlineCapMs,
   setActiveField,
   startSurvey,
@@ -22,7 +25,7 @@ import {
   serialize,
   step,
 } from "../core";
-import type { ActivityState, ClaudeStatus, FieldDef, GameState, GeneratorDef, OfflineReport, PlanetRef, StructureDef, UpgradeDef } from "../core";
+import type { ActivityState, ClaudeStatus, ProjectStatus, Settings, FieldDef, GameState, GeneratorDef, OfflineReport, PlanetRef, StructureDef, UpgradeDef } from "../core";
 import { activityBalance, balance } from "../content/balance";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -37,9 +40,11 @@ interface GameStore {
   activity: ActivityState;
   status: ClaudeStatus;
   windowMode: WindowMode;
+  projects: ProjectStatus[];
+  updateSettings: (patch: Partial<Settings>) => void;
+  readNext: () => void;
   buy: (def: GeneratorDef) => void;
   dismissOffline: () => void;
-  setNotifyWhenWaiting: (on: boolean) => void;
   survey: (field: FieldDef) => void;
   build: (def: StructureDef) => void;
   license: (def: UpgradeDef) => void;
@@ -57,6 +62,15 @@ export const useGame = create<GameStore>((set, get) => ({
   activity: emptyActivity(),
   status: "idle",
   windowMode: "focused",
+  projects: [],
+  updateSettings: (patch) => {
+    const s = get().state;
+    if (s) set({ state: withSettings(s, patch) });
+  },
+  readNext: () => {
+    const s = get().state;
+    if (s) set({ state: readNextStory(s) });
+  },
   buy: (def) => {
     const s = get().state;
     if (s) set({ state: buyGenerator(s, def) });
@@ -90,16 +104,15 @@ export const useGame = create<GameStore>((set, get) => ({
     const s = get().state;
     if (s) set({ state: markStoryRead(s) });
   },
-  setNotifyWhenWaiting: (on) => {
-    const s = get().state;
-    if (s) set({ state: { ...s, settings: { ...s.settings, notifyWhenWaiting: on } } });
-  },
 }));
 
 /** Updates the status bar; sends a toast on the switch to "waiting" if the player wants one. */
 async function updateStatus(now: number): Promise<void> {
   const { activity, status: before, state } = useGame.getState();
   const after = claudeStatus(activity, now, activityBalance);
+  const projects = projectStatuses(activity, now, activityBalance);
+  const prevProjects = useGame.getState().projects;
+  if (JSON.stringify(projects) !== JSON.stringify(prevProjects)) useGame.setState({ projects });
   if (after === before) return;
   useGame.setState({ status: after });
   if (after === "waiting" && state?.settings.notifyWhenWaiting && !(await windowFocused())) {

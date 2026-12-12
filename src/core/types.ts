@@ -59,6 +59,10 @@ export interface ColonyBalance {
 export interface Settings {
   /** Windows toast when Claude waits for the player. Off by default (the game stays quiet). */
   notifyWhenWaiting: boolean;
+  /** Frame rate cap of the map (15-120). */
+  maxFps: number;
+  /** Lower the frame rate while the window has no focus. */
+  throttleBackground: boolean;
 }
 
 export interface FieldState {

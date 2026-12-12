@@ -4,8 +4,8 @@ import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, ty
 import { SAVE_VERSION, migrate } from "./migrations";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV7 {
-  version: 7;
+interface SaveV8 {
+  version: 8;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -24,7 +24,7 @@ interface SaveV7 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV7 = {
+  const save: SaveV8 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -80,7 +80,7 @@ export function deserialize(json: string): GameState {
       producedMetal: parseDecimal(stats.producedMetal ?? "0", "stats.producedMetal"),
     },
     claude: parseClaude(save.claude),
-    settings: { notifyWhenWaiting: isRecord(save.settings) && save.settings.notifyWhenWaiting === true },
+    settings: parseSettings(save.settings),
     systemSeed: parseSeed(save.systemSeed),
     fields: parseFields(save.fields),
     story: parseStory(save.story),
@@ -129,6 +129,12 @@ function parseStory(value: unknown): StoryState {
     ? value.log.filter((l): l is { id: string; at: number } => isRecord(l) && typeof l.id === "string" && typeof l.at === "number").map((l) => ({ id: l.id, at: l.at }))
     : [];
   return { introSeen: value.introSeen === true, log, read: Math.min(num(value.read), log.length) };
+}
+
+function parseSettings(value: unknown): Settings {
+  const v = isRecord(value) ? value : {};
+  const fps = typeof v.maxFps === "number" && Number.isFinite(v.maxFps) ? Math.round(Math.min(120, Math.max(15, v.maxFps))) : 15;
+  return { notifyWhenWaiting: v.notifyWhenWaiting === true, maxFps: fps, throttleBackground: v.throttleBackground !== false };
 }
 
 function parseSeed(value: unknown): number {

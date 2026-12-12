@@ -3,12 +3,13 @@ import { claudeBoost, formatNumber, generateSystem, rates, unreadCount } from ".
 import { rules } from "../content/rules";
 import { formatDuration, t } from "../content/i18n";
 import { BuildPanel } from "./BuildPanel";
-import { ClaudeSettings } from "./ClaudeSettings";
 import { FieldInfo } from "./FieldInfo";
 import { LogPanel } from "./LogPanel";
 import { MapView } from "./map/MapView";
 import { PlanetInfo } from "./PlanetInfo";
+import { SettingsModal } from "./SettingsModal";
 import { StatusBar } from "./StatusBar";
+import { StoryPopup } from "./StoryPopup";
 import { startGame, useGame } from "./store";
 import "./app.css";
 
@@ -19,9 +20,9 @@ export function App() {
   const offline = useGame((s) => s.offline);
   const restoredBackup = useGame((s) => s.restoredBackup);
   const dismissOffline = useGame((s) => s.dismissOffline);
-  const readStory = useGame((s) => s.readStory);
   const [panel, setPanel] = useState<Panel>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     void startGame();
@@ -35,7 +36,7 @@ export function App() {
   const field = selected?.startsWith("field:") ? rules.fields.find((f) => `field:${f.id}` === selected) : undefined;
   const r = rates(state, rules);
   const unread = unreadCount(state);
-  const intro = !state.story.introSeen ? rules.story.find((e) => e.trigger.kind === "start") : undefined;
+  const storyPending = state.story.read < state.story.log.length;
   const toggle = (p: Panel) => setPanel(panel === p ? null : p);
 
   return (
@@ -74,6 +75,9 @@ export function App() {
           <button onClick={() => toggle("build")} aria-pressed={panel === "build"}>
             {t("menu.build")}
           </button>
+          <button onClick={() => setSettingsOpen(true)} aria-label={t("settings.window")} title={t("settings.window")}>
+            ⚙
+          </button>
         </div>
       </header>
 
@@ -82,25 +86,16 @@ export function App() {
       {panel && (
         <aside className="panel">
           {panel === "build" ? <BuildPanel state={state} /> : <LogPanel state={state} system={system} />}
-          {panel === "build" && <ClaudeSettings />}
         </aside>
       )}
 
       {planet && <PlanetInfo planet={planet} index={system.planets.indexOf(planet)} state={state} onClose={() => setSelected(null)} />}
       {field && <FieldInfo field={field} state={state} onClose={() => setSelected(null)} />}
 
-      {intro && (
-        <div className="modal" role="dialog">
-          <div className="modal-box intro">
-            <div className="hint">{t(`log.from.${intro.from}`)}</div>
-            <h2>{t(intro.titleKey)}</h2>
-            <p>{t(intro.bodyKey, { system: system.name })}</p>
-            <button onClick={readStory}>{t("intro.ok")}</button>
-          </div>
-        </div>
-      )}
+      <StoryPopup state={state} system={system} />
+      {settingsOpen && <SettingsModal state={state} onClose={() => setSettingsOpen(false)} />}
 
-      {offline && !intro && (
+      {offline && !storyPending && (
         <div className="modal" role="dialog">
           <div className="modal-box">
             <h2>{t("offline.title")}</h2>

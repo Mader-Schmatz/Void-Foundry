@@ -2,7 +2,17 @@ import { emptyClaudeState } from "./claude";
 import { D } from "./decimal";
 import { generatorCost, isUnlocked, rates } from "./production";
 import { hashSeed } from "./rng";
-import type { GameRules, GameState, GeneratorDef } from "./types";
+import type { GameRules, GameState, GeneratorDef, Settings } from "./types";
+
+export const DEFAULT_SETTINGS: Settings = { notifyWhenWaiting: false, maxFps: 15, throttleBackground: true };
+export const FPS_MIN = 15;
+export const FPS_MAX = 120;
+
+export function withSettings(state: GameState, patch: Partial<Settings>): GameState {
+  const next = { ...state.settings, ...patch };
+  next.maxFps = Math.round(Math.min(FPS_MAX, Math.max(FPS_MIN, next.maxFps)));
+  return { ...state, settings: next };
+}
 
 /** Longest span simulated in one piece; offline time is simulated in chunks of this size. */
 export const MAX_CHUNK_MS = 60_000;
@@ -100,7 +110,7 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     generators: {},
     stats: { producedOre: D(0), producedMetal: D(0) },
     claude: emptyClaudeState(),
-    settings: { notifyWhenWaiting: false },
+    settings: { ...DEFAULT_SETTINGS },
     systemSeed,
     fields: { scouted: [firstField], active: firstField, scouting: null },
     story: { introSeen: false, log: [], read: 0 },

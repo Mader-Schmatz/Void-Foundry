@@ -10,7 +10,6 @@ export interface MapCallbacks {
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 3;
 /** The map is calm: at most 15 fps, 5 fps while the window has no focus, paused while hidden or minimized. */
-const FPS_FOCUSED = 15;
 const FPS_BACKGROUND = 5;
 export type WindowMode = "focused" | "background" | "hidden";
 
@@ -55,6 +54,8 @@ export class SolarSystemMap {
   private shuttles = new Container();
   private stationKey = "";
   private mode: WindowMode = "focused";
+  private maxFps = 15;
+  private throttle = true;
   private startAngle = 0;
   private selection = new Graphics();
   private selectedId: string | null = null;
@@ -80,7 +81,7 @@ export class SolarSystemMap {
       return;
     }
     host.appendChild(this.app.canvas);
-    this.app.ticker.maxFPS = FPS_FOCUSED;
+    this.app.ticker.maxFPS = this.maxFps;
 
     this.buildStars();
     this.app.stage.addChild(this.world);
@@ -110,6 +111,13 @@ export class SolarSystemMap {
     this.selectedId = planetId;
   }
 
+  /** Frame rate from the settings (15-120). */
+  setFps(maxFps: number, throttleBackground: boolean): void {
+    this.maxFps = maxFps;
+    this.throttle = throttleBackground;
+    this.applyMode();
+  }
+
   /** Window state from the shell: the map pauses completely while hidden or minimized. */
   setMode(mode: WindowMode): void {
     this.mode = mode;
@@ -123,7 +131,8 @@ export class SolarSystemMap {
       this.app.ticker.stop();
       return;
     }
-    this.app.ticker.maxFPS = this.mode === "focused" && document.hasFocus() ? FPS_FOCUSED : FPS_BACKGROUND;
+    const background = this.mode !== "focused" || !document.hasFocus();
+    this.app.ticker.maxFPS = background && this.throttle ? Math.min(FPS_BACKGROUND, this.maxFps) : this.maxFps;
     if (!this.app.ticker.started) this.app.ticker.start();
   }
 

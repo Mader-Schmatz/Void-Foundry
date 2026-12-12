@@ -33,6 +33,7 @@ fn drain_claude_events(watcher: tauri::State<Shared>, inbox: tauri::State<Mutex<
             event: s("event").unwrap_or_default(),
             session_id: s("sessionId"),
             notification_type: s("notificationType"),
+            project: s("project"),
             timestamp: v.get("timestamp").and_then(|x| x.as_i64()).unwrap_or_else(transcripts::parser::now_ms),
         });
     }
