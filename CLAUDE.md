@@ -112,7 +112,7 @@ Vor jedem dieser Schritte gilt: Erst messen, dann umbauen. Kein Schritt kommt au
   - `Decimal`-Werte werden als String serialisiert.
 - **Fenster:** Position und Größe für den Zweitmonitor werden gespeichert. Ist der Monitor beim Start nicht vorhanden, wird das Fenster auf den Primärmonitor zurückgesetzt (`tauri-plugin-window-state` plus Prüfung).
 - **Performance:** Die UI rendert höchstens 10 Mal pro Sekunde. Die Simulation darf öfter laufen, React aber nicht bei jedem Tick neu rendern. Zahlen werden formatiert ausgegeben (1.23e45 bzw. 1,23 Qa, einstellbar).
-- **Ressourcen-Budget:** Im Leerlauf unter 150 MB RAM und unter 1 % CPU. Das Spiel darf Claude Code nicht ausbremsen.
+- **Ressourcen-Budget:** Höchstens etwa 450 MB RAM inklusive WebView2 (die EXE selbst braucht ~40 MB, der Rest ist der WebView2-Unterbau; am 12.12.2026 mit Julian so festgelegt). CPU: die Karte zeichnet mit max. 15 fps im Vordergrund, 5 fps ohne Fokus und pausiert minimiert. Das Spiel darf Claude Code nicht ausbremsen.
 
 ## 6. Konventionen
 

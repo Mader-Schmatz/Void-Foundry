@@ -9,9 +9,9 @@ export interface MapCallbacks {
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 3;
-/** The map is calm: at most 20 fps, 8 fps while the window has no focus, paused while hidden or minimized. */
-const FPS_FOCUSED = 20;
-const FPS_BACKGROUND = 8;
+/** The map is calm: at most 15 fps, 5 fps while the window has no focus, paused while hidden or minimized. */
+const FPS_FOCUSED = 15;
+const FPS_BACKGROUND = 5;
 export type WindowMode = "focused" | "background" | "hidden";
 
 /** Drones drawn on the map (more are simulated, but the map stays calm). */

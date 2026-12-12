@@ -18,7 +18,7 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 | 4. Expansion auf Planeten | offen |
 
 ## Offene Punkte
-- RAM: WebView2 allein braucht deutlich mehr als 150 MB (Dev-Build gemessen ~470 MB gesamt, davon 35 MB die EXE). Budget mit Julian klären.
+- RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).
 - Lokaler Start unter Windows noch nicht getestet: Rust (rustup) und MSVC Build Tools fehlen auf dem PC.
 - Rechenkerne-Balancing (`claudeBalance` in `src/content/balance.ts`) ist eine erste Schätzung: 1 Session ≈ +14 %, 3 Sessions ≈ +25 %, 8 Sessions ≈ +30 % Produktion. Der Boost hängt an den heute verdienten Kernen und beginnt jeden Tag neu; die Kerne selbst bleiben als Währung (für Forschung in M3).
 - Beim allerersten Start wird vorhandene Transcript-Historie übersprungen (kein rückwirkender Bonus).
