@@ -1,6 +1,7 @@
 import { claudeBoost } from "./claude";
 import { tradePostMultiplier } from "./colonies";
 import { D, type Decimal } from "./decimal";
+import { layoutExtra } from "./platform";
 import type { FieldDef, GameRules, GameState, GeneratorDef, Requirement, UpgradeTarget } from "./types";
 
 /** Global production multiplier: 1 + today's Claude boost + station bonuses. */
@@ -49,7 +50,8 @@ export function energyBalance(state: GameState, rules: GameRules): EnergyBalance
   for (const def of rules.generators) {
     const owned = state.generators[def.id] ?? 0;
     if (!def.energy || owned === 0) continue;
-    if (def.energy > 0) supply += def.energy * owned;
+    // Placement bonus (sunward solar) adds units outside all multipliers.
+    if (def.energy > 0) supply += def.energy * (owned + layoutExtra(state, rules, def.id));
     else demand -= def.energy * owned;
   }
   for (const c of Object.values(state.planets)) {
@@ -96,8 +98,10 @@ export function rates(state: GameState, rules: GameRules): Rates {
       r.mined.ore += ore;
       r.mined.crystals += crystals;
     } else if (def.consumes && def.produces) {
-      r.oreUse += def.consumes.rate * owned * eff;
-      if (def.produces.resource === "metal") r.metal += def.produces.rate * owned * eff * metalM;
+      // Placement (solar and drones next door) adds throughput on top, outside the multipliers.
+      const extra = layoutExtra(state, rules, def.id);
+      r.oreUse += def.consumes.rate * (owned + extra) * eff;
+      if (def.produces.resource === "metal") r.metal += (def.produces.rate * owned * metalM + def.produces.rate * extra) * eff;
     } else if (def.produces) {
       const base = def.produces.rate * owned * eff;
       if (def.produces.resource === "ore") r.ore += base * oreM;

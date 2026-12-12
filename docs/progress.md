@@ -53,6 +53,19 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 - Neu: echter Treibstoff. Ein Flug kostet einmal beim Start Erz (Entfernung / 50, mal 1 + 0,3 je erforschtem Knoten). Ohne genug Erz fliegt der Notantrieb kostenlos, aber dreimal so langsam (kein Festsitzen). Startkapital 85 Erz (Leicht 95, Schwer 90).
 - HUD: Tooltip auf der Erz-Rate zeigt Drohnen, Raffinerien und Handel einzeln.
 
+## Runde 7: Platzierung und Einstellungen (2026-12-12)
+| Teil | Stand |
+|---|---|
+| Solar Arrays heißen Solarpaneele | ✓ |
+| Vermessung | ✓ Nach Anzahl vermessener Felder: 10 s, 45 s, 3 min, dann 10 min |
+| FPS | ✓ Standard 60, Auswahl 30/60/120/144, Hintergrund-Drosselung (5 fps) abschaltbar; die Simulation läuft unabhängig davon auf Echtzeit |
+| Einstellungen | ✓ Eigene Datei `settings/` neben den Slots (atomar, 3 Backups), sofort bei jeder Änderung gespeichert, ungültige Werte einzeln auf Standard |
+| Bauplattform | ✓ Hex-Raster, 5 Startplätze, Nexus +2 je Stufe, Asteroiden-Segment (neuer Knoten + Bau, 3 Stufen) +4 je Stufe. Module statt Einzelgebäude: jeder Kauf erhöht die Stufe, neue Module auf freien Plätzen, Verschieben kostenlos (Tausch). Save v12, alte Gebäude werden automatisch zu Modulen |
+| Nachbarschaftsboni | ✓ Raffinerie +10 % je Solar- und je Drohnen-Nachbar, Solar auf sonnenzugewandtem Platz +25 %, Deckel +50 % pro Modul; addiert auf den Grundwert, nicht mit Upgrades multipliziert. Lizenz „Layout-Optimierer“ (+50 % Layout-Stärke) |
+| Terrain | ✓ Per Seed: sonnenzugewandte Plätze und Kristalladern (Kristalladern noch ohne Wirkung) |
+| Sichtbarkeit | ✓ Module in der Nahansicht unter dem Nexus (vorher unter dem Schiff), wachsen mit der Stufe |
+| Prestige: Verteiler-Knoten, „Baupläne speichern“ | offen, kommt mit dem Prestige-System |
+
 ## Offene Punkte
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).

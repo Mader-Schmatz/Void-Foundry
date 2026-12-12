@@ -1,12 +1,12 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type PlatformState } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 import { parseSettings } from "../settings";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV11 {
-  version: 11;
+interface SaveV12 {
+  version: 12;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -25,11 +25,12 @@ interface SaveV11 {
   difficulty: Difficulty;
   ship: ShipState;
   storages: Record<string, FieldStorage>;
+  platform: PlatformState;
 }
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV11 = {
+  const save: SaveV12 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -48,6 +49,7 @@ export function serialize(state: GameState, savedAt: number): string {
     difficulty: state.difficulty,
     ship: state.ship,
     storages: state.storages,
+    platform: state.platform,
   };
   return JSON.stringify(save);
 }
@@ -100,6 +102,7 @@ export function deserialize(json: string): GameState {
     difficulty: DIFFICULTIES.includes(save.difficulty as Difficulty) ? (save.difficulty as Difficulty) : "normal",
     ship: parseShip(save.ship, parseFields(save.fields).active),
     storages: parseStorages(save.storages),
+    platform: parsePlatform(save.platform),
   };
 }
 
@@ -173,6 +176,15 @@ function parseStation(value: unknown): StorageStation | undefined {
     isRecord(s) && (s.item === "ore" || s.item === "crystals") && typeof s.amount === "number" && s.amount > 0 ? { item: s.item, amount: s.amount } : null,
   );
   return { level: Math.floor(value.level), slots };
+}
+
+function parsePlatform(value: unknown): PlatformState {
+  const modules: PlatformState["modules"] = {};
+  const raw = isRecord(value) && isRecord(value.modules) ? value.modules : {};
+  for (const [key, m] of Object.entries(raw)) {
+    if (/^-?\d+,-?\d+$/.test(key) && isRecord(m) && typeof m.kind === "string" && typeof m.level === "number" && m.level >= 1) modules[key] = { kind: m.kind, level: Math.floor(m.level) };
+  }
+  return { modules };
 }
 
 function parseStorages(value: unknown): Record<string, FieldStorage> {

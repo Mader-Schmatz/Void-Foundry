@@ -15,6 +15,8 @@ import {
   projectStatuses,
   readNextStory,
   withSettings,
+  moveModule,
+  syncPlatform,
   parseSettings,
   serializeSettings,
   settingsFromCandidates,
@@ -53,7 +55,10 @@ interface GameStore {
   settings: Settings;
   updateSettings: (patch: Partial<Settings>) => void;
   readNext: () => void;
-  buy: (def: GeneratorDef) => void;
+  buy: (def: GeneratorDef, at?: string) => void;
+  move: (from: string, to: string) => void;
+  platformOpen: boolean;
+  setPlatformOpen: (open: boolean) => void;
   dismissOffline: () => void;
   survey: (field: FieldDef) => void;
   build: (def: StructureDef) => void;
@@ -98,9 +103,15 @@ export const useGame = create<GameStore>((set, get) => ({
     const s = get().state;
     if (s) set({ state: readNextStory(s) });
   },
-  buy: (def) => {
+  buy: (def, at) => {
     const s = get().state;
-    if (s) set({ state: buyGenerator(s, def, rules) });
+    if (s) set({ state: buyGenerator(s, def, rules, at) });
+  },
+  platformOpen: false,
+  setPlatformOpen: (platformOpen) => set({ platformOpen }),
+  move: (from, to) => {
+    const s = get().state;
+    if (s) set({ state: moveModule(s, rules, from, to) });
   },
   dismissOffline: () => set({ offline: null }),
   build: (def) => {
@@ -203,7 +214,7 @@ export async function playSlot(slot: number): Promise<void> {
   const now = Date.now();
   const loaded = await readSlot(slot);
   if (!loaded.state) return;
-  let state = reconcileTech(loaded.state, rules);
+  let state = syncPlatform(reconcileTech(loaded.state, rules), rules);
   const caught = catchUp(state, now, offlineCapMs(state, rules, balance.offlineCapMs), rules);
   state = caught.state;
   enter(slot, state, caught.report.elapsedMs >= balance.offlinePopupMinMs ? caught.report : null, loaded.usedIndex > 0);

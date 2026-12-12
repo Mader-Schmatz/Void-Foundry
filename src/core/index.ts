@@ -21,3 +21,4 @@ export * from "./colonies";
 export * from "./tech";
 export * from "./ship";
 export * from "./storage";
+export * from "./platform";

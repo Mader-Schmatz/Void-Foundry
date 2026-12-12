@@ -7,11 +7,11 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { createRng, type GameState, type StructureDef, type SystemDef, type TextureQuality } from "../../core";
+import { createRng, plots, terrainAt, type GameRules, type GameState, type StructureDef, type SystemDef, type TextureQuality } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceMaps } from "../gfx/surfaceClient";
 import type { CloseTarget } from "../map/SolarSystemMap";
 import {
-  asteroidGeometry, buildAccessGate, buildAurexShip, buildNexus, buildDrone, buildTradeStation, cityLights, disposeTree, glowSprite, planetTexture,
+  asteroidGeometry, buildAccessGate, buildAurexShip, buildNexus, buildPlatform, buildDrone, buildTradeStation, cityLights, disposeTree, glowSprite, planetTexture,
   type AurexShip, type NexusModel,
 } from "./models";
 
@@ -30,6 +30,7 @@ interface DroneView {
 
 export interface CloseSceneOptions {
   system: SystemDef;
+  rules: GameRules;
   structures: readonly StructureDef[];
   getState: () => GameState | null;
   onExit: () => void;
@@ -158,6 +159,17 @@ export class CloseScene {
     this.ship = ship;
   }
 
+  /** The build platform with its modules, where the player placed them. */
+  private addPlatform(state: GameState | null, at: Vector3, scale: number): void {
+    if (!state) return;
+    const keys = plots(state, this.opts.rules);
+    const sun = new Set(keys.filter((k) => terrainAt(state.systemSeed, k, this.opts.rules) === "sunward"));
+    const p = buildPlatform(state.platform.modules, keys, sun);
+    p.position.copy(at);
+    p.scale.setScalar(scale);
+    this.scene.add(p);
+  }
+
   private addNexus(level: number): NexusModel {
     const nexus = buildNexus(level);
     this.scene.add(nexus.root);
@@ -179,6 +191,8 @@ export class CloseScene {
           this.orbit.max = 140;
           this.orbit.dist = 60;
         }
+        // Without a Nexus the build platform hangs below the ship.
+        if ((state?.structures.nexus ?? 0) === 0) this.addPlatform(state, new Vector3(0, -5, 0), 0.8);
         this.addStationsInBackground(state);
         // Drones leave towards the active field and come back.
         this.rocks = [new Vector3(80, -5, 60)];
@@ -222,9 +236,12 @@ export class CloseScene {
       case "station": {
         if ((this.target as { id: string }).id === "nexus") {
           const nexus = this.addNexus(Math.max(1, state?.structures.nexus ?? 1));
+          // The build platform docks under the Nexus.
+          this.addPlatform(state, new Vector3(0, -25, 0), 1.8);
           if (state?.ship.at === "station:nexus") this.addShip(new Vector3(nexus.port.x, nexus.port.y - 1.6, 0), 1, Math.PI / 2);
           this.addStationsInBackground(state);
           this.orbit = { az: 0.9, el: 0.3, dist: 75, min: 20, max: 160 };
+          this.focus.set(0, -6, 0);
           break;
         }
         const def = this.opts.structures.find((s) => s.id === (this.target as { id: string }).id);

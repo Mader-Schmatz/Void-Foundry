@@ -1,4 +1,4 @@
-import type { Difficulty, DifficultyDef, StorageBalance } from "../core/types";
+import type { Difficulty, DifficultyDef, StorageBalance, LayoutBalance } from "../core/types";
 import type { ActivityBalance } from "../core/activity";
 import type { ClaudeBalance } from "../core/claude";
 
@@ -43,6 +43,19 @@ export const difficulty: Readonly<Record<Difficulty, DifficultyDef>> = {
   easy: { production: 1.5, techCost: 0.75, startingOre: 95 },
   normal: { production: 1, techCost: 1, startingOre: 85 },
   hard: { production: 0.7, techCost: 1.4, startingOre: 90 },
+};
+
+/** Build platform: plots and neighbourhood bonuses, as Julian approved (2026-12-12). TODO(balance). */
+export const layout: LayoutBalance = {
+  startPlots: 5,
+  plotsPerNexusLevel: 2,
+  plotsPerSegment: 4,
+  perSolarNeighbour: 0.1,
+  perMineNeighbour: 0.1,
+  sunward: 0.25,
+  capPerModule: 0.5,
+  sunwardShare: 0.22,
+  crystalShare: 0.1,
 };
 
 /** Storage stations and ship travel. Slot counts as Julian specified; costs are first estimates. */

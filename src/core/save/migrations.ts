@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 
 type RawSave = Record<string, unknown>;
 
@@ -36,6 +36,8 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     const active = typeof fields?.active === "string" ? fields.active : "alpha";
     return { ...save, ship: { at: `field:${active}`, travel: null }, storages: {} };
   },
+  // v12: build platform; syncPlatform() puts the owned generators onto it after loading.
+  11: (save) => ({ ...save, platform: { modules: {} } }),
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

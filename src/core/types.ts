@@ -30,6 +30,8 @@ export interface GameState {
   tech: TechState;
   difficulty: Difficulty;
   ship: ShipState;
+  /** Modules on the build platform, keyed by hex plot ("q,r"). */
+  platform: PlatformState;
   /** Storage stations per asteroid field. */
   storages: Record<string, FieldStorage>;
 }
@@ -214,14 +216,16 @@ export interface StructureDef {
   nameKey: string;
   descKey: string;
   /** Where it appears on the map. */
-  site: "ship" | "space";
+  site: "ship" | "space" | "platform";
   maxLevel: number;
   cost: Cost;
   effect:
     /** +perLevel to every production multiplier. */
     | { kind: "productionBonus"; perLevel: number }
     /** Sells `resource` automatically: rate per level and second, price in credits per unit. */
-    | { kind: "trade"; resource: ResourceId; ratePerLevel: number; price: number };
+    | { kind: "trade"; resource: ResourceId; ratePerLevel: number; price: number }
+    /** Docks asteroid segments to the build platform: more plots. */
+    | { kind: "plots" };
   requires?: Requirement;
 }
 
@@ -232,7 +236,11 @@ export interface UpgradeDef {
   nameKey: string;
   descKey: string;
   cost: { resource: ResourceId; amount: number };
-  effect: { kind: "multiplier"; target: UpgradeTarget; value: number } | { kind: "offlineCap"; hours: number };
+  effect:
+    | { kind: "multiplier"; target: UpgradeTarget; value: number }
+    | { kind: "offlineCap"; hours: number }
+    /** Strengthens all neighbourhood bonuses of the platform (added to the layout strength). */
+    | { kind: "layoutStrength"; value: number };
   requires?: Requirement;
 }
 
@@ -254,6 +262,35 @@ export interface StoryEntry {
 }
 
 /** Content and balance the core runs on. Passed in so the core never imports content directly. */
+/** A module on the platform: one generator kind with a level (= how many of it you own there). */
+export interface PlatformModule {
+  kind: GeneratorId;
+  level: number;
+}
+
+export interface PlatformState {
+  modules: Record<string, PlatformModule>;
+}
+
+export type PlotTerrain = "sunward" | "crystal" | null;
+
+export interface LayoutBalance {
+  startPlots: number;
+  plotsPerNexusLevel: number;
+  plotsPerSegment: number;
+  /** Refinery bonus per adjacent solar module. */
+  perSolarNeighbour: number;
+  /** Refinery bonus per adjacent drone module (short ways). */
+  perMineNeighbour: number;
+  /** Solar module on a sunward plot. */
+  sunward: number;
+  /** Cap of the summed bonus of one module. */
+  capPerModule: number;
+  /** Share of plots with special terrain. */
+  sunwardShare: number;
+  crystalShare: number;
+}
+
 export interface GameRules {
   generators: readonly GeneratorDef[];
   fields: readonly FieldDef[];
@@ -269,4 +306,5 @@ export interface GameRules {
   claude: ClaudeBalance;
   difficulty: Readonly<Record<Difficulty, DifficultyDef>>;
   storage: StorageBalance;
+  layout: LayoutBalance;
 }

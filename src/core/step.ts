@@ -5,6 +5,7 @@ import { hashSeed } from "./rng";
 import { finishProbe, techAllows } from "./tech";
 import { finishTravel, shipAtActiveField } from "./ship";
 import { depositInto, storageStacks } from "./storage";
+import { hasRoom, placeOne } from "./platform";
 import { DEFAULT_SETTINGS } from "./settings";
 import type { Difficulty, GameRules, GameState, GeneratorDef } from "./types";
 
@@ -99,6 +100,7 @@ export function step(state: GameState, dtMs: number, rules: GameRules): GameStat
 
 export function canBuy(state: GameState, def: GeneratorDef, rules?: GameRules): boolean {
   if (rules ? !generatorAvailable(state, rules, def) : !isUnlocked(state, def)) return false;
+  if (rules && !hasRoom(state, rules, def.id)) return false;
   const cost = generatorCost(def, state.generators[def.id] ?? 0);
   return state.resources[def.cost.resource].gte(cost);
 }
@@ -108,13 +110,19 @@ export function generatorAvailable(state: GameState, rules: GameRules, def: Gene
   return techAllows(state, rules, (u) => u.kind === "generator" && u.id === def.id) && isUnlocked(state, def);
 }
 
-/** Buys one generator. Returns the same state object if it is not affordable or locked. */
-export function buyGenerator(state: GameState, def: GeneratorDef, rules?: GameRules): GameState {
+/**
+ * Buys one generator. With rules it also goes onto the platform: a new module on `at`,
+ * else one level more on the kind's module. Returns the same state object if not possible.
+ */
+export function buyGenerator(state: GameState, def: GeneratorDef, rules?: GameRules, at?: string): GameState {
   if (!canBuy(state, def, rules)) return state;
   const owned = state.generators[def.id] ?? 0;
   const cost = generatorCost(def, owned);
+  const platform = rules ? placeOne(state, rules, def.id, at) : state.platform;
+  if (!platform) return state;
   return {
     ...state,
+    platform,
     resources: { ...state.resources, [def.cost.resource]: state.resources[def.cost.resource].sub(cost) },
     generators: { ...state.generators, [def.id]: owned + 1 },
   };
@@ -139,5 +147,6 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     difficulty,
     ship: { at: firstField ? `field:${firstField}` : "access:aurex", travel: null },
     storages: {},
+    platform: { modules: {} },
   };
 }

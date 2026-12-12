@@ -221,3 +221,25 @@ button.primary:disabled { opacity: 0.45; }
 .claude-tab.status-working .status-head .dot { background: #5c8fd9; }
 .dot.pulse { animation: dot-pulse 1.6s ease-in-out infinite; }
 @keyframes dot-pulse { 50% { opacity: 0.35; } }
+
+/* Build platform window */
+.platform-window { width: min(1100px, 96vw); height: min(720px, 90vh); }
+.platform-body { flex: 1; display: flex; min-height: 0; }
+.platform-grid { flex: 1; overflow: auto; display: flex; padding: 24px; }
+.platform-grid svg { margin: auto; flex: none; }
+.platform-side { width: 280px; border-left: 1px solid #232833; padding: 16px; display: grid; gap: 8px; align-content: start; overflow: auto; }
+.plot { cursor: pointer; }
+.plot-base { fill: #121826; stroke: #2c3546; stroke-width: 1.5; }
+.plot:hover .plot-base { stroke: #6a7fa8; }
+.plot.selected .plot-base { stroke: #f0d58a; stroke-width: 3; }
+.plot.target:hover .plot-base { fill: #1a2336; stroke: #f0d58a; stroke-dasharray: 4 3; }
+.plot-sun { fill: rgba(255, 196, 90, 0.08); stroke: rgba(255, 196, 90, 0.45); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+.plot-crystal { fill: #9fe3e0; pointer-events: none; }
+.plot-module { stroke: rgba(255, 255, 255, 0.25); stroke-width: 1; pointer-events: none; }
+.plot-mark { fill: #f4f1ea; font-size: 18px; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.plot-level { fill: #d6dae3; font-size: 11px; text-anchor: middle; pointer-events: none; font-variant-numeric: tabular-nums; }
+.plot-bonus { fill: #8fd19e; font-size: 11px; font-weight: 600; text-anchor: middle; pointer-events: none; }
+.platform-hint { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 4px 0 8px; }
+.owned.layout { color: #8fd19e; }
+.terrain-sunward { color: #e8c37a; }
+.terrain-crystal { color: #9fe3e0; }

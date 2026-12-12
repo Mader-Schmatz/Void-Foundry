@@ -1,4 +1,4 @@
-import { canBuildStructure, canBuy, canBuyUpgrade, formatNumber, generatorAvailable, generatorCost, structureCost, techAllows, type GameState } from "../core";
+import { canBuildStructure, canBuy, canBuyUpgrade, formatNumber, freePlots, layoutShare, generatorAvailable, generatorCost, structureCost, techAllows, type GameState } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { useGame } from "./store";
@@ -18,6 +18,12 @@ export function BuildPanel({ state }: { state: GameState }) {
     <>
       <h2>{t("build.industry")}</h2>
       {generators.length === 0 && <p className="hint">{t("build.emptyHint")}</p>}
+      {generators.length > 0 && (
+        <div className="platform-hint">
+          <span className="hint">{freePlots(state, rules).length === 0 ? t("platform.full") : t("platform.where")}</span>
+          <button onClick={() => useGame.getState().setPlatformOpen(true)}>{t("platform.button")}</button>
+        </div>
+      )}
       {generators.map((def) => {
         const owned = state.generators[def.id] ?? 0;
         return (
@@ -26,6 +32,7 @@ export function BuildPanel({ state }: { state: GameState }) {
               <div>
                 <strong>{t(def.nameKey)}</strong>
                 <span className="owned">{t("generator.owned", { count: owned })}</span>
+                {layoutShare(state, rules, def.id) > 0 && <span className="owned layout">{t("platform.bonus", { value: Math.round(layoutShare(state, rules, def.id) * 100) })}</span>}
               </div>
               <div className="hint">{t(def.descKey)}</div>
             </div>

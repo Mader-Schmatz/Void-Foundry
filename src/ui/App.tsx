@@ -11,6 +11,7 @@ import { PlanetInfo } from "./PlanetInfo";
 import { ShipStatus, StationInfo, isStationSelection } from "./ShipPanels";
 import { SettingsModal } from "./SettingsModal";
 import { SkillTree } from "./SkillTree";
+import { PlatformWindow } from "./PlatformWindow";
 import { StatusBar } from "./StatusBar";
 import { StoryPopup } from "./StoryPopup";
 import { SlotScreen } from "./SlotScreen";
@@ -95,6 +96,7 @@ export function App() {
           <button onClick={() => toggle("build")} aria-pressed={panel === "build"}>
             {t("menu.build")}
           </button>
+          <button onClick={() => useGame.getState().setPlatformOpen(true)}>{t("platform.button")}</button>
           <button onClick={() => setSettingsOpen(true)} aria-label={t("settings.window")} title={t("settings.window")}>
             ⚙
           </button>
@@ -114,6 +116,7 @@ export function App() {
       {station && <StationInfo def={station} state={state} onClose={() => setSelected(null)} />}
 
       <SkillTree state={state} />
+      <PlatformWindow state={state} />
       <StoryPopup state={state} system={system} />
       {settingsOpen && <SettingsModal state={state} onClose={() => setSettingsOpen(false)} />}
 

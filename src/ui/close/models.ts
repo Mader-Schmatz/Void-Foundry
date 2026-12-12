@@ -440,6 +440,72 @@ export function buildNexus(level: number): NexusModel {
   return { root, rings, port: { x: armLength + 2, y: -1.4, z: 0 } };
 }
 
+/**
+ * The build platform in 3D: hex tiles with the modules on top. A module grows with its level
+ * (one small panel -> a large solar field) instead of adding objects.
+ */
+export function buildPlatform(modules: Record<string, { kind: string; level: number }>, keys: readonly string[], sunward: ReadonlySet<string>): Group {
+  const g = new Group();
+  const size = 2.2;
+  const tileGeo = new CylinderGeometry(size * 0.96, size * 0.96, 0.35, 6);
+  const tileMat = std(0x8d93a0, { metalness: 0.5, roughness: 0.45 });
+  const sunMat = std(0xb59a5a, { metalness: 0.5, roughness: 0.45, emissive: 0x3a2400, emissiveIntensity: 0.5 });
+  const trim = std(AUREX.gold, { metalness: 0.9, roughness: 0.25 });
+  const ivory = std(AUREX.ivory, { metalness: 0.25, roughness: 0.35 });
+  const navy = std(AUREX.navy, { metalness: 0.5, roughness: 0.4 });
+  const panel = std(0x1b3a6b, { metalness: 0.6, roughness: 0.3, emissive: 0x0c2244, emissiveIntensity: 0.8 });
+  const glow = new MeshBasicMaterial({ color: 0xff9a4d });
+  for (const key of keys) {
+    const [q = 0, r = 0] = key.split(",").map(Number);
+    const x = size * Math.sqrt(3) * (q + r / 2);
+    const z = size * 1.5 * r;
+    const tile = new Mesh(tileGeo, sunward.has(key) ? sunMat : tileMat);
+    tile.rotation.y = Math.PI / 6;
+    tile.position.set(x, 0, z);
+    g.add(tile);
+    const m = modules[key];
+    if (!m) continue;
+    const grow = Math.min(1, 0.45 + Math.log10(m.level + 1) * 0.35);
+    const holder = new Group();
+    holder.position.set(x, 0.18, z);
+    if (m.kind === "solarArray") {
+      // More levels: more panels in the field, up to a full hex.
+      const n = Math.min(7, 1 + Math.floor(Math.log2(m.level + 1)));
+      const spots = [[0, 0], [1, 0], [-1, 0], [0.5, 0.87], [-0.5, 0.87], [0.5, -0.87], [-0.5, -0.87]];
+      for (let i = 0; i < n; i++) {
+        const [px = 0, pz = 0] = spots[i]!;
+        const p = new Mesh(new BoxGeometry(0.95 * grow, 0.06, 0.8 * grow), panel);
+        p.position.set(px * 1.05, 0.35, pz * 1.05);
+        p.rotation.x = -0.35;
+        const leg = new Mesh(new CylinderGeometry(0.04, 0.04, 0.35, 6), ivory);
+        leg.position.set(px * 1.05, 0.17, pz * 1.05);
+        holder.add(p, leg);
+      }
+    } else if (m.kind === "refinery") {
+      const h = 0.6 + grow * 1.4;
+      const body = new Mesh(new BoxGeometry(1.4 * grow + 0.4, h, 1.2 * grow + 0.4), navy);
+      body.position.y = h / 2;
+      const stack = new Mesh(new CylinderGeometry(0.22, 0.28, h + 0.8, 10), ivory);
+      stack.position.set(0.5 * grow, (h + 0.8) / 2, -0.3 * grow);
+      const band = new Mesh(new TorusGeometry(0.3, 0.05, 6, 16), trim);
+      band.rotation.x = Math.PI / 2;
+      band.position.set(stack.position.x, h * 0.7, stack.position.z);
+      const fire = new Mesh(new SphereGeometry(0.16, 10, 6), glow);
+      fire.position.set(stack.position.x, h + 0.85, stack.position.z);
+      holder.add(body, stack, band, fire);
+    } else {
+      // Drone hangar: a dome with a lit gate; heavy drones get a bigger, darker one.
+      const heavy = m.kind === "heavyDrone";
+      const dome = new Mesh(new SphereGeometry(0.6 + grow * 0.9, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), heavy ? navy : ivory);
+      const gate = new Mesh(new BoxGeometry(0.7, 0.45, 0.08), new MeshBasicMaterial({ color: AUREX.light }));
+      gate.position.set(0, 0.25, 0.6 + grow * 0.9);
+      holder.add(dome, gate);
+    }
+    g.add(holder);
+  }
+  return g;
+}
+
 /** Planet surface painted on a canvas: bands for gas giants, noise patches otherwise. */
 export function planetTexture(kind: PlanetKind, color: number, seed: number): CanvasTexture {
   const c = document.createElement("canvas");

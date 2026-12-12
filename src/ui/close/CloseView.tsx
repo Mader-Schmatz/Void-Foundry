@@ -37,6 +37,7 @@ export function CloseView({ target, system }: { target: CloseTarget; system: Sys
         scene.current = new CloseScene(host.current, target, {
           system,
           structures: rules.structures,
+          rules,
           getState: () => useGame.getState().state,
           onExit: () => useGame.getState().setCloseUp(null),
           maxFps: useGame.getState().state?.settings.maxFps ?? 30,
