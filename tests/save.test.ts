@@ -56,3 +56,17 @@ describe("migration v1 -> v2", () => {
     expect(deserialize(json).claude.dayCores).toBe(0);
   });
 });
+
+describe("migration v2 -> v3", () => {
+  const v2 = readFileSync(new URL("./fixtures/saves/v2.json", import.meta.url), "utf8");
+  it("keeps Claude data and adds default settings", () => {
+    const s = deserialize(v2);
+    expect(s.claude.dayCores).toBe(12.5);
+    expect(s.resources.computeCores.toNumber()).toBe(12.5);
+    expect(s.settings.notifyWhenWaiting).toBe(false);
+  });
+  it("stores the toast setting", () => {
+    const s = { ...newGame(0, 0), settings: { notifyWhenWaiting: true } };
+    expect(deserialize(serialize(s, 1)).settings.notifyWhenWaiting).toBe(true);
+  });
+});

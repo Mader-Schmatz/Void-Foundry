@@ -1,3 +1,4 @@
+pub mod hooks;
 mod save;
 mod transcripts;
 mod window;
@@ -24,8 +25,38 @@ fn save_game(app: tauri::AppHandle, watcher: tauri::State<Shared>, json: String)
 }
 
 #[tauri::command]
-fn drain_claude_events(watcher: tauri::State<Shared>) -> Result<Vec<ClaudeEvent>, String> {
-    Ok(watcher.lock().map_err(|e| e.to_string())?.drain())
+fn drain_claude_events(watcher: tauri::State<Shared>, inbox: tauri::State<Mutex<hooks::Inbox>>) -> Result<Vec<ClaudeEvent>, String> {
+    let mut events = watcher.lock().map_err(|e| e.to_string())?.drain();
+    for v in inbox.lock().map_err(|e| e.to_string())?.read_new() {
+        let s = |k: &str| v.get(k).and_then(|x| x.as_str()).map(str::to_string);
+        events.push(ClaudeEvent::Hook {
+            event: s("event").unwrap_or_default(),
+            session_id: s("sessionId"),
+            notification_type: s("notificationType"),
+            timestamp: v.get("timestamp").and_then(|x| x.as_i64()).unwrap_or_else(transcripts::parser::now_ms),
+        });
+    }
+    Ok(events)
+}
+
+fn home() -> Result<PathBuf, String> {
+    hooks::home_dir().ok_or_else(|| "home folder not found".to_string())
+}
+
+#[tauri::command]
+fn hook_status() -> Result<hooks::HookStatus, String> {
+    Ok(hooks::status(&home()?))
+}
+
+#[tauri::command]
+fn install_hooks() -> Result<hooks::HookStatus, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    hooks::install(&home()?, &exe)
+}
+
+#[tauri::command]
+fn remove_hooks() -> Result<hooks::HookStatus, String> {
+    hooks::uninstall(&home()?)
 }
 
 /// `VOID_FOUNDRY_TRANSCRIPTS` overrides the default `~/.claude/projects`.
@@ -45,12 +76,21 @@ fn load_game_candidates(app: tauri::AppHandle) -> Result<Vec<String>, String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_window_state::Builder::default().build())
-        .invoke_handler(tauri::generate_handler![save_game, load_game_candidates, drain_claude_events])
+        .plugin(tauri_plugin_notification::init())
+        .invoke_handler(tauri::generate_handler![
+            save_game,
+            load_game_candidates,
+            drain_claude_events,
+            hook_status,
+            install_hooks,
+            remove_hooks
+        ])
         .setup(|app| {
             let handle = app.handle();
             let checkpoint = save_dir(handle).ok().and_then(|d| watcher::load_checkpoint(&d.join(CHECKPOINT_FILE)));
             let shared: Shared = Arc::new(Mutex::new(watcher::Inner::new(transcript_root(handle), checkpoint)));
             app.manage(shared.clone());
+            app.manage(Mutex::new(hooks::Inbox::new(hooks::inbox_path(&hooks::home_dir().unwrap_or_default()))));
             watcher::spawn(shared);
 
             if let Some(win) = app.get_webview_window("main") {

@@ -1,0 +1,87 @@
+/**
+ * "Claude arbeitet / wartet auf dich" from transcript activity and hook events.
+ * Pure and not saved: the status only describes the present.
+ */
+
+export type ActivityEvent =
+  | { kind: "activity"; sessionId: string; timestamp: number; role: string; stopReason: string | null }
+  | { kind: "hook"; event: string; sessionId: string | null; notificationType: string | null; timestamp: number };
+
+export type ClaudeStatus = "idle" | "working" | "waiting";
+
+interface SessionActivity {
+  lastActivityAt: number;
+  /** Last assistant line ended the turn (stop_reason "end_turn"). */
+  turnEnded: boolean;
+  /** A Stop/Notification hook arrived after the last transcript line. */
+  hookWaiting: boolean;
+  /** Time of the last signal that Claude is waiting. */
+  waitingSince: number;
+}
+
+export interface ActivityState {
+  sessions: Record<string, SessionActivity>;
+}
+
+export interface ActivityBalance {
+  /** Fallback without hooks: quiet time after an end_turn before we call it "waiting". */
+  waitingQuietMs: number;
+  /** Without any activity for this long, the status disappears. */
+  idleAfterMs: number;
+}
+
+export const emptyActivity = (): ActivityState => ({ sessions: {} });
+
+const fresh = (): SessionActivity => ({ lastActivityAt: 0, turnEnded: false, hookWaiting: false, waitingSince: 0 });
+
+export function applyActivity(state: ActivityState, events: readonly ActivityEvent[]): ActivityState {
+  const sessions = { ...state.sessions };
+  for (const e of events) {
+    if (e.kind === "activity") {
+      const s = { ...(sessions[e.sessionId] ?? fresh()) };
+      if (e.timestamp < s.lastActivityAt) continue;
+      s.lastActivityAt = e.timestamp;
+      if (e.role === "assistant") {
+        s.turnEnded = e.stopReason === "end_turn";
+        if (s.turnEnded) s.waitingSince = e.timestamp;
+      } else {
+        s.turnEnded = false;
+      }
+      if (s.hookWaiting && e.timestamp > s.waitingSince) s.hookWaiting = false;
+      sessions[e.sessionId] = s;
+    } else if (e.event === "Stop" || e.event === "Notification") {
+      const id = e.sessionId ?? "unknown";
+      const s = { ...(sessions[id] ?? fresh()) };
+      s.hookWaiting = true;
+      s.waitingSince = Math.max(s.waitingSince, e.timestamp);
+      s.lastActivityAt = Math.max(s.lastActivityAt, e.timestamp);
+      sessions[id] = s;
+    }
+  }
+  return { sessions };
+}
+
+function sessionStatus(s: SessionActivity, now: number, b: ActivityBalance): ClaudeStatus {
+  if (now - s.lastActivityAt > b.idleAfterMs) return "idle";
+  if (s.hookWaiting) return "waiting";
+  if (s.turnEnded && now - s.lastActivityAt >= b.waitingQuietMs) return "waiting";
+  return "working";
+}
+
+/** Waiting beats working: the useful news is that some session needs the player. */
+export function claudeStatus(state: ActivityState, now: number, b: ActivityBalance): ClaudeStatus {
+  let result: ClaudeStatus = "idle";
+  for (const s of Object.values(state.sessions)) {
+    const st = sessionStatus(s, now, b);
+    if (st === "waiting") return "waiting";
+    if (st === "working") result = "working";
+  }
+  return result;
+}
+
+/** Drops sessions that have been idle for a long time. */
+export function pruneActivity(state: ActivityState, now: number, b: ActivityBalance): ActivityState {
+  const sessions: ActivityState["sessions"] = {};
+  for (const [id, s] of Object.entries(state.sessions)) if (now - s.lastActivityAt <= b.idleAfterMs * 2) sessions[id] = s;
+  return { sessions };
+}

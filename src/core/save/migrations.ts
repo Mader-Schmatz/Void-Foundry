@@ -1,5 +1,5 @@
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 type RawSave = Record<string, unknown>;
 
@@ -10,6 +10,8 @@ type RawSave = Record<string, unknown>;
 export const migrations: Record<number, (save: RawSave) => RawSave> = {
   // v2: Claude-Code activity (Rechenkerne bookkeeping and coding stats).
   1: (save) => ({ ...save, claude: null }),
+  // v3: player settings.
+  2: (save) => ({ ...save, settings: { notifyWhenWaiting: false } }),
 };
 
 export function migrate(save: RawSave): RawSave {

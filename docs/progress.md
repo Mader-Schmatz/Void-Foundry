@@ -7,11 +7,12 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 | 1. Spike Transcripts (M2-Teil) | ✓ Ergebnisse in `docs/transcript-format.md`, Fixture in `tests/fixtures/transcript-sample.jsonl` |
 | 2. Gerüst (M0) + Mini-Core | ✓ Tauri 2 + React + Vite + Vitest, Save/Load mit Version, Migrationen, atomarem Schreiben und 3 Backups, Fenster-State, 1 Generator, Offline-Fortschritt mit Popup |
 | 3. Transcript-Watcher + Rechenkerne | ✓ Rust-Watcher (notify + 15-s-Poll, Byte-Offsets, Dedupe pro message.id/tool_use.id, Checkpoint zusammen mit dem Savegame), Parser mit Adapter-Interface, Rechenkerne mit Log-Formel, Tages-Softcap und Tool-Bonus, Tagesboost auf die Produktion, Save v2 mit Migration |
-| 4. Statusleiste + Hook-Setup | offen |
+| 4. Statusleiste + Hook-Setup | ✓ Statusleiste „arbeitet/wartet“ (Hooks + end_turn-Heuristik), Button „Hook einrichten/entfernen“ mit Backup der settings.json, optionale Windows-Benachrichtigung (aus), Save v3 |
 
 ## Offene Punkte
 - Lokaler Start unter Windows noch nicht getestet: Rust (rustup) und MSVC Build Tools fehlen auf dem PC.
 - Rechenkerne-Balancing (`claudeBalance` in `src/content/balance.ts`) ist eine erste Schätzung: 1 Session ≈ +14 %, 3 Sessions ≈ +25 %, 8 Sessions ≈ +30 % Produktion. Der Boost hängt an den heute verdienten Kernen und beginnt jeden Tag neu; die Kerne selbst bleiben als Währung (für Forschung in M3).
 - Beim allerersten Start wird vorhandene Transcript-Historie übersprungen (kein rückwirkender Bonus).
 - Transcript-Pfad lässt sich mit der Umgebungsvariable `VOID_FOUNDRY_TRANSCRIPTS` überschreiben (UI-Einstellung folgt).
-- Fixture enthält noch keine `end_turn`-Zeile (für die „wartet“-Heuristik in Schritt 4 nachziehen).
+- Fixture enthält noch keine `end_turn`-Zeile; die Heuristik ist nur mit synthetischen Events getestet.
+- Der Hook ruft die Spiel-EXE selbst mit `--void-foundry-hook` auf (statt eines eigenen `tools/hook-writer`). Nach einem Umzug der EXE den Hook neu einrichten.

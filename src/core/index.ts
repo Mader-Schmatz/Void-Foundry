@@ -2,6 +2,7 @@ export * from "./decimal";
 export * from "./types";
 export * from "./time";
 export * from "./claude";
+export * from "./activity";
 export * from "./production";
 export * from "./step";
 export * from "./offline";

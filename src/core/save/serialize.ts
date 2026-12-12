@@ -1,11 +1,11 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import type { GameState, ResourceId } from "../types";
+import type { GameState, ResourceId, Settings } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV2 {
-  version: 2;
+interface SaveV3 {
+  version: 3;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -13,12 +13,13 @@ interface SaveV2 {
   stats: { producedOre: string };
   /** Plain numbers; null in saves migrated from v1. */
   claude: ClaudeState | null;
+  settings: Settings;
 }
 
 const RESOURCE_IDS: readonly ResourceId[] = ["ore", "computeCores"];
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV2 = {
+  const save: SaveV3 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -26,6 +27,7 @@ export function serialize(state: GameState, savedAt: number): string {
     generators: { ...state.generators },
     stats: { producedOre: state.stats.producedOre.toString() },
     claude: state.claude,
+    settings: state.settings,
   };
   return JSON.stringify(save);
 }
@@ -64,6 +66,7 @@ export function deserialize(json: string): GameState {
     generators: owned,
     stats: { producedOre: parseDecimal(stats.producedOre ?? "0", "stats.producedOre") },
     claude: parseClaude(save.claude),
+    settings: { notifyWhenWaiting: isRecord(save.settings) && save.settings.notifyWhenWaiting === true },
   };
 }
 

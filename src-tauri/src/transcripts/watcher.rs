@@ -183,6 +183,11 @@ mod tests {
 
     const FIXTURE: &str = include_str!("../../../tests/fixtures/transcript-sample.jsonl");
 
+    /// Usage and tool events (the ones that earn cores).
+    fn counted(events: Vec<ClaudeEvent>) -> usize {
+        events.iter().filter(|e| matches!(e, ClaudeEvent::Usage { .. } | ClaudeEvent::ToolUse { .. })).count()
+    }
+
     fn setup() -> (tempfile::TempDir, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
         let proj = dir.path().join("C--proj");
@@ -201,7 +206,7 @@ mod tests {
         let line = r#"{"type":"assistant","sessionId":"s","message":{"id":"new","usage":{"output_tokens":7}}}"#;
         writeln!(fs::OpenOptions::new().append(true).open(&file).unwrap(), "{line}").unwrap();
         w.scan_all();
-        assert_eq!(w.drain().len(), 1);
+        assert_eq!(counted(w.drain()), 1);
     }
 
     #[test]
@@ -216,7 +221,7 @@ mod tests {
         w.scan_all();
         let second = w.drain();
         // Same result as reading the whole fixture in one go: 2 usage + 3 tool events.
-        assert_eq!(first.len() + second.len(), 5);
+        assert_eq!(counted(first) + counted(second), 5);
     }
 
     #[test]
@@ -225,7 +230,7 @@ mod tests {
         fs::write(&file, FIXTURE).unwrap();
         let mut w = Inner::new(dir.path().to_path_buf(), Some(Checkpoint::default()));
         w.scan_all();
-        assert_eq!(w.drain().len(), 5);
+        assert_eq!(counted(w.drain()), 5);
         let cp_path = dir.path().join("cp.json");
         store_checkpoint(&cp_path, &w.checkpoint()).unwrap();
 
@@ -242,6 +247,6 @@ mod tests {
         w.scan_all(); // read but never drained
         let mut again = Inner::new(dir.path().to_path_buf(), Some(w.checkpoint()));
         again.scan_all();
-        assert_eq!(again.drain().len(), 5);
+        assert_eq!(counted(again.drain()), 5);
     }
 }

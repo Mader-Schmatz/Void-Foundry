@@ -10,6 +10,17 @@ export const de = {
   "offline.title": "Während du weg warst …",
   "offline.body": "{duration} lang wurde weiter abgebaut: +{ore} Erz.",
   "offline.ok": "Einsammeln",
+  "status.working": "Claude arbeitet …",
+  "status.waiting": "Claude wartet auf dich",
+  "settings.title": "Claude Code",
+  "settings.hooks": "Hooks für „wartet auf dich“",
+  "settings.hooks.installed": "eingerichtet",
+  "settings.hooks.missing": "nicht eingerichtet (Schätzung aus dem Transcript)",
+  "settings.hooks.install": "Hook einrichten",
+  "settings.hooks.remove": "Hook entfernen",
+  "settings.hooks.note": "Ändert {path}. Vorher wird ein Backup angelegt.",
+  "settings.notify": "Windows-Benachrichtigung, wenn Claude wartet",
+  "settings.error": "Fehler: {message}",
   "save.restoredBackup": "Der Spielstand war beschädigt. Ein Backup wurde geladen.",
 } as const;
 

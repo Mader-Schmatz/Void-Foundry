@@ -3,6 +3,8 @@ import { canBuy, claudeBoost, formatNumber, generatorCost, ratePerSecond } from 
 import { generators } from "../content/generators";
 import { rules } from "../content/rules";
 import { formatDuration, t } from "../content/i18n";
+import { ClaudeSettings } from "./ClaudeSettings";
+import { StatusBar } from "./StatusBar";
 import { startGame, useGame } from "./store";
 import "./app.css";
 
@@ -22,6 +24,7 @@ export function App() {
   return (
     <main className="app">
       <h1>{t("app.title")}</h1>
+      <StatusBar />
       {restoredBackup && <p className="notice">{t("save.restoredBackup")}</p>}
 
       <section className="resources">
@@ -53,6 +56,8 @@ export function App() {
           );
         })}
       </section>
+
+      <ClaudeSettings />
 
       {offline && (
         <div className="modal" role="dialog">

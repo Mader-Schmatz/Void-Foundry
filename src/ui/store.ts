@@ -1,17 +1,34 @@
 import { create } from "zustand";
-import { applyClaudeEvents, buyGenerator, catchUp, newGame, pickValidSave, rollClaudeDay, serialize, step } from "../core";
-import type { GameState, GeneratorDef, OfflineReport } from "../core";
-import { balance } from "../content/balance";
+import {
+  applyActivity,
+  applyClaudeEvents,
+  buyGenerator,
+  catchUp,
+  claudeStatus,
+  emptyActivity,
+  newGame,
+  pickValidSave,
+  pruneActivity,
+  rollClaudeDay,
+  serialize,
+  step,
+} from "../core";
+import type { ActivityState, ClaudeStatus, GameState, GeneratorDef, OfflineReport } from "../core";
+import { activityBalance, balance } from "../content/balance";
 import { rules } from "../content/rules";
-import { drainClaudeEvents, localDay } from "../bridge/claude";
+import { t } from "../content/i18n";
+import { drainClaudeEvents, localDay, notify, windowFocused } from "../bridge/claude";
 import { onBeforeClose, saveStore } from "../bridge/tauri";
 
 interface GameStore {
   state: GameState | null;
   offline: OfflineReport | null;
   restoredBackup: boolean;
+  activity: ActivityState;
+  status: ClaudeStatus;
   buy: (def: GeneratorDef) => void;
   dismissOffline: () => void;
+  setNotifyWhenWaiting: (on: boolean) => void;
 }
 
 /** The store only mirrors the core's snapshot; the core owns the rules. */
@@ -19,12 +36,29 @@ export const useGame = create<GameStore>((set, get) => ({
   state: null,
   offline: null,
   restoredBackup: false,
+  activity: emptyActivity(),
+  status: "idle",
   buy: (def) => {
     const s = get().state;
     if (s) set({ state: buyGenerator(s, def) });
   },
   dismissOffline: () => set({ offline: null }),
+  setNotifyWhenWaiting: (on) => {
+    const s = get().state;
+    if (s) set({ state: { ...s, settings: { ...s.settings, notifyWhenWaiting: on } } });
+  },
 }));
+
+/** Updates the status bar; sends a toast on the switch to "waiting" if the player wants one. */
+async function updateStatus(now: number): Promise<void> {
+  const { activity, status: before, state } = useGame.getState();
+  const after = claudeStatus(activity, now, activityBalance);
+  if (after === before) return;
+  useGame.setState({ status: after });
+  if (after === "waiting" && state?.settings.notifyWhenWaiting && !(await windowFocused())) {
+    await notify(t("app.title"), t("status.waiting"));
+  }
+}
 
 async function persist(): Promise<void> {
   const s = useGame.getState().state;
@@ -65,9 +99,12 @@ export async function startGame(): Promise<void> {
   // Claude-Code activity: the watcher buffers events, including those from while the game was closed.
   const pollClaude = async () => {
     try {
-      const events = await drainClaudeEvents();
+      const { earning, activity } = await drainClaudeEvents();
       const s = useGame.getState().state;
-      if (events.length > 0 && s) useGame.setState({ state: applyClaudeEvents(s, events, rules.claude).state });
+      if (earning.length > 0 && s) useGame.setState({ state: applyClaudeEvents(s, earning, rules.claude).state });
+      const now = Date.now();
+      useGame.setState({ activity: pruneActivity(applyActivity(useGame.getState().activity, activity), now, activityBalance) });
+      await updateStatus(now);
     } catch (e) {
       console.warn("Claude activity unavailable:", e);
     }

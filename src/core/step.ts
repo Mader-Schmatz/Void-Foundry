@@ -46,5 +46,6 @@ export function newGame(nowMs: number, startingOre: number): GameState {
     generators: {},
     stats: { producedOre: D(0) },
     claude: emptyClaudeState(),
+    settings: { notifyWhenWaiting: false },
   };
 }

@@ -1,3 +1,4 @@
+import type { ActivityBalance } from "../core/activity";
 import type { ClaudeBalance } from "../core/claude";
 
 /** All balancing constants in one place. Values marked TODO still need tuning. */
@@ -11,6 +12,12 @@ export const balance = {
   /** UI renders at most 10 times per second. */
   uiTickMs: 100,
   claudePollMs: 1000,
+} as const;
+
+/** Status bar timing. TODO(balance): tune against real sessions. */
+export const activityBalance: ActivityBalance = {
+  waitingQuietMs: 8_000,
+  idleAfterMs: 10 * 60_000,
 } as const;
 
 /**

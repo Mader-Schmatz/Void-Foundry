@@ -20,3 +20,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: grid; place-items: center; }
 .modal-box { background: #161b26; border: 1px solid #2c3546; border-radius: 8px; padding: 16px 20px; max-width: 360px; }
 .modal-box h2 { font-size: 16px; margin-top: 0; }
+.status { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; background: #151b26; color: #8a93a6; }
+.status .dot { width: 8px; height: 8px; border-radius: 50%; background: #4b5a75; }
+.status-waiting { color: #d9c38a; background: #221f16; }
+.status-waiting .dot { background: #d9b85c; }
+.settings { margin-top: 20px; border-top: 1px solid #1f2430; padding-top: 10px; font-size: 13px; }
+.settings summary { cursor: pointer; color: #8a93a6; }
+.setting { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.hint { width: 100%; color: #5f6878; font-size: 12px; word-break: break-all; }

@@ -14,6 +14,12 @@ export interface GameState {
     producedOre: Decimal;
   };
   claude: ClaudeState;
+  settings: Settings;
+}
+
+export interface Settings {
+  /** Windows toast when Claude waits for the player. Off by default (the game stays quiet). */
+  notifyWhenWaiting: boolean;
 }
 
 /** Content and balance the core runs on. Passed in so the core never imports content directly. */

@@ -20,6 +20,22 @@ pub enum ClaudeEvent {
         cache_creation_tokens: u64,
         stop_reason: Option<String>,
     },
+    /// Every assistant/user line, not deduplicated: drives the "arbeitet/wartet" status.
+    #[serde(rename_all = "camelCase")]
+    Activity {
+        session_id: String,
+        timestamp: i64,
+        role: String,
+        stop_reason: Option<String>,
+    },
+    /// A line from the hook inbox (Stop / Notification).
+    #[serde(rename_all = "camelCase")]
+    Hook {
+        event: String,
+        session_id: Option<String>,
+        notification_type: Option<String>,
+        timestamp: i64,
+    },
     #[serde(rename_all = "camelCase")]
     ToolUse {
         session_id: String,
@@ -102,12 +118,22 @@ impl TranscriptAdapter for V2Adapter {
     }
 
     fn parse(&self, line: &Value, seen: &mut Seen, out: &mut Vec<ClaudeEvent>) {
-        if str_at(line, "type") != Some("assistant") {
+        let kind = str_at(line, "type");
+        if kind != Some("assistant") && kind != Some("user") {
             return;
         }
         let Some(message) = line.get("message") else { return };
         let session_id = str_at(line, "sessionId").unwrap_or("unknown").to_string();
         let timestamp = parse_timestamp(line, now_ms());
+        out.push(ClaudeEvent::Activity {
+            session_id: session_id.clone(),
+            timestamp,
+            role: kind.unwrap_or_default().to_string(),
+            stop_reason: str_at(message, "stop_reason").map(str::to_string),
+        });
+        if kind != Some("assistant") {
+            return;
+        }
 
         if let (Some(id), Some(usage)) = (str_at(message, "id"), message.get("usage")) {
             if seen.insert(format!("msg:{id}")) {
@@ -221,6 +247,19 @@ mod tests {
     }
 
     #[test]
+    fn reports_activity_for_every_conversation_line() {
+        let (events, _) = parse_all(FIXTURE);
+        let roles: Vec<_> = events
+            .iter()
+            .filter_map(|e| match e {
+                ClaudeEvent::Activity { role, .. } => Some(role.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(roles, vec!["assistant", "assistant", "user", "assistant", "user", "assistant"]);
+    }
+
+    #[test]
     fn skips_broken_and_half_written_lines() {
         let (events, p) = parse_all("{\"type\":\"assistant\",\"mess\nnot json\n\n{}\n");
         assert!(events.is_empty());
@@ -238,7 +277,7 @@ mod tests {
     #[test]
     fn parses_timestamps() {
         let (events, _) = parse_all(FIXTURE);
-        match &events[0] {
+        match events.iter().find(|e| matches!(e, ClaudeEvent::Usage { .. })).unwrap() {
             ClaudeEvent::Usage { timestamp, .. } => assert_eq!(*timestamp, 1_797_034_906_659),
             _ => unreachable!(),
         }
