@@ -26,6 +26,21 @@ const localSlot = (slot: number): SaveStore => ({
 
 export const saveStore = (slot: number): SaveStore => (isTauri() ? tauriSlot(slot) : localSlot(slot));
 
+const SETTINGS_KEY = "void-foundry.settings";
+
+/** Settings live apart from the slots (own file with backups), so a reset or a broken save never touches them. */
+export async function saveSettingsJson(json: string): Promise<void> {
+  if (isTauri()) return invoke<void>("save_settings", { json });
+  const prev = localStorage.getItem(SETTINGS_KEY);
+  if (prev) localStorage.setItem(`${SETTINGS_KEY}.bak`, prev);
+  localStorage.setItem(SETTINGS_KEY, json);
+}
+
+export async function loadSettingsCandidates(): Promise<string[]> {
+  if (isTauri()) return invoke<string[]>("load_settings_candidates");
+  return [localStorage.getItem(SETTINGS_KEY), localStorage.getItem(`${SETTINGS_KEY}.bak`)].filter((s): s is string => s !== null);
+}
+
 /** Moves the slot to a trash folder (Tauri) or removes it (browser). */
 export async function deleteSlot(slot: number): Promise<void> {
   if (isTauri()) return invoke<void>("delete_slot", { slot });

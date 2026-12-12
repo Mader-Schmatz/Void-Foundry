@@ -116,13 +116,13 @@ describe("migration v5 -> v6", () => {
 });
 
 describe("migration v7 -> v8", () => {
-  it("adds performance settings with calm defaults", () => {
+  it("adds performance settings with defaults", () => {
     const s = deserialize(v1);
-    expect(s.settings.maxFps).toBe(15);
+    expect(s.settings.maxFps).toBe(60);
     expect(s.settings.throttleBackground).toBe(true);
   });
-  it("clamps the frame rate", () => {
+  it("an invalid frame rate falls back to the default", () => {
     const json = JSON.stringify({ ...JSON.parse(serialize(newGame(0, 0), 1)), settings: { maxFps: 999 } });
-    expect(deserialize(json).settings.maxFps).toBe(120);
+    expect(deserialize(json).settings.maxFps).toBe(60);
   });
 });

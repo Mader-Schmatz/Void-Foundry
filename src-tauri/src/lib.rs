@@ -83,6 +83,17 @@ fn load_game_candidates(app: tauri::AppHandle, slot: u8) -> Result<Vec<String>, 
     Ok(save::read_candidates(&save::slot_dir(&dir, checked_slot(slot)?)))
 }
 
+/// Settings: own folder next to the slots, same atomic write with backups.
+#[tauri::command]
+fn save_settings(app: tauri::AppHandle, json: String) -> Result<(), String> {
+    save::write_save(&save::settings_dir(&save_dir(&app)?), &json).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn load_settings_candidates(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+    Ok(save::read_candidates(&save::settings_dir(&save_dir(&app)?)))
+}
+
 #[tauri::command]
 fn delete_slot(app: tauri::AppHandle, slot: u8) -> Result<(), String> {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
@@ -98,6 +109,8 @@ pub fn run() {
             save_game,
             load_game_candidates,
             delete_slot,
+            save_settings,
+            load_settings_candidates,
             drain_claude_events,
             hook_status,
             install_hooks,

@@ -2,6 +2,7 @@ import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
 import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
+import { parseSettings } from "../settings";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
 interface SaveV11 {
@@ -186,12 +187,6 @@ function parseStorages(value: unknown): Record<string, FieldStorage> {
   return out;
 }
 
-function parseSettings(value: unknown): Settings {
-  const v = isRecord(value) ? value : {};
-  const fps = typeof v.maxFps === "number" && Number.isFinite(v.maxFps) ? Math.round(Math.min(120, Math.max(15, v.maxFps))) : 15;
-  const quality = v.textureQuality === "low" || v.textureQuality === "high" ? v.textureQuality : "medium";
-  return { notifyWhenWaiting: v.notifyWhenWaiting === true, maxFps: fps, throttleBackground: v.throttleBackground !== false, textureQuality: quality };
-}
 
 function parseSeed(value: unknown): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 0xffffffff) throw new Error("Invalid systemSeed");

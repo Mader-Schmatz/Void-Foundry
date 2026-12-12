@@ -148,9 +148,9 @@ describe("start at the access point", () => {
     for (const d of ["easy", "normal", "hard"] as const) {
       for (const f of firsts) {
         let s = newGame(0, rules.difficulty[d].startingOre, 1, null, d);
-        s = startSurvey(s, f, 0);
+        s = startSurvey(s, f, 0, rules);
         expect(s.fields.scouting?.id).toBe(f.id);
-        s = catchUp(s, f.survey!.minutes * 60_000 + 1, 3_600_000, rules).state;
+        s = catchUp(s, 10_000 + 1, 3_600_000, rules).state;
         expect(canTravel(s, `field:${f.id}`)).toBe(true);
         const geo = new SystemGeometry(generateSystem(1), rules.fields, rules.structures);
         const plan = flightPlan(s, rules, geo.distance(s, `field:${f.id}`, 0));

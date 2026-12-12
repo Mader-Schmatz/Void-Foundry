@@ -6,13 +6,19 @@ export function canSurvey(state: GameState, field: FieldDef): boolean {
 }
 
 /** Starts a survey. It finishes on its own (also offline) and can never fail. */
-export function startSurvey(state: GameState, field: FieldDef, nowMs: number): GameState {
+/** Survey time: the first field is quick, every further one takes longer. */
+export function surveyMs(state: GameState, rules: GameRules): number {
+  const list = rules.surveySeconds;
+  return (list[Math.min(state.fields.scouted.length, list.length - 1)] ?? 60) * 1000;
+}
+
+export function startSurvey(state: GameState, field: FieldDef, nowMs: number, rules: GameRules): GameState {
   if (!canSurvey(state, field) || !field.survey) return state;
-  const { resource, amount, minutes } = field.survey;
+  const { resource, amount } = field.survey;
   return {
     ...state,
     resources: { ...state.resources, [resource]: state.resources[resource].sub(amount) },
-    fields: { ...state.fields, scouting: { id: field.id, doneAt: nowMs + minutes * 60_000 } },
+    fields: { ...state.fields, scouting: { id: field.id, doneAt: nowMs + surveyMs(state, rules) } },
   };
 }
 

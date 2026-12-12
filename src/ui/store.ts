@@ -15,6 +15,10 @@ import {
   projectStatuses,
   readNextStory,
   withSettings,
+  parseSettings,
+  serializeSettings,
+  settingsFromCandidates,
+  DEFAULT_SETTINGS,
   offlineCapMs,
   setActiveField,
   startSurvey,
@@ -33,7 +37,7 @@ import { activityBalance, balance } from "../content/balance";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { drainClaudeEvents, localDay, notify, windowFocused } from "../bridge/claude";
-import { SLOT_COUNT, deleteSlot, onBeforeClose, saveStore } from "../bridge/tauri";
+import { SLOT_COUNT, deleteSlot, loadSettingsCandidates, onBeforeClose, saveSettingsJson, saveStore } from "../bridge/tauri";
 import { watchWindowMode, type WindowMode } from "../bridge/window";
 import type { CloseTarget } from "./map/SolarSystemMap";
 
@@ -45,6 +49,8 @@ interface GameStore {
   status: ClaudeStatus;
   windowMode: WindowMode;
   projects: ProjectStatus[];
+  /** App settings, stored apart from the slots and applied to whatever game is loaded. */
+  settings: Settings;
   updateSettings: (patch: Partial<Settings>) => void;
   readNext: () => void;
   buy: (def: GeneratorDef) => void;
@@ -75,14 +81,18 @@ export const useGame = create<GameStore>((set, get) => ({
   status: "idle",
   windowMode: "focused",
   projects: [],
+  settings: { ...DEFAULT_SETTINGS },
   closeUp: null,
   screen: "menu",
   slot: null,
   slots: null,
   setCloseUp: (closeUp) => set({ closeUp }),
   updateSettings: (patch) => {
+    const settings = parseSettings({ ...get().settings, ...patch });
     const s = get().state;
-    if (s) set({ state: withSettings(s, patch) });
+    set({ settings, state: s ? withSettings(s, settings) : s });
+    // Saved at once, not only on close: nothing is lost on a crash or a Windows restart.
+    void saveSettingsJson(serializeSettings(settings)).catch((e) => console.warn("Settings not saved:", e));
   },
   readNext: () => {
     const s = get().state;
@@ -111,7 +121,7 @@ export const useGame = create<GameStore>((set, get) => ({
   },
   survey: (field) => {
     const s = get().state;
-    if (s) set({ state: startSurvey(s, field, Date.now()) });
+    if (s) set({ state: startSurvey(s, field, Date.now(), rules) });
   },
   selectField: (id) => {
     const s = get().state;
@@ -183,7 +193,7 @@ export async function refreshSlots(): Promise<void> {
 
 function enter(slot: number, state: GameState, offline: OfflineReport | null, restoredBackup: boolean): void {
   const now = Date.now();
-  state = checkStory(rollClaudeDay(state, localDay(now), rules.claude), rules.story, now);
+  state = withSettings(checkStory(rollClaudeDay(state, localDay(now), rules.claude), rules.story, now), useGame.getState().settings);
   useGame.setState({ state, slot, offline, restoredBackup, screen: "game", closeUp: null });
   void persist();
 }
@@ -222,6 +232,11 @@ let started = false;
 export async function startApp(): Promise<void> {
   if (started) return;
   started = true;
+  try {
+    useGame.setState({ settings: settingsFromCandidates(await loadSettingsCandidates()) });
+  } catch (e) {
+    console.warn("Settings unavailable, using defaults:", e);
+  }
   await refreshSlots();
 
   // Every tick uses the real elapsed time, so throttled or paused timers never lose progress.

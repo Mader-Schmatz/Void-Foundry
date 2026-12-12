@@ -20,7 +20,7 @@ Diese Regeln sind nicht verhandelbar:
 
 ### Core Loop
 - **Ressourcen:** Erz → Metall (Raffinerie), Energie (Solar/Reaktor), Kristalle (selten, für Forschung) und **Rechenkerne** (nur aus Claude-Code-Aktivität, siehe Abschnitt 4).
-- **Generatoren:** Minen-Drohnen, Raffinerien, Solararrays usw. Die Kosten wachsen exponentiell (`base * growth^owned`), die Produktion linear mit Multiplikatoren.
+- **Generatoren:** Minen-Drohnen, Raffinerien, Solarpaneele usw. Die Kosten wachsen exponentiell (`base * growth^owned`), die Produktion linear mit Multiplikatoren.
 - **Upgrades:** Multiplikatoren, Automatisierung (Auto-Kauf) und Effizienz.
 
 ### Forschung (Tech-Tree)

@@ -5,17 +5,9 @@ import { hashSeed } from "./rng";
 import { finishProbe, techAllows } from "./tech";
 import { finishTravel, shipAtActiveField } from "./ship";
 import { depositInto, storageStacks } from "./storage";
-import type { Difficulty, GameRules, GameState, GeneratorDef, Settings } from "./types";
+import { DEFAULT_SETTINGS } from "./settings";
+import type { Difficulty, GameRules, GameState, GeneratorDef } from "./types";
 
-export const DEFAULT_SETTINGS: Settings = { notifyWhenWaiting: false, maxFps: 15, throttleBackground: true, textureQuality: "medium" };
-export const FPS_MIN = 15;
-export const FPS_MAX = 120;
-
-export function withSettings(state: GameState, patch: Partial<Settings>): GameState {
-  const next = { ...state.settings, ...patch };
-  next.maxFps = Math.round(Math.min(FPS_MAX, Math.max(FPS_MIN, next.maxFps)));
-  return { ...state, settings: next };
-}
 
 /** Longest span simulated in one piece; offline time is simulated in chunks of this size. */
 export const MAX_CHUNK_MS = 60_000;

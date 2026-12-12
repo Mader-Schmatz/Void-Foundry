@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FPS_MAX, FPS_MIN, generateSystem, type GameState, type TextureQuality } from "../core";
+import { FPS_OPTIONS, generateSystem, type GameState, type TextureQuality } from "../core";
 import { hookStatus, installHooks, removeHooks, type HookStatus } from "../bridge/claude";
 import { isTauri } from "../bridge/tauri";
 import { t } from "../content/i18n";
@@ -72,8 +72,13 @@ function Performance({ state }: { state: GameState }) {
       <h3>{t("settings.cat.performance")}</h3>
       <Row title={t("settings.fps")} desc={t("settings.fps.desc")}>
         <div className="fps">
-          <input type="range" min={FPS_MIN} max={FPS_MAX} step={5} value={fps} onChange={(e) => update({ maxFps: Number(e.target.value) })} />
-          <span className="fps-value">{fps} fps</span>
+          <div className="segmented">
+            {FPS_OPTIONS.map((f) => (
+              <button key={f} className={fps === f ? "active" : ""} onClick={() => update({ maxFps: f })}>
+                {f}
+              </button>
+            ))}
+          </div>
         </div>
       </Row>
       <Row title={t("settings.throttle")} desc={t("settings.throttle.desc")}>

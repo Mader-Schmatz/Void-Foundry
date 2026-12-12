@@ -119,7 +119,7 @@ describe("buying", () => {
 
 describe("asteroid fields", () => {
   it("surveys finish on their own, also offline", () => {
-    const s = startSurvey(newGame(0, 1000), field("beta"), 0);
+    const s = startSurvey(newGame(0, 1000), field("beta"), 0, rules);
     expect(s.resources.ore.toNumber()).toBe(1000 - field("beta").survey!.amount);
     expect(s.fields.scouting?.id).toBe("beta");
     expect(setActiveField(s, rules, "beta")).toBe(s); // not yet scouted
@@ -130,10 +130,10 @@ describe("asteroid fields", () => {
   });
 
   it("only one survey at a time and only when affordable", () => {
-    const s = startSurvey(newGame(0, 10_000), field("beta"), 0);
-    expect(startSurvey(s, field("gamma"), 0)).toBe(s);
+    const s = startSurvey(newGame(0, 10_000), field("beta"), 0, rules);
+    expect(startSurvey(s, field("gamma"), 0, rules)).toBe(s);
     const poor = newGame(0, 10);
-    expect(startSurvey(poor, field("beta"), 0)).toBe(poor);
+    expect(startSurvey(poor, field("beta"), 0, rules)).toBe(poor);
   });
 });
 

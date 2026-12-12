@@ -5,6 +5,7 @@ export * from "./claude";
 export * from "./activity";
 export * from "./production";
 export * from "./step";
+export * from "./settings";
 export * from "./offline";
 export * from "./format";
 export * from "./save/migrations";

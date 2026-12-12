@@ -38,6 +38,11 @@ pub fn write_save(dir: &Path, json: &str) -> std::io::Result<()> {
     fs::rename(&tmp, &main)
 }
 
+/// Folder of the settings, apart from every slot.
+pub fn settings_dir(root: &Path) -> PathBuf {
+    root.join("settings")
+}
+
 /// Folder of one save slot (1..=SLOT_COUNT).
 pub fn slot_dir(root: &Path, slot: u8) -> PathBuf {
     root.join(format!("slot-{slot}"))
@@ -116,6 +121,15 @@ mod tests {
         discard_slot(root.path(), 2, 42).unwrap();
         assert!(read_candidates(&slot_dir(root.path(), 2)).is_empty());
         assert!(root.path().join("deleted").join("slot-2-42").join("save.json").exists());
+    }
+
+    #[test]
+    fn settings_survive_deleting_a_slot() {
+        let root = tempfile::tempdir().unwrap();
+        write_save(&settings_dir(root.path()), "{\"maxFps\":144}").unwrap();
+        write_save(&slot_dir(root.path(), 1), "{}").unwrap();
+        discard_slot(root.path(), 1, 7).unwrap();
+        assert_eq!(read_candidates(&settings_dir(root.path())), vec!["{\"maxFps\":144}"]);
     }
 
     #[test]

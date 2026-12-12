@@ -201,7 +201,7 @@ export interface FieldDef {
   /** Crystals per drone and second. */
   crystalRate: number;
   /** null: known from the start. */
-  survey: { resource: ResourceId; amount: number; minutes: number } | null;
+  survey: { resource: ResourceId; amount: number } | null;
 }
 
 export type Requirement =
@@ -264,6 +264,8 @@ export interface GameRules {
   tech: readonly TechNode[];
   /** Probe round trip in seconds per tier (index = tier - 1); the last value is used beyond. */
   probeSeconds: readonly number[];
+  /** Survey time in seconds by how many fields are already scouted (index); the last value is used beyond. */
+  surveySeconds: readonly number[];
   claude: ClaudeBalance;
   difficulty: Readonly<Record<Difficulty, DifficultyDef>>;
   storage: StorageBalance;

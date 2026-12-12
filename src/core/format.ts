@@ -25,3 +25,12 @@ export function formatNumber(source: DecimalSource, mode: NumberFormat = "short"
   const mantissa = value.div(D(10).pow(exponent)).toNumber();
   return `${fixed(Math.floor(mantissa * 100) / 100, 2)}e${exponent}`;
 }
+
+/** Short German duration: "10 s", "45 s", "3 min", "1 h 5 min". */
+export function formatDuration(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  if (s < 60) return `${s} s`;
+  const min = Math.ceil(s / 60);
+  if (min < 60) return `${min} min`;
+  return `${Math.floor(min / 60)} h ${min % 60} min`;
+}

@@ -1,5 +1,6 @@
-import { canSurvey, fieldLocation, type FieldDef, type GameState } from "../core";
+import { canSurvey, fieldLocation, formatDuration, surveyMs, type FieldDef, type GameState } from "../core";
 import { FieldStorages, FlyButton } from "./ShipPanels";
+import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { useGame } from "./store";
 
@@ -28,13 +29,13 @@ export function FieldInfo({ field, state, onClose }: { field: FieldDef; state: G
           <FieldStorages state={state} field={field} />
         </>
       ) : scouting ? (
-        <div className="hint">{t("field.surveying", { minutes: Math.max(1, Math.ceil((scouting.doneAt - state.lastTickAt) / 60_000)) })}</div>
+        <div className="hint">{t("field.surveying", { time: formatDuration(scouting.doneAt - state.lastTickAt) })}</div>
       ) : (
         <>
           <div className="hint">{t("field.unknown")}</div>
           {field.survey && (
             <button disabled={!canSurvey(state, field)} onClick={() => survey(field)}>
-              {t("field.survey", { cost: field.survey.amount, resource: t(`resource.${field.survey.resource}`), minutes: field.survey.minutes })}
+              {t("field.survey", { cost: field.survey.amount, resource: t(`resource.${field.survey.resource}`), time: formatDuration(surveyMs(state, rules)) })}
             </button>
           )}
         </>
