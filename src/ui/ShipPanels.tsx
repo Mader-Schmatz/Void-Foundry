@@ -149,6 +149,7 @@ export function StationInfo({ state, def, onClose }: { state: GameState; def: St
       </div>
       <div className="hint">{t("structure.level", { level, max: def.maxLevel })}</div>
       <FlyButton state={state} to={loc} />
+      <button onClick={() => useGame.getState().setCloseUp({ kind: "station", id: def.id })}>{t("close.open")}</button>
       {res && (
         <>
           <div className="hint">{t("station.price", { price: formatNumber(stationPrice(state, rules, def)), resource: t(`resource.${res}`) })}</div>

@@ -107,7 +107,7 @@ export const useGame = create<GameStore>((set, get) => ({
   },
   license: (def) => {
     const s = get().state;
-    if (s) set({ state: buyUpgrade(s, def) });
+    if (s) set({ state: buyUpgrade(s, def, rules) });
   },
   survey: (field) => {
     const s = get().state;

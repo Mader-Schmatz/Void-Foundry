@@ -25,7 +25,7 @@ describe("skill tree", () => {
     expect(canBuy(s, gen("miningDrone"), rules)).toBe(false);
   });
 
-  it("the first probe takes 10 s there and back and unlocks the drone on return", () => {
+  it("the first probe takes 10 s there and back and brings the blueprint, nothing is built", () => {
     const s = launchProbe(newGame(0, 10, 1), rules, node("miningDrone"), 0);
     expect(probeSeconds(rules, node("miningDrone"))).toBe(10);
     expect(s.resources.ore.toNumber()).toBe(0);
@@ -36,7 +36,7 @@ describe("skill tree", () => {
     const back = step(mid, 1_000, rules);
     expect(back.tech.unlocked).toContain("miningDrone");
     expect(back.tech.probe).toBeNull();
-    expect(back.generators.miningDrone).toBe(1);
+    expect(back.generators.miningDrone ?? 0).toBe(0);
     expect(canBuy(rich(back), gen("miningDrone"), rules)).toBe(true);
   });
 
@@ -91,5 +91,25 @@ describe("skill tree", () => {
       expect(de).toHaveProperty([n.nameKey]);
       expect(de).toHaveProperty([n.descKey]);
     }
+  });
+});
+
+describe("after the probe", () => {
+  it("a new game can afford the drone blueprint and then the first drone, on every difficulty", async () => {
+    const { buyGenerator } = await import("../src/core");
+    for (const d of ["easy", "normal", "hard"] as const) {
+      let s = newGame(0, rules.difficulty[d].startingOre, 1, "alpha", d);
+      s = step(launchProbe(s, rules, node("miningDrone"), 0), 10_000, rules);
+      s = buyGenerator(s, gen("miningDrone"), rules);
+      expect(s.generators.miningDrone).toBe(1);
+    }
+  });
+
+  it("licences need their blueprint before they can be bought", async () => {
+    const { canBuyUpgrade } = await import("../src/core");
+    const u = rules.upgrades[0]!;
+    const s = { ...rich(), structures: { nexus: 5 }, stats: { producedOre: D(1e12), producedMetal: D(1e12) }, generators: { miningDrone: 100, heavyDrone: 100, refinery: 100 } };
+    expect(canBuyUpgrade(s, u, rules)).toBe(false);
+    expect(canBuyUpgrade({ ...s, tech: { unlocked: rules.tech.map((n) => n.id), probe: null } }, u, rules)).toBe(true);
   });
 });

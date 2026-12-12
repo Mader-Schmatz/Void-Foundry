@@ -206,3 +206,18 @@ button.primary:disabled { opacity: 0.45; }
 .item-count { position: absolute; right: 4px; bottom: 2px; font-size: 11px; color: #e6e8ee; text-shadow: 0 1px 2px #000; }
 .storage-footer { justify-content: space-between; align-items: center; }
 .sell-row { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Permanent Claude tab in the HUD: waiting projects on top, highlighted. */
+.claude-tab { min-width: 250px; max-width: 320px; }
+.claude-tab .status-head { cursor: default; }
+.claude-tab .status-head strong { color: #d6dae3; font-weight: 600; }
+.claude-tab .status-head .hint { margin-left: auto; font-size: 11px; }
+.claude-tab .status-empty { padding: 4px 12px 8px; font-size: 12px; }
+.claude-tab .status-list li { font-size: 12px; }
+.claude-tab .status-list .project { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.claude-tab .status-list .state { color: inherit; white-space: nowrap; }
+.claude-tab .status-list li.status-waiting { background: rgba(217, 184, 92, 0.12); border-radius: 4px; padding: 3px 6px; margin: 0 -6px; font-weight: 600; }
+.claude-tab .status-list li.status-working .dot { background: #5c8fd9; }
+.claude-tab.status-working .status-head .dot { background: #5c8fd9; }
+.dot.pulse { animation: dot-pulse 1.6s ease-in-out infinite; }
+@keyframes dot-pulse { 50% { opacity: 0.35; } }

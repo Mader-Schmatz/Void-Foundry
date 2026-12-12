@@ -135,7 +135,12 @@ export class SolarSystemMap {
     this.cam.y = this.system.start.y * 0.25;
     // Decoration must not swallow clicks meant for fields and planets below it
     // (the stage is interactive, so passive children would still be hit-tested).
-    for (const layer of [this.drones, this.shuttles, this.probe, this.probeRoute, this.accessPoint, this.storageMarks, this.ship, this.nexus, this.selection, this.belt]) layer.eventMode = "none";
+    for (const layer of [this.drones, this.shuttles, this.probe, this.probeRoute, this.accessPoint, this.storageMarks, this.ship, this.selection, this.belt]) layer.eventMode = "none";
+    this.nexus.eventMode = "none";
+    this.nexus.on("pointertap", (e: FederatedPointerEvent) => {
+      e.stopPropagation();
+      if (!this.drag?.moved) this.callbacks.onSelect("station:nexus");
+    });
     this.setupInput();
     this.setupThrottling();
     this.app.ticker.add(() => this.frame());
@@ -583,8 +588,9 @@ export class SolarSystemMap {
         label.visible = z > 0.35;
       }
     }
-    // Nexus rings turn slowly.
-    this.nexus.rotation = (now / 60_000) * 0.6;
+    // The Nexus turns slowly; its docking arm keeps pointing at the star.
+    const ring = this.nexus.children[0];
+    if (ring) ring.rotation = (now / 60_000) * 0.6;
     // Cargo shuttles between Nexus and each trade station.
     for (const c of this.shuttles.children) c.visible = false;
     let i = 0;
@@ -621,19 +627,31 @@ export class SolarSystemMap {
     const nexusDef = this.structures.find((d) => d.site === "ship");
     const nexusLevel = nexusDef ? (state.structures[nexusDef.id] ?? 0) : 0;
     if (nexusLevel > 0) {
+      // A station of its own, clearly bigger than the ship: hub, habitat rings per level,
+      // solar wings and a docking arm towards the star.
       const g = new Graphics();
+      const toStar = Math.atan2(-this.system.start.y, -this.system.start.x);
       for (let l = 0; l < nexusLevel; l++) {
-        const r = 14 + l * 6;
-        g.circle(0, 0, r).stroke({ width: 2.2, color: 0x9fb4d8, alpha: 0.75 - l * 0.08 });
-        // Spokes and modules on each ring.
+        const r = 16 + l * 6;
+        g.circle(0, 0, r).stroke({ width: 2.4, color: l % 2 ? 0xece8df : 0xc9a24a, alpha: 0.85 - l * 0.08 });
         const spokes = 3 + l;
         for (let k = 0; k < spokes; k++) {
           const a = (k / spokes) * Math.PI * 2 + l * 0.4;
-          g.rect(Math.cos(a) * r - 2, Math.sin(a) * r - 2, 4, 4).fill(0xdfe8f5);
+          g.rect(Math.cos(a) * r - 2.5, Math.sin(a) * r - 2.5, 5, 5).fill(0xdfe8f5);
         }
       }
-      g.moveTo(-14 - (nexusLevel - 1) * 6, 0).lineTo(14 + (nexusLevel - 1) * 6, 0).stroke({ width: 1, color: 0x9fb4d8, alpha: 0.5 });
-      this.nexus.addChild(g);
+      for (const side of [-1, 1]) g.rect(-4, side * 6 - (side < 0 ? 22 : 0), 8, 22).fill({ color: 0x2a4a7a, alpha: 0.9 }).stroke({ width: 1, color: 0x9fb4d8 });
+      g.poly([0, -9, 8, -4.5, 8, 4.5, 0, 9, -8, 4.5, -8, -4.5]).fill(0x15203a).stroke({ width: 1.5, color: 0xc9a24a });
+      g.circle(0, 0, 3).fill(0xf0d58a);
+      const arm = new Graphics().rect(8, -1.5, 22, 3).fill(0xece8df).rect(28, -4, 4, 8).fill(0xc9a24a);
+      arm.rotation = toStar;
+      this.nexus.addChild(g, arm);
+      // The Nexus is a place the ship can fly to and dock at.
+      this.nexus.eventMode = "static";
+      this.nexus.cursor = "pointer";
+      this.nexus.hitArea = { contains: (x: number, y: number) => x * x + y * y <= (16 + nexusLevel * 6) ** 2 };
+    } else {
+      this.nexus.eventMode = "none";
     }
 
     for (const def of this.structures) {

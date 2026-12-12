@@ -1,4 +1,4 @@
-import { canBuildStructure, canBuy, formatNumber, generatorAvailable, generatorCost, structureCost, techAllows, type GameState } from "../core";
+import { canBuildStructure, canBuy, canBuyUpgrade, formatNumber, generatorAvailable, generatorCost, structureCost, techAllows, type GameState } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { useGame } from "./store";
@@ -7,6 +7,8 @@ import { useGame } from "./store";
 export function BuildPanel({ state }: { state: GameState }) {
   const buy = useGame((s) => s.buy);
   const build = useGame((s) => s.build);
+  const license = useGame((s) => s.license);
+  const licences = rules.upgrades.filter((u) => techAllows(state, rules, (x) => x.kind === "upgrade" && x.id === u.id) && rules.tech.some((n) => n.unlocks.kind === "upgrade" && n.unlocks.id === u.id && state.tech.unlocked.includes(n.id)));
   const generators = rules.generators.filter((def) => generatorAvailable(state, rules, def));
   const stations = rules.structures.filter(
     (def) => techAllows(state, rules, (u) => u.kind === "structure" && u.id === def.id) || (state.structures[def.id] ?? 0) > 0,
@@ -52,6 +54,26 @@ export function BuildPanel({ state }: { state: GameState }) {
             ) : (
               <button disabled={!canBuildStructure(state, def, rules)} onClick={() => build(def)}>
                 {formatNumber(structureCost(def, level))} {t(`resource.${def.cost.resource}`)}
+              </button>
+            )}
+          </div>
+        );
+      })}
+
+      {licences.length > 0 && <h2 className="section">{t("build.licences")}</h2>}
+      {licences.map((u) => {
+        const owned = state.upgrades.includes(u.id);
+        return (
+          <div key={u.id} className="generator">
+            <div>
+              <strong>{t(u.nameKey)}</strong>
+              <div className="hint">{t(u.descKey)}</div>
+            </div>
+            {owned ? (
+              <span className="hint">{t("upgrade.bought")}</span>
+            ) : (
+              <button disabled={!canBuyUpgrade(state, u, rules)} onClick={() => license(u)}>
+                {formatNumber(u.cost.amount)} {t(`resource.${u.cost.resource}`)}
               </button>
             )}
           </div>

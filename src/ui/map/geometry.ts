@@ -30,6 +30,8 @@ export class SystemGeometry {
 
   /** Space sites in the order stations claim them. */
   stationSite(def: StructureDef): Point | undefined {
+    // The Nexus stands where the ship arrived.
+    if (def.site === "ship") return this.system.start;
     const spaceDefs = this.structures.filter((s) => s.site === "space");
     return this.system.spaceSites[spaceDefs.indexOf(def)];
   }
@@ -62,7 +64,13 @@ export class SystemGeometry {
     }
     const def = this.structures.find((s) => s.id === p.id);
     const site = def && this.stationSite(def);
-    return site ? { x: site.x + 16, y: site.y + 10 } : undefined;
+    if (!site) return undefined;
+    // Docking port of the Nexus: at the end of its arm, towards the star.
+    if (def.site === "ship") {
+      const len = Math.hypot(site.x, site.y) || 1;
+      return { x: site.x - (site.x / len) * 34, y: site.y - (site.y / len) * 34 };
+    }
+    return { x: site.x + 16, y: site.y + 10 };
   }
 
   /** Current ship position, also during a trip. */

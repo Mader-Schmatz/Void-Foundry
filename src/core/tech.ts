@@ -52,28 +52,12 @@ export function launchProbe(state: GameState, rules: GameRules, node: TechNode, 
   };
 }
 
-/** Grants what a node unlocks: the first unit of a generator, level 1 of a station, a licence. */
-export function applyUnlock(state: GameState, node: TechNode, rules?: GameRules): GameState {
-  const tech = { unlocked: state.tech.unlocked.includes(node.id) ? state.tech.unlocked : [...state.tech.unlocked, node.id], probe: null };
-  const u = node.unlocks;
-  switch (u.kind) {
-    case "generator":
-      return { ...state, tech, generators: { ...state.generators, [u.id]: Math.max(1, state.generators[u.id] ?? 0) } };
-    case "structure":
-      return { ...state, tech, structures: { ...state.structures, [u.id]: Math.max(1, state.structures[u.id] ?? 0) } };
-    case "upgrade":
-      return { ...state, tech, upgrades: state.upgrades.includes(u.id) ? state.upgrades : [...state.upgrades, u.id] };
-    case "storage": {
-      // The first storage station is delivered to the field the drones work in.
-      const field = state.fields.active;
-      const here = state.storages[field] ?? {};
-      if (!rules || here[u.id]) return { ...state, tech };
-      const size = rules.storage.kinds[u.id].startSlots;
-      return { ...state, tech, storages: { ...state.storages, [field]: { ...here, [u.id]: { level: 1, slots: Array(size).fill(null) } } } };
-    }
-    default:
-      return { ...state, tech };
-  }
+/**
+ * The probe brings back blueprints only: the node counts as researched and the item
+ * can then be built under "Bauen" (or at the field, for storage stations).
+ */
+export function applyUnlock(state: GameState, node: TechNode): GameState {
+  return { ...state, tech: { unlocked: state.tech.unlocked.includes(node.id) ? state.tech.unlocked : [...state.tech.unlocked, node.id], probe: null } };
 }
 
 /** Completes a returned probe. Called from the simulation step, so it also happens offline. */
@@ -82,7 +66,7 @@ export function finishProbe(state: GameState, rules: GameRules, atMs: number): G
   if (!probe || atMs < probe.returnAt) return state;
   const node = rules.tech.find((n) => n.id === probe.node);
   if (!node) return { ...state, tech: { ...state.tech, probe: null } };
-  return applyUnlock(state, node, rules);
+  return applyUnlock(state, node);
 }
 
 /** Probe position along its trip: 0 at the ship, 1 at the access point. */

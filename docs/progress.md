@@ -33,6 +33,14 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 | Schiff steuern | ✓ Fliegen zu Feldern, Planeten und Handelsstationen (Flugzeit nach Entfernung, auch offline). Am aktiven Feld liefern die Drohnen ins Schiff, sonst ins Lager. Außenposten nur vor Ort, Handel per Hand an der Station; Save v11 |
 | Lagerstationen | ✓ Einfach 4→24 Plätze (Raster mit 4 Spalten), komplex 24→96 (12 Spalten), Stapel bis 150, einzeln oder alles entnehmen, Skill-Tree-Knoten nach dem Nexus |
 
+## Runde 4: Juliens Feedback (2026-12-12)
+| Teil | Stand |
+|---|---|
+| Grafik: Löcher in Asteroiden | ✓ Asteroiden sind jetzt geschlossene, glatte Körper (verschmolzene Ecken, Verformung nur nach Position); dazu Tone Mapping, Bloom (Mittel/Hoch), Atmosphärenrand an Planeten, Staub in Feldern |
+| Nexus als eigene Station | ✓ Eigene Station am Startpunkt mit Habitatringen je Stufe, Solarflügeln und Andockarm, deutlich größer als das Schiff. Anklickbar, man kann hinfliegen und andocken (2D und 3D) |
+| Access Point liefert nur Baupläne | ✓ Die Sonde bringt den Bauplan, gebaut wird unter „Bauen“ (auch Lizenzen/Upgrades). Startkapital leicht erhöht, damit die erste Drohne bezahlbar ist |
+| Permanenter Claude-Reiter | ✓ Immer sichtbar oben: wartende Projekte oben und hervorgehoben (mit Wartezeit), darunter arbeitende |
+
 ## Offene Punkte
 - Lager-Balancing: Mit 150 pro Stapel ist ein einfaches Lager bei vielen Drohnen schnell voll (so gewünscht, Werte in `src/content/balance.ts`).
 - Besucher an Stationen sind noch nicht umgesetzt.

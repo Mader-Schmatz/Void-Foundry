@@ -33,8 +33,8 @@ export const structures: readonly StructureDef[] = [
 
 /** Aurex licences bought with credits. */
 export const upgrades: readonly UpgradeDef[] = [
-  { id: "droneFirmware", nameKey: "upgrade.droneFirmware", descKey: "upgrade.droneFirmware.desc", cost: { resource: "credits", amount: 500 }, effect: { kind: "multiplier", target: "ore", value: 1.5 }, requires: { kind: "structure", structure: "tradeMetal", level: 1 } },
-  { id: "smelterPatent", nameKey: "upgrade.smelterPatent", descKey: "upgrade.smelterPatent.desc", cost: { resource: "credits", amount: 1500 }, effect: { kind: "multiplier", target: "metal", value: 1.5 }, requires: { kind: "structure", structure: "tradeMetal", level: 1 } },
-  { id: "longRangeRelay", nameKey: "upgrade.longRangeRelay", descKey: "upgrade.longRangeRelay.desc", cost: { resource: "credits", amount: 3000 }, effect: { kind: "offlineCap", hours: 12 }, requires: { kind: "structure", structure: "tradeMetal", level: 2 } },
-  { id: "aurexContacts", nameKey: "upgrade.aurexContacts", descKey: "upgrade.aurexContacts.desc", cost: { resource: "credits", amount: 6000 }, effect: { kind: "multiplier", target: "credits", value: 1.4 }, requires: { kind: "structure", structure: "nexus", level: 2 } },
+  { id: "droneFirmware", nameKey: "upgrade.droneFirmware", descKey: "upgrade.droneFirmware.desc", cost: { resource: "credits", amount: 500 }, effect: { kind: "multiplier", target: "ore", value: 1.5 } },
+  { id: "smelterPatent", nameKey: "upgrade.smelterPatent", descKey: "upgrade.smelterPatent.desc", cost: { resource: "credits", amount: 1500 }, effect: { kind: "multiplier", target: "metal", value: 1.5 } },
+  { id: "longRangeRelay", nameKey: "upgrade.longRangeRelay", descKey: "upgrade.longRangeRelay.desc", cost: { resource: "credits", amount: 3000 }, effect: { kind: "offlineCap", hours: 12 } },
+  { id: "aurexContacts", nameKey: "upgrade.aurexContacts", descKey: "upgrade.aurexContacts.desc", cost: { resource: "credits", amount: 6000 }, effect: { kind: "multiplier", target: "credits", value: 1.4 } },
 ];

@@ -63,7 +63,7 @@ describe("status per project", () => {
       { kind: "hook", event: "Stop", sessionId: "s2", notificationType: null, timestamp: 1100, project: "Fire-TV-Cube" },
     ]);
     expect(projectStatuses(a, 1200, b)).toEqual([
-      { project: "Fire-TV-Cube", status: "waiting" },
+      { project: "Fire-TV-Cube", status: "waiting", waitingSince: 1100 },
       { project: "Void-Foundry", status: "working" },
     ]);
   });

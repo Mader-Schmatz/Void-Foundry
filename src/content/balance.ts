@@ -40,9 +40,9 @@ export const claudeBalance: ClaudeBalance = {
 
 /** Difficulty levels chosen in the world settings. TODO(balance): first estimates. */
 export const difficulty: Readonly<Record<Difficulty, DifficultyDef>> = {
-  easy: { production: 1.5, techCost: 0.75, startingOre: 25 },
-  normal: { production: 1, techCost: 1, startingOre: 15 },
-  hard: { production: 0.7, techCost: 1.4, startingOre: 15 },
+  easy: { production: 1.5, techCost: 0.75, startingOre: 30 },
+  normal: { production: 1, techCost: 1, startingOre: 25 },
+  hard: { production: 0.7, techCost: 1.4, startingOre: 25 },
 };
 
 /** Storage stations and ship travel. Slot counts as Julian specified; costs are first estimates. */

@@ -4,9 +4,8 @@ import {
   TorusGeometry, type BufferGeometry, type Material, type Object3D,
 } from "three";
 import { createRng, type PlanetKind } from "../../core";
-import { makeNoise3 } from "../gfx/noise";
-
-const noise = makeNoise3(1234);
+import { fbm, makeNoise3 } from "../gfx/noise";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /** Aurex house colors: ivory hull, navy panels, gold trim. Corporate, not flashy. */
 export const AUREX = { ivory: 0xece8df, navy: 0x15203a, gold: 0xc9a24a, light: 0xf0d58a, engine: 0x7fc4ff };
@@ -252,31 +251,53 @@ export function buildDrone(heavy = false): Group {
   return g;
 }
 
-/** Rough asteroid: displaced icosahedron, flat shaded. */
-export function asteroidGeometry(seed: number, radius: number, detail = 2): BufferGeometry {
-  const geo = new IcosahedronGeometry(radius, detail);
+/**
+ * Asteroid: a closed icosphere (shared vertices, so nothing can tear open), shaped only by
+ * functions of the position: a few big dents, fractal noise and craters. Colors follow the
+ * same noise, so mineral bands and crater floors line up with the relief.
+ */
+export function asteroidGeometry(seed: number, radius: number, detail = 3): BufferGeometry {
+  const geo = mergeVertices(new IcosahedronGeometry(1, detail).deleteAttribute("normal").deleteAttribute("uv"));
   const rng = createRng(seed);
+  const n = makeNoise3(seed * 7919 + 13);
   const pos = geo.attributes.position!;
-  const bumps = Array.from({ length: 5 }, () => ({ x: rng() * 2 - 1, y: rng() * 2 - 1, z: rng() * 2 - 1, k: 0.15 + rng() * 0.25 }));
+  const stretch = { x: 0.8 + rng() * 0.6, y: 0.55 + rng() * 0.35, z: 0.8 + rng() * 0.5 };
+  const dents = Array.from({ length: 4 }, () => {
+    const u = rng() * 2 - 1, a = rng() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+    return { x: r * Math.cos(a), y: u, z: r * Math.sin(a), k: 0.12 + rng() * 0.22 };
+  });
+  const craters = Array.from({ length: 6 + Math.floor(rng() * 8) }, () => {
+    const u = rng() * 2 - 1, a = rng() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+    return { x: r * Math.cos(a), y: u, z: r * Math.sin(a), size: 0.12 + rng() * 0.3, depth: 0.04 + rng() * 0.07 };
+  });
+  const octaves = 3 + detail;
+  const colors = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const len = Math.hypot(x, y, z) || 1;
     let f = 1;
-    for (const b of bumps) f -= Math.max(0, (x * b.x + y * b.y + z * b.z) / len) ** 3 * b.k;
-    // Fine roughness grows with the detail level.
-    f *= 1 - (0.15 / detail) + rng() * (0.2 / detail) + (detail > 2 ? (noise(x * 3 / radius, y * 3 / radius, z * 3 / radius) - 0.5) * 0.25 : 0);
-    pos.setXYZ(i, x * f, y * f * 0.8, z * f);
-  }
-  if (detail > 1) {
-    // Light and dark mineral patches.
-    const colors: number[] = [];
-    for (let i = 0; i < pos.count; i++) {
-      const v = noise(pos.getX(i) * 1.5 / radius + seed, pos.getY(i) * 1.5 / radius, pos.getZ(i) * 1.5 / radius);
-      const k = 0.65 + v * 0.6;
-      colors.push(k, k * (0.95 + v * 0.05), k * 0.9);
+    for (const d of dents) f -= Math.max(0, x * d.x + y * d.y + z * d.z) ** 3 * d.k;
+    const rough = fbm(n, x * 2.2, y * 2.2, z * 2.2, octaves);
+    f += (rough - 0.5) * 0.35;
+    let floor = 0;
+    for (const c of craters) {
+      const dist = Math.hypot(x - c.x, y - c.y, z - c.z) / c.size;
+      if (dist < 1.4) {
+        const bowl = dist < 1 ? 1 - dist * dist : 0;
+        const rim = Math.exp(-((dist - 1) ** 2) / 0.03);
+        f += rim * c.depth * 0.6 - bowl * c.depth;
+        floor = Math.max(floor, bowl);
+      }
     }
-    geo.setAttribute("color", new Float32BufferAttribute(colors, 3));
+    pos.setXYZ(i, x * f * stretch.x * radius, y * f * stretch.y * radius, z * f * stretch.z * radius);
+    // Gray-brown rock with lighter ridges, darker crater floors and a few rusty patches.
+    const band = fbm(n, x * 5 + 9, y * 5, z * 5, 3);
+    const k = 0.55 + (rough - 0.5) * 0.9 - floor * 0.18;
+    const rust = Math.max(0, band - 0.58) * 2.2;
+    colors[i * 3] = k * (1 + rust * 0.35);
+    colors[i * 3 + 1] = k * (0.96 + rust * 0.05);
+    colors[i * 3 + 2] = k * (0.9 - rust * 0.2);
   }
+  geo.setAttribute("color", new Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   return geo;
 }
@@ -305,6 +326,118 @@ export function buildTradeStation(crystal: boolean): Group {
   top.position.y = 2;
   g.add(top);
   return g;
+}
+
+export interface NexusModel {
+  root: Group;
+  /** Habitat rings, one per level: they turn slowly. */
+  rings: Group[];
+  /** End of the docking arm, in the station's own coordinates. */
+  port: { x: number; y: number; z: number };
+}
+
+/**
+ * The Nexus: the Consortium's base in the system. A tall navy spine with a gold-trimmed hub,
+ * one habitat ring per level, solar wings and a long docking arm. Much bigger than the ship.
+ */
+export function buildNexus(level: number): NexusModel {
+  const root = new Group();
+  const ivory = std(AUREX.ivory, { metalness: 0.25, roughness: 0.35 });
+  const navy = std(AUREX.navy, { metalness: 0.5, roughness: 0.4 });
+  const gold = std(AUREX.gold, { metalness: 0.9, roughness: 0.25, emissive: 0x3a2a08, emissiveIntensity: 0.6 });
+  const panel = std(0x1b3a6b, { metalness: 0.6, roughness: 0.3, emissive: 0x0c2244, emissiveIntensity: 0.8 });
+  const lit = new MeshBasicMaterial({ color: AUREX.light });
+
+  // Spine and hub.
+  const spine = new Mesh(new CylinderGeometry(1.6, 1.6, 34, 16), navy);
+  root.add(spine);
+  const hub = new Mesh(new SphereGeometry(4.2, 32, 16), ivory);
+  hub.scale.y = 0.7;
+  root.add(hub);
+  const collar = new Mesh(new TorusGeometry(4.3, 0.35, 12, 48), gold);
+  collar.rotation.x = Math.PI / 2;
+  root.add(collar);
+  for (const y of [-17, 17]) {
+    const cap = new Mesh(new CylinderGeometry(2.6, 2.2, 3, 16), ivory);
+    cap.position.y = y;
+    root.add(cap);
+    const beacon = glowSprite(AUREX.light, 4, 0.9);
+    beacon.position.y = y + Math.sign(y) * 2;
+    root.add(beacon);
+  }
+  // Window bands on the hub.
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const w = new Mesh(new BoxGeometry(0.5, 0.35, 0.1), lit);
+    w.position.set(Math.cos(a) * 4.1, 1.2, Math.sin(a) * 4.1);
+    w.rotation.y = -a + Math.PI / 2;
+    root.add(w);
+  }
+
+  // Habitat rings: the more levels, the more rings, stacked along the spine.
+  const rings: Group[] = [];
+  const n = Math.max(1, level);
+  for (let l = 0; l < n; l++) {
+    const ring = new Group();
+    const r = 12 + (l % 2) * 3;
+    const torus = new Mesh(new TorusGeometry(r, 0.9, 16, 96), l % 2 ? ivory : navy);
+    torus.rotation.x = Math.PI / 2;
+    ring.add(torus);
+    const trim = new Mesh(new TorusGeometry(r, 0.25, 8, 96), gold);
+    trim.rotation.x = Math.PI / 2;
+    trim.position.y = 0.95;
+    ring.add(trim);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const spoke = new Mesh(new CylinderGeometry(0.25, 0.25, r, 8), ivory);
+      spoke.rotation.z = Math.PI / 2;
+      spoke.position.set(Math.cos(a) * r / 2, 0, Math.sin(a) * r / 2);
+      spoke.rotation.y = -a;
+      ring.add(spoke);
+      const mod = new Mesh(new BoxGeometry(2.4, 1.6, 2.4), l % 2 ? navy : ivory);
+      mod.position.set(Math.cos(a + Math.PI / 6) * r, 0, Math.sin(a + Math.PI / 6) * r);
+      mod.rotation.y = -(a + Math.PI / 6);
+      ring.add(mod);
+      const light = new Mesh(new BoxGeometry(0.4, 0.3, 2.45), lit);
+      light.position.copy(mod.position);
+      light.rotation.copy(mod.rotation);
+      ring.add(light);
+    }
+    ring.position.y = (l - (n - 1) / 2) * 6.5;
+    root.add(ring);
+    rings.push(ring);
+  }
+
+  // Solar wings on the upper spine.
+  for (const side of [-1, 1]) {
+    const boom = new Mesh(new BoxGeometry(0.4, 0.4, 14), ivory);
+    boom.position.set(0, 13, side * 8);
+    root.add(boom);
+    for (let i = 0; i < 3; i++) {
+      const wing = new Mesh(new BoxGeometry(6, 0.12, 3.6), panel);
+      wing.position.set(0, 13, side * (4 + i * 4));
+      root.add(wing);
+    }
+  }
+
+  // Docking arm towards +x, with a gold docking collar at its end.
+  const armLength = 22;
+  const arm = new Mesh(new BoxGeometry(armLength, 1.2, 1.2), ivory);
+  arm.position.x = armLength / 2 + 2;
+  root.add(arm);
+  const tube = new Mesh(new CylinderGeometry(0.4, 0.4, armLength, 8), navy);
+  tube.rotation.z = Math.PI / 2;
+  tube.position.set(armLength / 2 + 2, 0.9, 0);
+  root.add(tube);
+  const dock = new Mesh(new CylinderGeometry(1.6, 1.6, 1.4, 20), gold);
+  dock.position.set(armLength + 2, -0.6, 0);
+  root.add(dock);
+  for (let i = 0; i < 6; i++) {
+    const marker = glowSprite(i % 2 ? AUREX.engine : AUREX.light, 1.2, 0.9);
+    marker.position.set(4 + i * 3.5, -0.9, 0);
+    root.add(marker);
+  }
+  return { root, rings, port: { x: armLength + 2, y: -1.4, z: 0 } };
 }
 
 /** Planet surface painted on a canvas: bands for gas giants, noise patches otherwise. */

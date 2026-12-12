@@ -4,9 +4,9 @@ import type { SurfaceJob } from "./surface.worker";
 
 /** Texture sizes and detail per quality level. "low" keeps the simple look from before. */
 export const QUALITY = {
-  low: { globe: 0, disc: 0, octaves: 4, sphereSegments: 48, asteroidDetail: 1, stars: 1500, pixelRatio: 1, livery: 1024 },
-  medium: { globe: 1024, disc: 128, octaves: 6, sphereSegments: 64, asteroidDetail: 2, stars: 3000, pixelRatio: 1.5, livery: 1024 },
-  high: { globe: 2048, disc: 256, octaves: 7, sphereSegments: 128, asteroidDetail: 3, stars: 6000, pixelRatio: 2, livery: 2048 },
+  low: { globe: 0, disc: 0, octaves: 4, sphereSegments: 48, asteroidDetail: 3, stars: 1500, pixelRatio: 1, livery: 1024 },
+  medium: { globe: 1024, disc: 128, octaves: 6, sphereSegments: 64, asteroidDetail: 4, stars: 3000, pixelRatio: 1.5, livery: 1024 },
+  high: { globe: 2048, disc: 256, octaves: 7, sphereSegments: 128, asteroidDetail: 5, stars: 6000, pixelRatio: 2, livery: 2048 },
 } as const satisfies Record<TextureQuality, unknown>;
 
 let worker: Worker | null = null;

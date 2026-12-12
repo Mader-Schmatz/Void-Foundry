@@ -1,14 +1,18 @@
 import {
   AmbientLight, AdditiveBlending, BoxGeometry, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, Line, LineBasicMaterial,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, SphereGeometry, Vector3,
-  CanvasTexture, SRGBColorSpace, TorusGeometry, WebGLRenderer,
+  ACESFilmicToneMapping, BackSide, CanvasTexture, SRGBColorSpace, ShaderMaterial, Vector2, WebGLRenderer,
 } from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { createRng, type GameState, type StructureDef, type SystemDef, type TextureQuality } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceMaps } from "../gfx/surfaceClient";
 import type { CloseTarget } from "../map/SolarSystemMap";
 import {
-  asteroidGeometry, buildAccessGate, buildAurexShip, buildDrone, buildTradeStation, cityLights, disposeTree, glowSprite, planetTexture,
-  type AurexShip,
+  asteroidGeometry, buildAccessGate, buildAurexShip, buildNexus, buildDrone, buildTradeStation, cityLights, disposeTree, glowSprite, planetTexture,
+  type AurexShip, type NexusModel,
 } from "./models";
 
 const MAX_DRONES = 16;
@@ -60,6 +64,7 @@ export class CloseScene {
   private cleanups: (() => void)[] = [];
   private q: (typeof QUALITY)[TextureQuality];
   private disposed = false;
+  private composer: EffectComposer | null = null;
 
   constructor(
     private host: HTMLElement,
@@ -70,9 +75,18 @@ export class CloseScene {
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: opts.quality === "high" ? "high-performance" : "low-power" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.q.pixelRatio));
     this.renderer.setClearColor(0x04060b);
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
     host.appendChild(this.renderer.domElement);
     this.buildCommon();
     this.buildTarget();
+    if (opts.quality !== "low") {
+      // Soft glow on engines, lights and lava. Only for medium/high: it costs GPU time.
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.composer.addPass(new UnrealBloomPass(new Vector2(256, 256), opts.quality === "high" ? 0.7 : 0.5, 0.5, 0.82));
+      this.composer.addPass(new OutputPass());
+    }
     this.setupInput();
     this.resize();
     const loop = (t: number) => {
@@ -94,6 +108,7 @@ export class CloseScene {
     cancelAnimationFrame(this.frameId);
     for (const c of this.cleanups) c();
     disposeTree(this.scene);
+    this.composer?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
@@ -143,30 +158,27 @@ export class CloseScene {
     this.ship = ship;
   }
 
+  private addNexus(level: number): NexusModel {
+    const nexus = buildNexus(level);
+    this.scene.add(nexus.root);
+    nexus.rings.forEach((r, i) => this.spin.push({ obj: r, speed: (i % 2 ? -1 : 1) * (0.04 + i * 0.01), axis: "y" }));
+    return nexus;
+  }
+
   private buildTarget(): void {
     const state = this.opts.getState();
     switch (this.target.kind) {
       case "ship": {
         this.addShip(new Vector3(), 1.4, 0.4);
         this.orbit = { az: 2.2, el: 0.35, dist: 24, min: 10, max: 50 };
-        const nexus = state?.structures.nexus ?? 0;
-        for (let l = 0; l < nexus; l++) {
-          const ring = new Group();
-          const r = 16 + l * 4;
-          const mat = new MeshStandardMaterial({ color: l % 2 ? 0xece8df : 0xc9a24a, metalness: 0.8, roughness: 0.3 });
-          const torus = new Mesh(new TorusGeometry(r, 0.2, 8, 96), mat);
-          ring.add(torus);
-          for (let k = 0; k < 3 + l; k++) {
-            const a = (k / (3 + l)) * Math.PI * 2;
-            const mod = new Mesh(new BoxGeometry(1.2, 1.2, 1.2), new MeshStandardMaterial({ color: 0x15203a, metalness: 0.4, roughness: 0.5 }));
-            mod.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-            ring.add(mod);
-          }
-          ring.rotation.x = Math.PI / 2 + 0.12 * (l - 1);
-          this.scene.add(ring);
-          this.spin.push({ obj: ring, speed: 0.05 + l * 0.02, axis: "z" });
+        if (state?.ship.at === "station:nexus" && (state.structures.nexus ?? 0) > 0) {
+          // Docked: the Nexus hangs above, its arm ends on the ship's back.
+          const nexus = this.addNexus(state.structures.nexus ?? 1);
+          nexus.root.rotation.z = -Math.PI / 2;
+          nexus.root.position.set(0, 2.2 + nexus.port.x, 0);
+          this.orbit.max = 140;
+          this.orbit.dist = 60;
         }
-        this.orbit.max += nexus * 8;
         this.addStationsInBackground(state);
         // Drones leave towards the active field and come back.
         this.rocks = [new Vector3(80, -5, 60)];
@@ -179,13 +191,16 @@ export class CloseScene {
           const a = rng() * Math.PI * 2;
           const d = 4 + Math.sqrt(rng()) * 40;
           const size = rng() < 0.08 ? 2.5 + rng() * 3 : 0.4 + rng() * 1.4;
-          const m = new Mesh(asteroidGeometry(i + 1, size, this.q.asteroidDetail), new MeshStandardMaterial({ color: new Color().setHSL(0.07, 0.15, 0.25 + rng() * 0.2), roughness: 0.95, metalness: 0.05, flatShading: this.q.asteroidDetail < 3, vertexColors: this.q.asteroidDetail > 1 }));
+          // Big rocks get the full detail, small ones less: they are tiny on screen anyway.
+          const detail = size > 2 ? this.q.asteroidDetail : Math.max(2, this.q.asteroidDetail - 2);
+          const m = new Mesh(asteroidGeometry(i + 1, size, detail), new MeshStandardMaterial({ color: new Color().setHSL(0.07, 0.12, 0.42 + rng() * 0.15), roughness: 0.92, metalness: 0.05, vertexColors: true }));
           m.position.set(Math.cos(a) * d, (rng() - 0.5) * 8, Math.sin(a) * d);
           m.rotation.set(rng() * 3, rng() * 3, rng() * 3);
           this.scene.add(m);
           this.spin.push({ obj: m, speed: (rng() - 0.5) * 0.15, axis: "y" });
           if (size > 0.9 && d < 30) this.rocks.push(m.position.clone().add(new Vector3(0, size + 0.4, 0)));
         }
+        this.scene.add(dust(rng, 1500, 60));
         const fieldId = (this.target as { id: string }).id;
         if (state?.ship.at === `field:${fieldId}`) this.addShip(this.droneHome.clone().multiplyScalar(1.4), 1, 0.9);
         else if (state?.storages[fieldId]) {
@@ -205,6 +220,13 @@ export class CloseScene {
         break;
       }
       case "station": {
+        if ((this.target as { id: string }).id === "nexus") {
+          const nexus = this.addNexus(Math.max(1, state?.structures.nexus ?? 1));
+          if (state?.ship.at === "station:nexus") this.addShip(new Vector3(nexus.port.x, nexus.port.y - 1.6, 0), 1, Math.PI / 2);
+          this.addStationsInBackground(state);
+          this.orbit = { az: 0.9, el: 0.3, dist: 75, min: 20, max: 160 };
+          break;
+        }
         const def = this.opts.structures.find((s) => s.id === (this.target as { id: string }).id);
         const crystal = def?.effect.kind === "trade" && def.effect.resource === "crystals";
         const station = buildTradeStation(crystal);
@@ -234,8 +256,7 @@ export class CloseScene {
         if (this.q.globe > 0) void this.detailGlobe(material, def);
         this.scene.add(planet);
         this.spin.push({ obj: planet, speed: 0.02, axis: "y" });
-        const atmo = glowSprite(def.kind === "lava" ? 0xff8040 : def.kind === "gas" ? def.color : 0x8fc0ff, R * 2.9, 0.35);
-        this.scene.add(atmo);
+        this.scene.add(atmosphere(R, def.kind === "lava" ? 0xff7a3a : def.kind === "gas" ? def.color : def.kind === "ice" ? 0xcfe6ff : 0x6fb0ff));
         const colony = state?.planets[def.id];
         if (colony && colony.outpost > 0) planet.add(cityLights(R, colony.outpost, def.orbitRadius));
         if (colony?.tradePost) {
@@ -332,7 +353,8 @@ export class CloseScene {
     const { az, el, dist } = this.orbit;
     this.camera.position.set(this.focus.x + Math.cos(el) * Math.cos(az) * dist, this.focus.y + Math.sin(el) * dist, this.focus.z + Math.cos(el) * Math.sin(az) * dist);
     this.camera.lookAt(this.focus);
-    this.renderer.render(this.scene, this.camera);
+    if (this.composer) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
   }
 
   private updateDrones(state: GameState | null, t: number): void {
@@ -477,9 +499,35 @@ export class CloseScene {
     const w = this.host.clientWidth || window.innerWidth;
     const h = this.host.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h);
+    this.composer?.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
+}
+
+/** Thin rim glow around a planet, brightest at the edge (fresnel). */
+function atmosphere(radius: number, color: number): Mesh {
+  const mat = new ShaderMaterial({
+    uniforms: { glowColor: { value: new Color(color) } },
+    vertexShader: `varying vec3 vN; varying vec3 vV;
+      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 glowColor; varying vec3 vN; varying vec3 vV;
+      void main() { float f = pow(1.0 - abs(dot(vN, vV)), 3.0); gl_FragColor = vec4(glowColor * f * 1.6, f); }`,
+    transparent: true,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    side: BackSide,
+  });
+  return new Mesh(new SphereGeometry(radius * 1.12, 64, 32), mat);
+}
+
+/** Fine dust and pebbles between the rocks, for depth. */
+function dust(rng: () => number, count: number, spread: number): Points {
+  const pts: number[] = [];
+  for (let i = 0; i < count; i++) pts.push((rng() - 0.5) * spread * 2, (rng() - 0.5) * spread * 0.4, (rng() - 0.5) * spread * 2);
+  const geo = new BufferGeometry();
+  geo.setAttribute("position", new Float32BufferAttribute(pts, 3));
+  return new Points(geo, new PointsMaterial({ size: 0.12, color: 0x9a8a78, transparent: true, opacity: 0.7 }));
 }
 
 const smooth = (x: number) => {

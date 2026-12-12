@@ -29,13 +29,14 @@ export function buildStructure(state: GameState, def: StructureDef, rules?: Game
   };
 }
 
-export function canBuyUpgrade(state: GameState, def: UpgradeDef): boolean {
+export function canBuyUpgrade(state: GameState, def: UpgradeDef, rules?: GameRules): boolean {
   if (state.upgrades.includes(def.id) || !meetsRequirement(state, def.requires)) return false;
+  if (rules && !techAllows(state, rules, (u) => u.kind === "upgrade" && u.id === def.id)) return false;
   return state.resources[def.cost.resource].gte(def.cost.amount);
 }
 
-export function buyUpgrade(state: GameState, def: UpgradeDef): GameState {
-  if (!canBuyUpgrade(state, def)) return state;
+export function buyUpgrade(state: GameState, def: UpgradeDef, rules?: GameRules): GameState {
+  if (!canBuyUpgrade(state, def, rules)) return state;
   return {
     ...state,
     resources: { ...state.resources, [def.cost.resource]: state.resources[def.cost.resource].sub(def.cost.amount) },

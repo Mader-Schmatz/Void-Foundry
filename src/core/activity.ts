@@ -77,21 +77,23 @@ const RANK: Record<ClaudeStatus, number> = { idle: 0, working: 1, waiting: 2 };
 export interface ProjectStatus {
   project: string;
   status: ClaudeStatus;
+  /** While waiting: since when the project has been waiting for the player. */
+  waitingSince?: number;
 }
 
 /** Status per project (several sessions of one project are merged). Waiting first, then working. */
 export function projectStatuses(state: ActivityState, now: number, b: ActivityBalance): ProjectStatus[] {
-  const byProject = new Map<string, ClaudeStatus>();
+  const byProject = new Map<string, ProjectStatus>();
   for (const s of Object.values(state.sessions)) {
     const st = sessionStatus(s, now, b);
     if (st === "idle") continue;
     const name = s.project ?? "Claude Code";
     const prev = byProject.get(name);
-    if (!prev || RANK[st] > RANK[prev]) byProject.set(name, st);
+    const since = st === "waiting" ? s.waitingSince || s.lastActivityAt : undefined;
+    if (!prev || RANK[st] > RANK[prev.status]) byProject.set(name, since === undefined ? { project: name, status: st } : { project: name, status: st, waitingSince: since });
+    else if (st === "waiting" && prev.status === "waiting" && since !== undefined) prev.waitingSince = Math.min(prev.waitingSince ?? since, since);
   }
-  return [...byProject.entries()]
-    .map(([project, status]) => ({ project, status }))
-    .sort((a, b2) => RANK[b2.status] - RANK[a.status] || a.project.localeCompare(b2.project));
+  return [...byProject.values()].sort((a, b2) => RANK[b2.status] - RANK[a.status] || a.project.localeCompare(b2.project));
 }
 
 /** Waiting beats working: the useful news is that some session needs the player. */
