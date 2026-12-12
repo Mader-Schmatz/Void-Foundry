@@ -1,0 +1,127 @@
+import { describe, expect, it } from "vitest";
+import {
+  D, canTravel, catchUp, deserialize, depositInto, newGame, serialize, startTravel, step, storageSlots, storageMaxLevel, storedTotal,
+  takeAll, takeSlot, upgradeStorage, canUpgradeStorage, type GameState,
+} from "../src/core";
+import { rules } from "../src/content/rules";
+
+const STACK = rules.storage.stack;
+function game(extra: Partial<GameState> = {}): GameState {
+  const s = newGame(0, 0, 1);
+  return { ...s, generators: { miningDrone: 20 }, fields: { ...s.fields, scouted: ["alpha", "beta"] }, ...extra };
+}
+const withStorage = (s: GameState, kind: "simple" | "complex" = "simple"): GameState => ({
+  ...s,
+  storages: { alpha: { [kind]: { level: 1, slots: Array(rules.storage.kinds[kind].startSlots).fill(null) } } },
+});
+
+describe("ship", () => {
+  it("starts at the first field and mines into the hold there", () => {
+    const s = step(game(), 10_000, rules);
+    expect(s.ship.at).toBe("field:alpha");
+    expect(s.resources.ore.toNumber()).toBeGreaterThan(0);
+  });
+
+  it("travels only to known places and arrives, also offline; the drones follow to fields", () => {
+    const s = game();
+    expect(canTravel(s, "field:gamma")).toBe(false); // not scouted
+    expect(canTravel(s, "station:tradeMetal")).toBe(false); // not built
+    const moving = startTravel(s, "field:beta", 20_000, 0);
+    expect(moving.ship.at).toBeNull();
+    expect(startTravel(moving, "field:alpha", 1000, 0)).toBe(moving);
+    const later = catchUp(moving, 3_600_000, 8 * 3_600_000, rules).state;
+    expect(later.ship.at).toBe("field:beta");
+    expect(later.fields.active).toBe("beta");
+    expect(startTravel(later, "planet:p1", 5000, 0).ship.travel?.to).toBe("planet:p1");
+  });
+
+  it("away from the field the drones fill the storage, and without storage the ore stays in the rock", () => {
+    const away = { ...game(), ship: { at: "planet:x", travel: null } };
+    const noStore = step(away, 60_000, rules);
+    expect(noStore.resources.ore.toNumber()).toBe(0);
+    const stored = step(withStorage(away), 60_000, rules);
+    expect(stored.resources.ore.toNumber()).toBe(0);
+    expect(storedTotal(stored.storages.alpha, "ore")).toBeGreaterThan(0);
+  });
+
+  it("storage never holds more than its slots allow", () => {
+    const away = withStorage({ ...game(), generators: { miningDrone: 500 }, ship: { at: "planet:x", travel: null } });
+    const full = step(away, 3_600_000, rules);
+    expect(storedTotal(full.storages.alpha, "ore")).toBeCloseTo(4 * STACK, 6);
+    expect(full.storages.alpha?.simple?.slots.every((s) => s && s.amount <= STACK)).toBe(true);
+  });
+});
+
+describe("storage stations", () => {
+  it("slot counts and grid as specified: simple 4..24 in rows of 4, complex 24..96 in rows of 12", () => {
+    expect(storageSlots(rules, "simple", 1)).toBe(4);
+    expect(storageSlots(rules, "simple", storageMaxLevel(rules, "simple"))).toBe(24);
+    expect(storageSlots(rules, "complex", 1)).toBe(24);
+    expect(storageSlots(rules, "complex", storageMaxLevel(rules, "complex"))).toBe(96);
+    expect(rules.storage.kinds.simple.columns).toBe(4);
+    expect(rules.storage.kinds.complex.columns).toBe(12);
+  });
+
+  it("stacks fill up to 150 before a new slot is used, items do not mix", () => {
+    const st = { simple: { level: 1, slots: [null, null, null, null] } };
+    const a = depositInto(st, STACK, "ore", 200).storage;
+    expect(a.simple?.slots.map((s) => s?.amount ?? 0)).toEqual([150, 50, 0, 0]);
+    const b = depositInto(a, STACK, "crystals", 10).storage;
+    expect(b.simple?.slots[2]).toEqual({ item: "crystals", amount: 10 });
+    const c = depositInto(b, STACK, "ore", 1000);
+    expect(c.left).toBeCloseTo(1000 - 100 - 150);
+  });
+
+  it("taking needs the ship at the field: single stacks and everything", () => {
+    let s = withStorage(game());
+    s = { ...s, storages: { alpha: depositInto(s.storages.alpha!, STACK, "ore", 320).storage } };
+    const away = { ...s, ship: { at: "planet:x", travel: null } };
+    expect(takeAll(away, "alpha", "simple")).toBe(away);
+    const one = takeSlot(s, "alpha", "simple", 1);
+    expect(one.resources.ore.toNumber()).toBe(150);
+    const all = takeAll(one, "alpha", "simple");
+    expect(all.resources.ore.toNumber()).toBe(320);
+    expect(storedTotal(all.storages.alpha, "ore")).toBe(0);
+  });
+
+  it("needs the skill tree node and the ship at the field to build or upgrade", () => {
+    const rich = { ...game(), resources: { ...game().resources, metal: D(1e9), credits: D(1e9) } };
+    expect(canUpgradeStorage(rich, rules, "alpha", "simple")).toBe(false);
+    const unlocked = { ...rich, tech: { unlocked: rules.tech.map((n) => n.id), probe: null } };
+    expect(canUpgradeStorage(unlocked, rules, "beta", "simple")).toBe(false);
+    let s: GameState = unlocked;
+    for (let i = 0; i < 20; i++) s = upgradeStorage(s, rules, "alpha", "simple");
+    expect(s.storages.alpha?.simple?.slots.length).toBe(24);
+  });
+
+  it("the storage node comes after the first space station", () => {
+    const node = rules.tech.find((n) => n.unlocks.kind === "storage" && n.unlocks.id === "simple")!;
+    expect(node.prerequisites).toContain("nexus");
+  });
+
+  it("ship and storage survive a save; old saves park the ship at the active field", () => {
+    let s = withStorage({ ...game(), ship: { at: "planet:x", travel: null } });
+    s = step(s, 60_000, rules);
+    const back = deserialize(serialize(s, 1));
+    expect(back.ship).toEqual(s.ship);
+    expect(storedTotal(back.storages.alpha, "ore")).toBeCloseTo(storedTotal(s.storages.alpha, "ore"));
+    const old = JSON.parse(serialize(game(), 1)) as Record<string, unknown>;
+    delete old.ship;
+    delete old.storages;
+    old.version = 10;
+    expect(deserialize(JSON.stringify(old)).ship.at).toBe("field:alpha");
+  });
+});
+
+describe("trading at stations", () => {
+  it("sells by hand only while docked", async () => {
+    const { sellAtStation } = await import("../src/core");
+    const def = rules.structures.find((d) => d.id === "tradeMetal")!;
+    const s = { ...game(), structures: { tradeMetal: 1 }, resources: { ...game().resources, metal: D(100) } };
+    expect(sellAtStation(s, rules, def, 1)).toBe(s);
+    const docked = { ...s, ship: { at: "station:tradeMetal", travel: null } };
+    const sold = sellAtStation(docked, rules, def, 0.5);
+    expect(sold.resources.metal.toNumber()).toBe(50);
+    expect(sold.resources.credits.toNumber()).toBeGreaterThan(0);
+  });
+});

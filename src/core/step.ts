@@ -3,6 +3,8 @@ import { D } from "./decimal";
 import { generatorCost, isUnlocked, rates } from "./production";
 import { hashSeed } from "./rng";
 import { finishProbe, techAllows } from "./tech";
+import { finishTravel, shipAtActiveField } from "./ship";
+import { depositInto } from "./storage";
 import type { Difficulty, GameRules, GameState, GeneratorDef, Settings } from "./types";
 
 export const DEFAULT_SETTINGS: Settings = { notifyWhenWaiting: false, maxFps: 15, throttleBackground: true, textureQuality: "medium" };
@@ -21,14 +23,29 @@ export const MAX_CHUNK_MS = 60_000;
 function stepChunk(state: GameState, dt: number, rules: GameRules): GameState {
   const seconds = dt / 1000;
   const r = rates(state, rules);
-  const oreGain = r.ore * seconds;
+  // Away from the active field, the drones fill the storage stations there; what does not fit stays in the rock.
+  let storages = state.storages;
+  let minedOreAway = 0;
+  let minedCrystalsAway = 0;
+  if (!shipAtActiveField(state)) {
+    minedOreAway = r.mined.ore * seconds;
+    minedCrystalsAway = r.mined.crystals * seconds;
+    const field = state.fields.active;
+    const here = storages[field];
+    if (here) {
+      const a = depositInto(here, rules.storage.stack, "ore", minedOreAway);
+      const b = depositInto(a.storage, rules.storage.stack, "crystals", minedCrystalsAway);
+      storages = { ...storages, [field]: b.storage };
+    }
+  }
+  const oreGain = r.ore * seconds - minedOreAway;
   // Converters can only use ore that is actually there.
   const available = state.resources.ore.toNumber() + oreGain;
   const want = r.oreUse * seconds;
   const share = want > 0 ? Math.min(1, available / want) : 1;
   const oreUsed = want * share;
   const metalGain = r.metal * seconds * share;
-  const crystalGain = r.crystals * seconds;
+  const crystalGain = r.crystals * seconds - minedCrystalsAway;
 
   // Trade stations sell what is in stock after production; never more than there is.
   const stock: Record<string, number> = {
@@ -62,13 +79,14 @@ function stepChunk(state: GameState, dt: number, rules: GameRules): GameState {
       crystals: state.resources.crystals.add(crystalGain - (sold.crystals ?? 0)).max(0),
       credits: state.resources.credits.add(creditGain),
     },
+    storages,
     stats: {
       producedOre: state.stats.producedOre.add(oreGain),
       producedMetal: state.stats.producedMetal.add(metalGain),
     },
     fields,
   };
-  return finishProbe(next, rules, end);
+  return finishTravel(finishProbe(next, rules, end), end);
 }
 
 /**
@@ -126,5 +144,7 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     planets: {},
     tech: { unlocked: [], probe: null },
     difficulty,
+    ship: { at: `field:${firstField}`, travel: null },
+    storages: {},
   };
 }

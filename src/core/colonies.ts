@@ -1,3 +1,4 @@
+import { planetLocation, shipAt } from "./ship";
 import { D, type Decimal } from "./decimal";
 import { meetsRequirement } from "./production";
 import { techAllows } from "./tech";
@@ -29,6 +30,7 @@ export function tradePostsAllowed(state: GameState, rules: GameRules): boolean {
 
 export function canBuildOutpost(state: GameState, rules: GameRules, planet: PlanetRef): boolean {
   const level = state.planets[planet.id]?.outpost ?? 0;
+  if (!shipAt(state, planetLocation(planet.id))) return false;
   if (!planetsReachable(state, rules) || level >= rules.colonies.outpostMaxLevel) return false;
   return state.resources[rules.colonies.outpostCost.resource].gte(outpostCost(rules, planet, level));
 }
@@ -48,6 +50,7 @@ export function buildOutpost(state: GameState, rules: GameRules, planet: PlanetR
 export function canBuildTradePost(state: GameState, rules: GameRules, planet: PlanetRef): boolean {
   const colony = state.planets[planet.id];
   if (!colony || colony.outpost < 1 || colony.tradePost || !tradePostsAllowed(state, rules)) return false;
+  if (!shipAt(state, planetLocation(planet.id))) return false;
   return state.resources[rules.colonies.tradePostCost.resource].gte(tradePostCost(rules, planet));
 }
 

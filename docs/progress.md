@@ -24,7 +24,18 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 | B. Skill Tree unten links, fester Pfad, Tooltips; jede Freischaltung per Sonde zum Aurex Access Point (Stufe 1: 10 s hin und zurück, bis 240 s), erste Einheit kommt aus dem Tree, Save v9 | ✓ (alte Spielstände behalten ihre Freischaltungen) |
 | C. Aurex-Schiff + 3D-Nahansicht | ✓ three.js, nur beim Öffnen geladen und beim Schließen freigegeben. Ganz nah heranzoomen (oder Button „Nahansicht“) öffnet Schiff, Asteroidenfeld mit abbauenden Drohnen, Handelsstationen mit Shuttles, Planeten mit Stadtlichtern und Handelsposten, Access Point mit Sonde |
 
+## Runde 3: Juliens Feedback (2026-12-12)
+| Teil | Stand |
+|---|---|
+| Skill Tree als großes Fenster mit X | ✓ |
+| Startbildschirm mit 3 Slots, World Settings (Seed zufällig/eigen, Leicht/Normal/Schwer) | ✓ Saves liegen jetzt in `slot-1..3`, ein alter Save wird Slot 1, gelöschte Slots landen in `deleted/`; Save v10 |
+| Texturqualität Niedrig/Mittel/Hoch | ✓ Planetenoberflächen aus 3D-Noise im Web Worker (2D-Scheiben 128/256 px, 3D-Globen 1024/2048 px mit Relief und Lava-Glühen) |
+| Schiff steuern | ✓ Fliegen zu Feldern, Planeten und Handelsstationen (Flugzeit nach Entfernung, auch offline). Am aktiven Feld liefern die Drohnen ins Schiff, sonst ins Lager. Außenposten nur vor Ort, Handel per Hand an der Station; Save v11 |
+| Lagerstationen | ✓ Einfach 4→24 Plätze (Raster mit 4 Spalten), komplex 24→96 (12 Spalten), Stapel bis 150, einzeln oder alles entnehmen, Skill-Tree-Knoten nach dem Nexus |
+
 ## Offene Punkte
+- Lager-Balancing: Mit 150 pro Stapel ist ein einfaches Lager bei vielen Drohnen schnell voll (so gewünscht, Werte in `src/content/balance.ts`).
+- Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).
 - Rechenkerne-Balancing (`claudeBalance` in `src/content/balance.ts`) ist eine erste Schätzung: 1 Session ≈ +14 %, 3 Sessions ≈ +25 %, 8 Sessions ≈ +30 % Produktion. Der Boost hängt an den heute verdienten Kernen und beginnt jeden Tag neu; die Kerne selbst bleiben als Währung (für Forschung in M3).
 - Beim allerersten Start wird vorhandene Transcript-Historie übersprungen (kein rückwirkender Bonus).

@@ -1,6 +1,7 @@
 import { Application, Container, Graphics, Sprite, Text, Texture, type FederatedPointerEvent } from "pixi.js";
 import type { TextureQuality } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceDisc } from "../gfx/surfaceClient";
+import { SystemGeometry } from "./geometry";
 import { beltRotation, createRng, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
 import { t } from "../../content/i18n";
 import { hex, radialTexture, shade } from "./textures";
@@ -76,13 +77,16 @@ export class SolarSystemMap {
   private mode: WindowMode = "focused";
   private maxFps = 15;
   private throttle = true;
-  private startAngle = 0;
   private selection = new Graphics();
   private selectedId: string | null = null;
   private cam = { x: 0, y: 0, zoom: 0.8 };
   private drag: { x: number; y: number; camX: number; camY: number; moved: boolean } | null = null;
   private disposed = false;
   private suspended = false;
+  private geo: SystemGeometry;
+  private ship = new Container();
+  private storageMarks = new Container();
+  private storageKey = "";
   private quality: TextureQuality = "low";
   private qualityGen = 0;
   private pendingQuality: TextureQuality | null = null;
@@ -96,7 +100,7 @@ export class SolarSystemMap {
     private getState: () => GameState | null,
     private callbacks: MapCallbacks,
   ) {
-    this.startAngle = Math.atan2(system.start.y, system.start.x);
+    this.geo = new SystemGeometry(system, fields, structures);
   }
 
   async mount(host: HTMLElement): Promise<void> {
@@ -106,6 +110,7 @@ export class SolarSystemMap {
       return;
     }
     host.appendChild(this.app.canvas);
+    if (import.meta.env.DEV) (globalThis as { __PIXI_APP__?: Application }).__PIXI_APP__ = this.app;
     this.app.ticker.maxFPS = this.maxFps;
 
     this.buildStars();
@@ -128,6 +133,9 @@ export class SolarSystemMap {
     this.cam.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(width, height) / (2.15 * this.system.belt.outer)));
     this.cam.x = this.system.start.x * 0.25;
     this.cam.y = this.system.start.y * 0.25;
+    // Decoration must not swallow clicks meant for fields and planets below it
+    // (the stage is interactive, so passive children would still be hit-tested).
+    for (const layer of [this.drones, this.shuttles, this.probe, this.probeRoute, this.accessPoint, this.storageMarks, this.ship, this.nexus, this.selection, this.belt]) layer.eventMode = "none";
     this.setupInput();
     this.setupThrottling();
     this.app.ticker.add(() => this.frame());
@@ -367,16 +375,9 @@ export class SolarSystemMap {
     }
   }
 
-  private fieldRadius(): number {
-    return (this.system.belt.inner + this.system.belt.outer) / 2;
-  }
-
   private fieldPosition(def: FieldDef, now: number): { x: number; y: number } {
-    // Fields are fixed zones of the belt (the rocks drift through them), so they stay where the player put the drones.
     void now;
-    const a = this.startAngle + def.angleOffset;
-    const d = this.fieldRadius();
-    return { x: Math.cos(a) * d, y: Math.sin(a) * d };
+    return this.geo.fieldPosition(def);
   }
 
   private buildFields(): void {
@@ -388,7 +389,8 @@ export class SolarSystemMap {
       root.addChild(ring, label);
       root.eventMode = "static";
       root.cursor = "pointer";
-      root.hitArea = { contains: (x: number, y: number) => x * x + y * y <= 40 * 40 };
+      // At least ~24 px on screen, however far out the camera is.
+      root.hitArea = { contains: (x: number, y: number) => x * x + y * y <= Math.max(40, 24 / this.cam.zoom) ** 2 };
       root.on("pointertap", (e: FederatedPointerEvent) => {
         e.stopPropagation();
         if (!this.drag?.moved) this.callbacks.onSelect(`field:${def.id}`);
@@ -438,7 +440,27 @@ export class SolarSystemMap {
     const owned = (state.generators.miningDrone ?? 0) + (state.generators.heavyDrone ?? 0);
     const n = Math.min(owned, MAX_VISIBLE_DRONES);
     const target = this.fieldPosition(field, now);
-    const { x: sx, y: sy } = this.system.start;
+    // Drones deliver to the ship when it is at the field, otherwise to the storage there.
+    // Without either they wait at the rocks.
+    const atField = state.ship.at === `field:${field.id}`;
+    const store = state.storages[field.id];
+    const home = atField ? this.geo.shipPosition(state, now).pos : store ? this.geo.storagePosition(field) : null;
+    if (!home) {
+      for (let i = 0; i < n; i++) {
+        let dot = this.drones.children[i] as Graphics | undefined;
+        if (!dot) {
+          dot = new Graphics().circle(0, 0, 2).fill(0xffffff);
+          this.drones.addChild(dot);
+        }
+        const a = (i / n) * Math.PI * 2 + now / 20000;
+        dot.visible = true;
+        dot.position.set(target.x + Math.cos(a) * 16, target.y + Math.sin(a) * 16);
+        dot.scale.set(1 / Math.max(z, 0.6));
+        dot.tint = 0x6b7488;
+      }
+      return;
+    }
+    const { x: sx, y: sy } = home;
     for (let i = 0; i < n; i++) {
       // Triangle wave: out to the field and back, drones evenly spread over the trip.
       const phase = (now / 1000 / DRONE_TRIP_S + i / n) % 1;
@@ -543,8 +565,7 @@ export class SolarSystemMap {
 
   /** Space sites in the order stations claim them. */
   private stationSite(def: StructureDef): { x: number; y: number } | undefined {
-    const spaceDefs = this.structures.filter((s) => s.site === "space");
-    return this.system.spaceSites[spaceDefs.indexOf(def)];
+    return this.geo.stationSite(def);
   }
 
   private updateStations(state: GameState | null, now: number, z: number): void {
@@ -635,6 +656,12 @@ export class SolarSystemMap {
       label.anchor.set(0.5, 0);
       label.y = 13;
       c.addChild(glow, body, label);
+      c.eventMode = "static";
+      c.cursor = "pointer";
+      c.on("pointertap", (e: FederatedPointerEvent) => {
+        e.stopPropagation();
+        if (!this.drag?.moved) this.callbacks.onSelect(`station:${def.id}`);
+      });
       this.stations.addChild(c);
     }
   }
@@ -648,8 +675,31 @@ export class SolarSystemMap {
     const hull = new Graphics().poly([10, 0, -7, -6, -4, 0, -7, 6]).fill(0xece8df).stroke({ width: 1.2, color: 0xc9a24a }).rect(-3, -0.8, 9, 1.6).fill(0x15203a);
     ship.addChild(glow, hull);
     ship.position.set(this.system.start.x, this.system.start.y);
-    ship.rotation = Math.atan2(-this.system.start.y, -this.system.start.x) + Math.PI / 2;
-    this.world.addChild(ship);
+    this.ship = ship;
+    this.world.addChild(this.storageMarks, ship);
+  }
+
+  private updateShip(state: GameState | null, now: number, z: number): void {
+    if (!state) return;
+    const { pos, heading } = this.geo.shipPosition(state, now);
+    this.ship.position.set(pos.x, pos.y);
+    this.ship.rotation = heading;
+    this.ship.scale.set(Math.max(1, 1.4 / z));
+    // Storage stations at the fields: small crates, redrawn only when they change.
+    const key = Object.entries(state.storages).map(([f, st]) => `${f}:${st.simple?.level ?? 0}:${st.complex?.level ?? 0}`).join("|");
+    if (key === this.storageKey) return;
+    this.storageKey = key;
+    this.storageMarks.removeChildren().forEach((c) => c.destroy());
+    for (const [fieldId, st] of Object.entries(state.storages)) {
+      const def = this.fields.find((f) => f.id === fieldId);
+      if (!def) continue;
+      const p = this.geo.storagePosition(def);
+      const g = new Graphics();
+      if (st.simple) g.rect(-5, -5, 10, 10).fill(0x15203a).stroke({ width: 1.5, color: 0xc9a24a });
+      if (st.complex) g.rect(4, -8, 16, 16).fill(0x15203a).stroke({ width: 1.5, color: 0xf0d58a }).rect(8, -4, 8, 8).stroke({ width: 1, color: 0xc9a24a });
+      g.position.set(p.x, p.y);
+      this.storageMarks.addChild(g);
+    }
   }
 
   // ---------- per frame ----------
@@ -665,6 +715,7 @@ export class SolarSystemMap {
     this.belt.rotation = beltRotation(this.system, now);
     const state = this.getState();
     this.updateFields(state, now, z);
+    this.updateShip(state, now, z);
     this.updateDrones(state, now, z);
     this.updateStations(state, now, z);
     this.updateProbe(state, now, z);
@@ -754,7 +805,7 @@ export class SolarSystemMap {
     const now = Date.now();
     const state = this.getState();
     const candidates: { target: CloseTarget; x: number; y: number; r: number }[] = [
-      { target: { kind: "ship" }, ...this.system.start, r: 40 },
+      { target: { kind: "ship" }, ...(state ? this.geo.shipPosition(state, now).pos : this.system.start), r: 40 },
       { target: { kind: "access" }, ...this.system.accessPoint, r: 40 },
     ];
     for (const f of this.fields) {

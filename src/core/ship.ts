@@ -1,0 +1,57 @@
+import type { GameRules, GameState, ShipLocation } from "./types";
+
+export const fieldLocation = (id: string): ShipLocation => `field:${id}`;
+export const planetLocation = (id: string): ShipLocation => `planet:${id}`;
+export const stationLocation = (id: string): ShipLocation => `station:${id}`;
+
+export function parseLocation(loc: ShipLocation): { kind: "field" | "planet" | "station"; id: string } | null {
+  const i = loc.indexOf(":");
+  const kind = loc.slice(0, i);
+  if (i < 0 || (kind !== "field" && kind !== "planet" && kind !== "station")) return null;
+  return { kind, id: loc.slice(i + 1) };
+}
+
+export const shipAt = (state: GameState, loc: ShipLocation): boolean => state.ship.at === loc;
+
+/** True while the ship is parked at the field the drones work in: ore goes straight into the hold. */
+export function shipAtActiveField(state: GameState): boolean {
+  return state.ship.at === fieldLocation(state.fields.active);
+}
+
+/** Travel time in ms for a distance in map units. */
+export function travelMs(rules: GameRules, distance: number): number {
+  return Math.max(rules.storage.minTravelSeconds, distance / rules.storage.shipSpeed) * 1000;
+}
+
+/** Only known places: scouted fields, planets, built stations. */
+export function canTravel(state: GameState, to: ShipLocation): boolean {
+  if (state.ship.travel || state.ship.at === to) return false;
+  const p = parseLocation(to);
+  if (!p) return false;
+  if (p.kind === "field") return state.fields.scouted.includes(p.id);
+  if (p.kind === "station") return (state.structures[p.id] ?? 0) > 0;
+  return true;
+}
+
+/** The UI measures the distance on the map; the core only keeps the times, so arrival also happens offline. */
+export function startTravel(state: GameState, to: ShipLocation, durationMs: number, nowMs: number): GameState {
+  if (!canTravel(state, to) || !state.ship.at) return state;
+  return { ...state, ship: { at: null, travel: { from: state.ship.at, to, departAt: nowMs, arriveAt: nowMs + Math.max(0, durationMs) } } };
+}
+
+/** Arrival: at a scouted field the drones move there too. */
+export function finishTravel(state: GameState, atMs: number): GameState {
+  const tr = state.ship.travel;
+  if (!tr || atMs < tr.arriveAt) return state;
+  const p = parseLocation(tr.to);
+  const fields = p?.kind === "field" && state.fields.scouted.includes(p.id) ? { ...state.fields, active: p.id } : state.fields;
+  return { ...state, fields, ship: { at: tr.to, travel: null } };
+}
+
+/** 0..1 along the current trip, null when parked. */
+export function travelProgress(state: GameState, nowMs: number): number | null {
+  const tr = state.ship.travel;
+  if (!tr) return null;
+  const span = tr.arriveAt - tr.departAt;
+  return span <= 0 ? 1 : Math.min(1, Math.max(0, (nowMs - tr.departAt) / span));
+}

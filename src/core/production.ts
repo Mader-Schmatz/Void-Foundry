@@ -69,6 +69,8 @@ export interface Rates {
   credits: number;
   /** Ore that converters would like to use per second (at current efficiency). */
   oreUse: number;
+  /** Part of ore and crystals that comes from the drones in the active field (included in ore/crystals). */
+  mined: { ore: number; crystals: number };
   energy: EnergyBalance;
 }
 
@@ -77,7 +79,7 @@ export function rates(state: GameState, rules: GameRules): Rates {
   const mult = productionMultiplier(state, rules);
   const field = activeField(state, rules);
   const energy = energyBalance(state, rules);
-  const r: Rates = { ore: 0, metal: 0, crystals: 0, credits: 0, oreUse: 0, energy, trade: [] };
+  const r: Rates = { ore: 0, metal: 0, crystals: 0, credits: 0, oreUse: 0, energy, trade: [], mined: { ore: 0, crystals: 0 } };
   const oreM = mult * upgradeMultiplier(state, rules, "ore");
   const metalM = mult * upgradeMultiplier(state, rules, "metal");
   const crystalM = mult * upgradeMultiplier(state, rules, "crystals");
@@ -87,8 +89,12 @@ export function rates(state: GameState, rules: GameRules): Rates {
     if (owned === 0) continue;
     const eff = def.energy && def.energy < 0 ? energy.efficiency : 1;
     if (def.mining) {
-      r.ore += (def.produces?.rate ?? 0) * owned * oreM * (field?.oreMultiplier ?? 1);
-      r.crystals += owned * (field?.crystalRate ?? 0) * crystalM;
+      const ore = (def.produces?.rate ?? 0) * owned * oreM * (field?.oreMultiplier ?? 1);
+      const crystals = owned * (field?.crystalRate ?? 0) * crystalM;
+      r.ore += ore;
+      r.crystals += crystals;
+      r.mined.ore += ore;
+      r.mined.crystals += crystals;
     } else if (def.consumes && def.produces) {
       r.oreUse += def.consumes.rate * owned * eff;
       if (def.produces.resource === "metal") r.metal += def.produces.rate * owned * eff * metalM;

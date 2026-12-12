@@ -32,7 +32,7 @@ describe("mining", () => {
 
   it("richer fields yield more ore and crystals", () => {
     const base = withGens({ miningDrone: 10 });
-    const gamma = { ...base, fields: { ...base.fields, scouted: ["alpha", "gamma"], active: "gamma" } };
+    const gamma = { ...base, fields: { ...base.fields, scouted: ["alpha", "gamma"], active: "gamma" }, ship: { at: "field:gamma", travel: null } };
     const a = step(base, 100_000, rules);
     const g = step(gamma, 100_000, rules);
     expect(g.resources.ore.toNumber()).toBeGreaterThan(a.resources.ore.toNumber());

@@ -1,11 +1,11 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV10 {
-  version: 10;
+interface SaveV11 {
+  version: 11;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -22,11 +22,13 @@ interface SaveV10 {
   planets: Record<string, PlanetColony>;
   tech: TechState;
   difficulty: Difficulty;
+  ship: ShipState;
+  storages: Record<string, FieldStorage>;
 }
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV10 = {
+  const save: SaveV11 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -43,6 +45,8 @@ export function serialize(state: GameState, savedAt: number): string {
     planets: state.planets,
     tech: state.tech,
     difficulty: state.difficulty,
+    ship: state.ship,
+    storages: state.storages,
   };
   return JSON.stringify(save);
 }
@@ -93,6 +97,8 @@ export function deserialize(json: string): GameState {
     planets: parsePlanets(save.planets),
     tech: parseTech(save.tech),
     difficulty: DIFFICULTIES.includes(save.difficulty as Difficulty) ? (save.difficulty as Difficulty) : "normal",
+    ship: parseShip(save.ship, parseFields(save.fields).active),
+    storages: parseStorages(save.storages),
   };
 }
 
@@ -145,6 +151,38 @@ function parseStory(value: unknown): StoryState {
     ? value.log.filter((l): l is { id: string; at: number } => isRecord(l) && typeof l.id === "string" && typeof l.at === "number").map((l) => ({ id: l.id, at: l.at }))
     : [];
   return { introSeen: value.introSeen === true, log, read: Math.min(num(value.read), log.length) };
+}
+
+function parseShip(value: unknown, active: string): ShipState {
+  const v = isRecord(value) ? value : {};
+  const loc = (x: unknown) => (typeof x === "string" && /^(field|planet|station):/.test(x) ? x : null);
+  const t = isRecord(v.travel) ? v.travel : null;
+  const from = t ? loc(t.from) : null;
+  const to = t ? loc(t.to) : null;
+  if (t && from && to && typeof t.departAt === "number" && typeof t.arriveAt === "number") {
+    return { at: null, travel: { from, to, departAt: t.departAt, arriveAt: t.arriveAt } };
+  }
+  return { at: loc(v.at) ?? `field:${active}`, travel: null };
+}
+
+function parseStation(value: unknown): StorageStation | undefined {
+  if (!isRecord(value) || typeof value.level !== "number" || value.level < 1 || !Array.isArray(value.slots)) return undefined;
+  const slots: StorageSlot[] = value.slots.map((s: unknown) =>
+    isRecord(s) && (s.item === "ore" || s.item === "crystals") && typeof s.amount === "number" && s.amount > 0 ? { item: s.item, amount: s.amount } : null,
+  );
+  return { level: Math.floor(value.level), slots };
+}
+
+function parseStorages(value: unknown): Record<string, FieldStorage> {
+  const out: Record<string, FieldStorage> = {};
+  if (!isRecord(value)) return out;
+  for (const [field, v] of Object.entries(value)) {
+    if (!isRecord(v)) continue;
+    const simple = parseStation(v.simple);
+    const complex = parseStation(v.complex);
+    out[field] = { ...(simple ? { simple } : {}), ...(complex ? { complex } : {}) };
+  }
+  return out;
 }
 
 function parseSettings(value: unknown): Settings {

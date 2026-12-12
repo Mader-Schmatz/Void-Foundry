@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { claudeBoost, formatNumber, generateSystem, rates, unreadCount } from "../core";
+import { claudeBoost, formatNumber, generateSystem, rates, shipAtActiveField, unreadCount } from "../core";
 import { rules } from "../content/rules";
 import { formatDuration, t } from "../content/i18n";
 import { BuildPanel } from "./BuildPanel";
@@ -8,6 +8,7 @@ import { FieldInfo } from "./FieldInfo";
 import { LogPanel } from "./LogPanel";
 import { MapView } from "./map/MapView";
 import { PlanetInfo } from "./PlanetInfo";
+import { ShipStatus, StationInfo, isStationSelection } from "./ShipPanels";
 import { SettingsModal } from "./SettingsModal";
 import { SkillTree } from "./SkillTree";
 import { StatusBar } from "./StatusBar";
@@ -40,6 +41,7 @@ export function App() {
   if (!state || !system) return <main className="app" />;
   const planet = system.planets.find((p) => p.id === selected) ?? null;
   const field = selected?.startsWith("field:") ? rules.fields.find((f) => `field:${f.id}` === selected) : undefined;
+  const station = isStationSelection(selected);
   const r = rates(state, rules);
   const unread = unreadCount(state);
   const storyPending = state.story.read < state.story.log.length;
@@ -53,7 +55,7 @@ export function App() {
       <header className="hud">
         <div className="hud-block">
           <div className="system-name">{t("map.system", { name: system.name })}</div>
-          <Res label={t("resource.ore")} value={formatNumber(state.resources.ore)} rate={r.ore - r.oreUse} />
+          <Res label={t("resource.ore")} value={formatNumber(state.resources.ore)} rate={r.ore - (shipAtActiveField(state) ? 0 : r.mined.ore) - r.oreUse} />
           {state.stats.producedMetal.gt(0) || r.metal > 0 ? <Res label={t("resource.metal")} value={formatNumber(state.resources.metal)} rate={r.metal - (r.trade.find((x) => x.resource === "metal")?.rate ?? 0)} /> : null}
           {state.resources.crystals.gt(0) ? <Res label={t("resource.crystals")} value={formatNumber(state.resources.crystals)} rate={r.crystals - (r.trade.find((x) => x.resource === "crystals")?.rate ?? 0)} /> : null}
           {r.trade.length > 0 || r.credits > 0 || state.resources.credits.gt(0) ? (
@@ -72,6 +74,7 @@ export function App() {
             <span className="value">{formatNumber(state.resources.computeCores)}</span>
             <span className="rate">{t("claude.boost", { value: Math.round(claudeBoost(state.claude, rules.claude) * 100) })}</span>
           </div>
+          <ShipStatus state={state} />
           {r.energy.efficiency < 1 && <div className="hint warn">{t("energy.short", { value: Math.round(r.energy.efficiency * 100) })}</div>}
         </div>
         <StatusBar />
@@ -98,6 +101,7 @@ export function App() {
 
       {planet && <PlanetInfo planet={planet} index={system.planets.indexOf(planet)} state={state} onClose={() => setSelected(null)} />}
       {field && <FieldInfo field={field} state={state} onClose={() => setSelected(null)} />}
+      {station && <StationInfo def={station} state={state} onClose={() => setSelected(null)} />}
 
       <SkillTree state={state} />
       <StoryPopup state={state} system={system} />

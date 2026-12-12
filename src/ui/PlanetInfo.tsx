@@ -1,10 +1,11 @@
 import {
-  canBuildOutpost, canBuildTradePost, formatNumber, outpostCost, planetsReachable, tradePostCost,
+  canBuildOutpost, canBuildTradePost, formatNumber, outpostCost, planetLocation, planetsReachable, shipAt, tradePostCost,
   type GameState, type PlanetDef, type PlanetRef,
 } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { useGame } from "./store";
+import { FlyButton } from "./ShipPanels";
 
 export function PlanetInfo({ planet, index, state, onClose }: { planet: PlanetDef; index: number; state: GameState; onClose: () => void }) {
   const outpost = useGame((s) => s.outpost);
@@ -29,6 +30,7 @@ export function PlanetInfo({ planet, index, state, onClose }: { planet: PlanetDe
       <div>{t(`planet.kind.${planet.kind}`)}</div>
       <div className="hint">{t("planet.orbit", { value: hours >= 1 ? `${hours.toFixed(1).replace(".", ",")} h` : `${Math.round(planet.periodMin)} min` })}</div>
       {planet.moons > 0 && <div className="hint">{t("planet.moons", { count: planet.moons })}</div>}
+      <FlyButton state={state} to={planetLocation(planet.id)} />
       <button onClick={() => setCloseUp({ kind: "planet", id: planet.id })}>{t("close.open")}</button>
 
       {!planetsReachable(state, rules) ? (
@@ -37,6 +39,7 @@ export function PlanetInfo({ planet, index, state, onClose }: { planet: PlanetDe
         <>
           <div className="hint">{t(kind.descKey, { rate: kind.output.rate.toLocaleString("de-DE") })}</div>
           {level > 0 && <div>{t("planet.outpost.level", { level, max })}</div>}
+          {!shipAt(state, planetLocation(planet.id)) && <div className="hint">{t("ship.needDock")}</div>}
           {level < max && (
             <button disabled={!canBuildOutpost(state, rules, ref)} onClick={() => outpost(ref)}>
               {level === 0 ? t("planet.outpost.found") : t("planet.outpost.expand", { level: level + 1 })} · {formatNumber(outpostCost(rules, ref, level))} {costRes}

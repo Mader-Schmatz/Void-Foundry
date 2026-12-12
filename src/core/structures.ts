@@ -1,5 +1,7 @@
 import { D, type Decimal } from "./decimal";
-import { meetsRequirement } from "./production";
+import { meetsRequirement, upgradeMultiplier } from "./production";
+import { tradePostMultiplier } from "./colonies";
+import { shipAt, stationLocation } from "./ship";
 import { techAllows } from "./tech";
 import type { GameRules, GameState, StructureDef, UpgradeDef } from "./types";
 
@@ -38,5 +40,23 @@ export function buyUpgrade(state: GameState, def: UpgradeDef): GameState {
     ...state,
     resources: { ...state.resources, [def.cost.resource]: state.resources[def.cost.resource].sub(def.cost.amount) },
     upgrades: [...state.upgrades, def.id],
+  };
+}
+
+/** Price per unit when selling by hand at a trade station (same as the automatic trade). */
+export function stationPrice(state: GameState, rules: GameRules, def: StructureDef): number {
+  if (def.effect.kind !== "trade") return 0;
+  return def.effect.price * upgradeMultiplier(state, rules, "credits") * tradePostMultiplier(state, rules);
+}
+
+/** Sells a share (0..1) of the station's good from the hold. Only while docked at the station. */
+export function sellAtStation(state: GameState, rules: GameRules, def: StructureDef, share: number): GameState {
+  if (def.effect.kind !== "trade" || (state.structures[def.id] ?? 0) === 0 || !shipAt(state, stationLocation(def.id))) return state;
+  const res = def.effect.resource;
+  const amount = Math.floor(state.resources[res].toNumber() * Math.min(1, Math.max(0, share)));
+  if (amount <= 0) return state;
+  return {
+    ...state,
+    resources: { ...state.resources, [res]: state.resources[res].sub(amount), credits: state.resources.credits.add(amount * stationPrice(state, rules, def)) },
   };
 }

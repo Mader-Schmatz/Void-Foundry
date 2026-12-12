@@ -1,0 +1,118 @@
+import { D } from "./decimal";
+import { fieldLocation, shipAt } from "./ship";
+import { techAllows } from "./tech";
+import type { FieldStorage, GameRules, GameState, StorageItem, StorageKind, StorageSlot, StorageStation } from "./types";
+
+export const STORAGE_KINDS: readonly StorageKind[] = ["simple", "complex"];
+
+export function storageSlots(rules: GameRules, kind: StorageKind, level: number): number {
+  const d = rules.storage.kinds[kind];
+  return Math.min(d.maxSlots, d.startSlots + d.slotsPerLevel * (level - 1));
+}
+
+export function storageMaxLevel(rules: GameRules, kind: StorageKind): number {
+  const d = rules.storage.kinds[kind];
+  return 1 + Math.ceil((d.maxSlots - d.startSlots) / d.slotsPerLevel);
+}
+
+/** Cost of the next level (level 0 = building it). */
+export function storageCost(rules: GameRules, kind: StorageKind, level: number) {
+  const c = rules.storage.kinds[kind].cost;
+  return { resource: c.resource, amount: D(c.growth).pow(level).mul(c.base) };
+}
+
+export function storageUnlocked(state: GameState, rules: GameRules, kind: StorageKind): boolean {
+  return rules.tech.some((n) => n.unlocks.kind === "storage" && n.unlocks.id === kind) && techAllows(state, rules, (u) => u.kind === "storage" && u.id === kind);
+}
+
+/** Build or upgrade: only at the field itself. */
+export function canUpgradeStorage(state: GameState, rules: GameRules, fieldId: string, kind: StorageKind): boolean {
+  if (!storageUnlocked(state, rules, kind) || !shipAt(state, fieldLocation(fieldId))) return false;
+  const level = state.storages[fieldId]?.[kind]?.level ?? 0;
+  if (level >= storageMaxLevel(rules, kind)) return false;
+  const cost = storageCost(rules, kind, level);
+  return state.resources[cost.resource].gte(cost.amount);
+}
+
+export function upgradeStorage(state: GameState, rules: GameRules, fieldId: string, kind: StorageKind): GameState {
+  if (!canUpgradeStorage(state, rules, fieldId, kind)) return state;
+  const prev = state.storages[fieldId]?.[kind];
+  const level = (prev?.level ?? 0) + 1;
+  const size = storageSlots(rules, kind, level);
+  const slots: StorageSlot[] = [...(prev?.slots ?? []), ...Array<StorageSlot>(size - (prev?.slots.length ?? 0)).fill(null)];
+  const cost = storageCost(rules, kind, level - 1);
+  return {
+    ...state,
+    resources: { ...state.resources, [cost.resource]: state.resources[cost.resource].sub(cost.amount) },
+    storages: { ...state.storages, [fieldId]: { ...state.storages[fieldId], [kind]: { level, slots } } },
+  };
+}
+
+/**
+ * Puts goods into a field's storages: simple first, then complex; existing stacks first, then empty slots.
+ * Returns the new storage and what did not fit.
+ */
+export function depositInto(storage: FieldStorage, stack: number, item: StorageItem, amount: number): { storage: FieldStorage; left: number } {
+  let left = amount;
+  if (left <= 0) return { storage, left: 0 };
+  const next: FieldStorage = { ...storage };
+  for (const kind of STORAGE_KINDS) {
+    const st = storage[kind];
+    if (!st || left <= 0) continue;
+    const slots = [...st.slots];
+    for (let pass = 0; pass < 2 && left > 0; pass++) {
+      for (let i = 0; i < slots.length && left > 0; i++) {
+        const s = slots[i];
+        if (pass === 0 && s && s.item === item && s.amount < stack) {
+          const add = Math.min(left, stack - s.amount);
+          slots[i] = { item, amount: s.amount + add };
+          left -= add;
+        } else if (pass === 1 && !s) {
+          const add = Math.min(left, stack);
+          slots[i] = { item, amount: add };
+          left -= add;
+        }
+      }
+    }
+    next[kind] = { ...st, slots };
+  }
+  return { storage: next, left };
+}
+
+export function storageFree(storage: FieldStorage | undefined, stack: number, item: StorageItem): number {
+  let free = 0;
+  for (const kind of STORAGE_KINDS) for (const s of storage?.[kind]?.slots ?? []) free += !s ? stack : s.item === item ? stack - s.amount : 0;
+  return free;
+}
+
+function take(state: GameState, fieldId: string, kind: StorageKind, pick: (i: number) => boolean): GameState {
+  const st: StorageStation | undefined = state.storages[fieldId]?.[kind];
+  if (!st || !shipAt(state, fieldLocation(fieldId))) return state;
+  const got: Record<StorageItem, number> = { ore: 0, crystals: 0 };
+  const slots = st.slots.map((s, i) => {
+    if (!s || !pick(i)) return s;
+    // Whole units only; the fraction stays.
+    const whole = Math.floor(s.amount);
+    got[s.item] += whole;
+    const rest = s.amount - whole;
+    return rest > 1e-9 ? { item: s.item, amount: rest } : null;
+  });
+  if (got.ore === 0 && got.crystals === 0) return state;
+  return {
+    ...state,
+    resources: { ...state.resources, ore: state.resources.ore.add(got.ore), crystals: state.resources.crystals.add(got.crystals) },
+    storages: { ...state.storages, [fieldId]: { ...state.storages[fieldId], [kind]: { ...st, slots } } },
+  };
+}
+
+/** Takes one stack into the ship's hold. */
+export const takeSlot = (state: GameState, fieldId: string, kind: StorageKind, index: number): GameState => take(state, fieldId, kind, (i) => i === index);
+
+/** Empties a storage station into the hold. */
+export const takeAll = (state: GameState, fieldId: string, kind: StorageKind): GameState => take(state, fieldId, kind, () => true);
+
+export function storedTotal(storage: FieldStorage | undefined, item: StorageItem): number {
+  let sum = 0;
+  for (const kind of STORAGE_KINDS) for (const s of storage?.[kind]?.slots ?? []) if (s?.item === item) sum += s.amount;
+  return sum;
+}

@@ -186,3 +186,23 @@ button.primary:disabled { opacity: 0.45; }
 .difficulty-quote { text-align: center; font-style: italic; color: #e8e3d6; margin: 16px 0 2px; min-height: 1.4em; }
 .difficulty-effect { text-align: center; margin: 0 0 8px; }
 .world-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid #232833; }
+
+/* Ship and storage */
+.ship-status { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(80, 100, 140, 0.2); font-size: 12px; color: #c8ceda; display: grid; gap: 2px; }
+.ship-here { color: #9fe3c0; }
+.field-storages { display: grid; gap: 6px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(80, 100, 140, 0.2); }
+.storage-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.storage-actions { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+.storage-actions button { font-size: 12px; }
+.storage-window { height: auto; max-height: 92vh; }
+.storage-grid { display: grid; gap: 6px; padding: 16px; overflow: auto; }
+.storage-slot { aspect-ratio: 1; min-width: 0; border-radius: 6px; background: #0f1218; border: 1px solid #2a303c; position: relative; padding: 0; display: flex; align-items: center; justify-content: center; }
+.storage-slot.empty { opacity: 0.6; }
+.storage-slot:not(:disabled):hover { border-color: #c9a24a; }
+.storage-slot:disabled { opacity: 1; cursor: default; }
+.item-icon { width: 46%; height: 46%; border-radius: 3px; transform: rotate(45deg); }
+.item-ore .item-icon { background: linear-gradient(135deg, #b08a5a, #5c4630); }
+.item-crystals .item-icon { background: linear-gradient(135deg, #bff3f0, #3aa0b0); }
+.item-count { position: absolute; right: 4px; bottom: 2px; font-size: 11px; color: #e6e8ee; text-shadow: 0 1px 2px #000; }
+.storage-footer { justify-content: space-between; align-items: center; }
+.sell-row { display: flex; gap: 6px; flex-wrap: wrap; }

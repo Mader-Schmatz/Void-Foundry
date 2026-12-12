@@ -29,6 +29,49 @@ export interface GameState {
   planets: Record<string, PlanetColony>;
   tech: TechState;
   difficulty: Difficulty;
+  ship: ShipState;
+  /** Storage stations per asteroid field. */
+  storages: Record<string, FieldStorage>;
+}
+
+/**
+ * Where the ship is: "field:<id>", "planet:<id>" or "station:<structureId>".
+ * At the active field the drones deliver straight into the hold.
+ */
+export type ShipLocation = string;
+
+export interface ShipState {
+  /** null while travelling. */
+  at: ShipLocation | null;
+  travel: { from: ShipLocation; to: ShipLocation; departAt: number; arriveAt: number } | null;
+}
+
+export type StorageKind = "simple" | "complex";
+export type StorageItem = "ore" | "crystals";
+export type StorageSlot = { item: StorageItem; amount: number } | null;
+
+export interface StorageStation {
+  level: number;
+  slots: StorageSlot[];
+}
+
+export type FieldStorage = Partial<Record<StorageKind, StorageStation>>;
+
+export interface StorageDef {
+  startSlots: number;
+  slotsPerLevel: number;
+  maxSlots: number;
+  /** Grid width in the storage window. */
+  columns: number;
+  cost: { resource: ResourceId; base: number; growth: number };
+}
+
+export interface StorageBalance {
+  stack: number;
+  kinds: Record<StorageKind, StorageDef>;
+  /** Map units per second. */
+  shipSpeed: number;
+  minTravelSeconds: number;
 }
 
 export interface TechState {
@@ -42,7 +85,8 @@ export type TechUnlock =
   | { kind: "structure"; id: string }
   | { kind: "upgrade"; id: string }
   | { kind: "colonies" }
-  | { kind: "tradePosts" };
+  | { kind: "tradePosts" }
+  | { kind: "storage"; id: StorageKind };
 
 export interface TechNode {
   id: string;
@@ -219,4 +263,5 @@ export interface GameRules {
   probeSeconds: readonly number[];
   claude: ClaudeBalance;
   difficulty: Readonly<Record<Difficulty, DifficultyDef>>;
+  storage: StorageBalance;
 }

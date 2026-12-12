@@ -186,7 +186,21 @@ export class CloseScene {
           this.spin.push({ obj: m, speed: (rng() - 0.5) * 0.15, axis: "y" });
           if (size > 0.9 && d < 30) this.rocks.push(m.position.clone().add(new Vector3(0, size + 0.4, 0)));
         }
-        this.addShip(this.droneHome.clone().multiplyScalar(1.4), 1, 0.9);
+        const fieldId = (this.target as { id: string }).id;
+        if (state?.ship.at === `field:${fieldId}`) this.addShip(this.droneHome.clone().multiplyScalar(1.4), 1, 0.9);
+        else if (state?.storages[fieldId]) {
+          // Storage station: navy crates on a gold frame, where the drones unload.
+          const depot = new Group();
+          const frame = new Mesh(new BoxGeometry(6, 0.3, 6), new MeshStandardMaterial({ color: 0xc9a24a, metalness: 0.8, roughness: 0.3 }));
+          depot.add(frame);
+          for (let i = 0; i < 4; i++) {
+            const crate = new Mesh(new BoxGeometry(2.2, 2.2, 2.2), new MeshStandardMaterial({ color: 0x15203a, metalness: 0.4, roughness: 0.5 }));
+            crate.position.set((i % 2) * 2.6 - 1.3, 1.3, Math.floor(i / 2) * 2.6 - 1.3);
+            depot.add(crate);
+          }
+          depot.position.copy(this.droneHome);
+          this.scene.add(depot);
+        }
         this.orbit = { az: 0.6, el: 0.4, dist: 40, min: 12, max: 80 };
         break;
       }

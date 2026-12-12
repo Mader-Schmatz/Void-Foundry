@@ -18,3 +18,5 @@ export * from "./story";
 export * from "./structures";
 export * from "./colonies";
 export * from "./tech";
+export * from "./ship";
+export * from "./storage";

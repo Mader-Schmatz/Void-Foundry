@@ -1,4 +1,4 @@
-import type { Difficulty, DifficultyDef } from "../core/types";
+import type { Difficulty, DifficultyDef, StorageBalance } from "../core/types";
 import type { ActivityBalance } from "../core/activity";
 import type { ClaudeBalance } from "../core/claude";
 
@@ -43,4 +43,15 @@ export const difficulty: Readonly<Record<Difficulty, DifficultyDef>> = {
   easy: { production: 1.5, techCost: 0.75, startingOre: 25 },
   normal: { production: 1, techCost: 1, startingOre: 15 },
   hard: { production: 0.7, techCost: 1.4, startingOre: 15 },
+};
+
+/** Storage stations and ship travel. Slot counts as Julian specified; costs are first estimates. */
+export const storage: StorageBalance = {
+  stack: 150,
+  kinds: {
+    simple: { startSlots: 4, slotsPerLevel: 4, maxSlots: 24, columns: 4, cost: { resource: "metal", base: 120, growth: 1.8 } },
+    complex: { startSlots: 24, slotsPerLevel: 12, maxSlots: 96, columns: 12, cost: { resource: "metal", base: 1500, growth: 1.9 } },
+  },
+  shipSpeed: 45,
+  minTravelSeconds: 3,
 };
