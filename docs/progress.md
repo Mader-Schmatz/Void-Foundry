@@ -48,6 +48,11 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 | Sonde startet vom Schiff | ✓ Auf der Karte fliegt die Sonde immer von der aktuellen Schiffsposition zum Access Point und zurück |
 | Stapelgrößen | ✓ Einfaches Lager 1000 pro Platz, komplexes Lager 5000 |
 
+## Runde 6: Erzverbrauch beim Fliegen (2026-12-12)
+- Ursache: Es gab keinen Treibstoff. Die -15/s waren die Raffinerien, die Erz aus dem Laderaum verarbeiten, während die Drohnen (Schiff nicht am Feld) ins Lager liefern. Darum lief der Verbrauch nach der Ankunft weiter.
+- Neu: echter Treibstoff. Ein Flug kostet einmal beim Start Erz (Entfernung / 50, mal 1 + 0,3 je erforschtem Knoten). Ohne genug Erz fliegt der Notantrieb kostenlos, aber dreimal so langsam (kein Festsitzen). Startkapital 85 Erz (Leicht 95, Schwer 90).
+- HUD: Tooltip auf der Erz-Rate zeigt Drohnen, Raffinerien und Handel einzeln.
+
 ## Offene Punkte
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).

@@ -8,7 +8,7 @@ import {
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { useGame } from "./store";
-import { locationName, travelTime, travelTo } from "./travel";
+import { locationName, travelPlan, travelTo } from "./travel";
 
 const update = (fn: (s: GameState) => GameState) => {
   const s = useGame.getState().state;
@@ -19,9 +19,11 @@ const update = (fn: (s: GameState) => GameState) => {
 export function FlyButton({ state, to }: { state: GameState; to: ShipLocation }) {
   if (shipAt(state, to)) return <div className="hint ship-here">{t("ship.here")}</div>;
   if (state.ship.travel?.to === to) return <div className="hint">{t("ship.travel", { place: locationName(state, to), seconds: Math.ceil((state.ship.travel.arriveAt - state.lastTickAt) / 1000) })}</div>;
+  const plan = travelPlan(state, to);
+  const seconds = Math.ceil(plan.durationMs / 1000);
   return (
-    <button disabled={!canTravel(state, to)} onClick={() => travelTo(to)}>
-      {t("ship.flyTo", { seconds: Math.ceil(travelTime(state, to) / 1000) })}
+    <button disabled={!canTravel(state, to)} onClick={() => travelTo(to)} title={plan.emergency ? t("ship.emergency.hint") : t("ship.fuel.hint")}>
+      {plan.emergency ? t("ship.flyEmergency", { seconds }) : t("ship.flyTo", { seconds, fuel: plan.fuel })}
     </button>
   );
 }

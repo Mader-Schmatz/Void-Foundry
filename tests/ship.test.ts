@@ -141,7 +141,8 @@ describe("start at the access point", () => {
   });
 
   it("every difficulty can scout one of the first fields, fly there, then get the drone blueprint and the first drone", async () => {
-    const { startSurvey, techCost } = await import("../src/core");
+    const { startSurvey, techCost, flightPlan, generateSystem } = await import("../src/core");
+    const { SystemGeometry } = await import("../src/ui/map/geometry");
     const firsts = rules.fields.filter((f) => f.survey && f.survey.resource === "ore" && f.survey.amount <= 60);
     expect(firsts.length).toBeGreaterThanOrEqual(2);
     for (const d of ["easy", "normal", "hard"] as const) {
@@ -151,6 +152,10 @@ describe("start at the access point", () => {
         expect(s.fields.scouting?.id).toBe(f.id);
         s = catchUp(s, f.survey!.minutes * 60_000 + 1, 3_600_000, rules).state;
         expect(canTravel(s, `field:${f.id}`)).toBe(true);
+        const geo = new SystemGeometry(generateSystem(1), rules.fields, rules.structures);
+        const plan = flightPlan(s, rules, geo.distance(s, `field:${f.id}`, 0));
+        expect(plan.emergency).toBe(false);
+        s = startTravel(s, `field:${f.id}`, plan.durationMs, 0, plan.fuel);
         const node = rules.tech.find((n) => n.id === "miningDrone")!;
         const left = s.resources.ore.toNumber() - techCost(s, rules, node);
         expect(left).toBeGreaterThanOrEqual(10);
@@ -163,5 +168,33 @@ describe("start at the access point", () => {
     const back = deserialize(serialize(s, 1));
     expect(back.ship.at).toBe("access:aurex");
     expect(back.fields.scouted).toEqual([]);
+  });
+});
+
+describe("fuel", () => {
+  it("a flight burns ore once at departure, more after more research; nothing after arrival", async () => {
+    const { flightPlan, travelFuel } = await import("../src/core");
+    const s = { ...game(), resources: { ...game().resources, ore: D(1000) } };
+    const early = travelFuel(s, rules, 500);
+    const later = travelFuel({ ...s, tech: { unlocked: ["a", "b", "c", "d"], probe: null } }, rules, 500);
+    expect(early).toBeGreaterThan(0);
+    expect(later).toBeGreaterThan(early);
+    const plan = flightPlan(s, rules, 500);
+    const flying = startTravel(s, "field:beta", plan.durationMs, 0, plan.fuel);
+    expect(flying.resources.ore.toNumber()).toBe(1000 - early);
+    const arrived = step(flying, plan.durationMs + 60_000, rules);
+    expect(arrived.ship.at).toBe("field:beta");
+    // No drones, no refineries: the hold does not shrink after arrival.
+    expect(step({ ...arrived, generators: {} }, 600_000, rules).resources.ore.toNumber()).toBe(arrived.resources.ore.toNumber());
+  });
+
+  it("without enough ore the emergency drive is free but slower", async () => {
+    const { flightPlan, travelMs } = await import("../src/core");
+    const poor = { ...game(), resources: { ...game().resources, ore: D(0) } };
+    const plan = flightPlan(poor, rules, 500);
+    expect(plan.emergency).toBe(true);
+    expect(plan.fuel).toBe(0);
+    expect(plan.durationMs).toBe(travelMs(rules, 500) * rules.storage.fuel.emergencySlowdown);
+    expect(startTravel(poor, "field:beta", plan.durationMs, 0, plan.fuel).ship.travel).not.toBeNull();
   });
 });

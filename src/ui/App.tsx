@@ -55,7 +55,17 @@ export function App() {
       <header className="hud">
         <div className="hud-block">
           <div className="system-name">{t("map.system", { name: system.name })}</div>
-          <Res label={t("resource.ore")} value={formatNumber(state.resources.ore)} rate={r.ore - (shipAtActiveField(state) ? 0 : r.mined.ore) - r.oreUse} />
+          <Res
+            label={t("resource.ore")}
+            value={formatNumber(state.resources.ore)}
+            rate={r.ore - (shipAtActiveField(state) ? 0 : r.mined.ore) - r.oreUse - (r.trade.find((x) => x.resource === "ore")?.rate ?? 0)}
+            title={t("ore.breakdown", {
+              mined: formatNumber(r.mined.ore),
+              away: shipAtActiveField(state) || r.mined.ore === 0 ? "" : t("ore.breakdown.away"),
+              refine: formatNumber(r.oreUse),
+              trade: formatNumber(r.trade.find((x) => x.resource === "ore")?.rate ?? 0),
+            })}
+          />
           {state.stats.producedMetal.gt(0) || r.metal > 0 ? <Res label={t("resource.metal")} value={formatNumber(state.resources.metal)} rate={r.metal - (r.trade.find((x) => x.resource === "metal")?.rate ?? 0)} /> : null}
           {state.resources.crystals.gt(0) ? <Res label={t("resource.crystals")} value={formatNumber(state.resources.crystals)} rate={r.crystals - (r.trade.find((x) => x.resource === "crystals")?.rate ?? 0)} /> : null}
           {r.trade.length > 0 || r.credits > 0 || state.resources.credits.gt(0) ? (
@@ -123,9 +133,9 @@ export function App() {
   );
 }
 
-function Res({ label, value, rate }: { label: string; value: string; rate: number }) {
+function Res({ label, value, rate, title }: { label: string; value: string; rate: number; title?: string }) {
   return (
-    <div className="res">
+    <div className="res" title={title}>
       <span className="label">{label}</span>
       <span className="value">{value}</span>
       <span className={`rate ${rate < 0 ? "warn" : ""}`}>{t("rate.perSecond", { value: (rate < 0 ? "-" : "") + formatNumber(Math.abs(rate)) })}</span>

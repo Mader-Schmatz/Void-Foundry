@@ -40,9 +40,9 @@ export const claudeBalance: ClaudeBalance = {
 
 /** Difficulty levels chosen in the world settings. TODO(balance): first estimates. */
 export const difficulty: Readonly<Record<Difficulty, DifficultyDef>> = {
-  easy: { production: 1.5, techCost: 0.75, startingOre: 75 },
-  normal: { production: 1, techCost: 1, startingOre: 60 },
-  hard: { production: 0.7, techCost: 1.4, startingOre: 60 },
+  easy: { production: 1.5, techCost: 0.75, startingOre: 95 },
+  normal: { production: 1, techCost: 1, startingOre: 85 },
+  hard: { production: 0.7, techCost: 1.4, startingOre: 90 },
 };
 
 /** Storage stations and ship travel. Slot counts as Julian specified; costs are first estimates. */
@@ -52,5 +52,7 @@ export const storage: StorageBalance = {
     complex: { startSlots: 24, slotsPerLevel: 12, maxSlots: 96, columns: 12, stack: 5000, cost: { resource: "metal", base: 1500, growth: 1.9 } },
   },
   shipSpeed: 45,
+  // Flights cost ore as fuel, more the further the game has come. Without enough ore the ship flies on its emergency drive (slower, free).
+  fuel: { distancePerOre: 50, perTech: 0.3, emergencySlowdown: 3 },
   minTravelSeconds: 3,
 };

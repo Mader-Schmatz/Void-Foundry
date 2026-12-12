@@ -1,4 +1,4 @@
-import { generateSystem, parseLocation, startTravel, travelMs, type GameState, type ShipLocation, type SystemDef } from "../core";
+import { flightPlan, generateSystem, parseLocation, startTravel, type GameState, type ShipLocation, type SystemDef } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { SystemGeometry } from "./map/geometry";
@@ -14,16 +14,17 @@ export function geometryFor(seed: number): SystemGeometry {
   return cache.geo;
 }
 
-/** Flight time to a location from where the ship is now. */
-export function travelTime(state: GameState, to: ShipLocation, now = Date.now()): number {
-  return travelMs(rules, geometryFor(state.systemSeed).distance(state, to, now));
+/** Fuel and flight time to a location from where the ship is now. */
+export function travelPlan(state: GameState, to: ShipLocation, now = Date.now()) {
+  return flightPlan(state, rules, geometryFor(state.systemSeed).distance(state, to, now));
 }
 
 export function travelTo(to: ShipLocation): void {
   const s = useGame.getState().state;
   if (!s) return;
   const now = Date.now();
-  useGame.setState({ state: startTravel(s, to, travelTime(s, to, now), now) });
+  const plan = travelPlan(s, to, now);
+  useGame.setState({ state: startTravel(s, to, plan.durationMs, now, plan.fuel) });
 }
 
 export function locationName(state: GameState, loc: ShipLocation): string {

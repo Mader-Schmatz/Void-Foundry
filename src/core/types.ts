@@ -72,6 +72,8 @@ export interface StorageBalance {
   kinds: Record<StorageKind, StorageDef>;
   /** Map units per second. */
   shipSpeed: number;
+  /** Ore burnt per flight: distance / distancePerOre, times (1 + perTech * researched nodes). */
+  fuel: { distancePerOre: number; perTech: number; emergencySlowdown: number };
   minTravelSeconds: number;
 }
 

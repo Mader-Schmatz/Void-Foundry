@@ -35,10 +35,28 @@ export function canTravel(state: GameState, to: ShipLocation): boolean {
   return true;
 }
 
-/** The UI measures the distance on the map; the core only keeps the times, so arrival also happens offline. */
-export function startTravel(state: GameState, to: ShipLocation, durationMs: number, nowMs: number): GameState {
-  if (!canTravel(state, to) || !state.ship.at) return state;
-  return { ...state, ship: { at: null, travel: { from: state.ship.at, to, departAt: nowMs, arriveAt: nowMs + Math.max(0, durationMs) } } };
+/** Ore a flight over this distance burns; grows with every researched node. */
+export function travelFuel(state: GameState, rules: GameRules, distance: number): number {
+  const f = rules.storage.fuel;
+  return Math.ceil((distance / f.distancePerOre) * (1 + f.perTech * state.tech.unlocked.length));
+}
+
+/** Fuel and time of a flight: with too little ore in the hold the emergency drive is free but slower. */
+export function flightPlan(state: GameState, rules: GameRules, distance: number): { fuel: number; durationMs: number; emergency: boolean } {
+  const fuel = travelFuel(state, rules, distance);
+  const durationMs = travelMs(rules, distance);
+  if (state.resources.ore.gte(fuel)) return { fuel, durationMs, emergency: false };
+  return { fuel: 0, durationMs: durationMs * rules.storage.fuel.emergencySlowdown, emergency: true };
+}
+
+/** The UI measures the distance on the map; the core only keeps the times, so arrival also happens offline. Fuel is paid at departure. */
+export function startTravel(state: GameState, to: ShipLocation, durationMs: number, nowMs: number, fuel = 0): GameState {
+  if (!canTravel(state, to) || !state.ship.at || state.resources.ore.lt(fuel)) return state;
+  return {
+    ...state,
+    resources: fuel > 0 ? { ...state.resources, ore: state.resources.ore.sub(fuel) } : state.resources,
+    ship: { at: null, travel: { from: state.ship.at, to, departAt: nowMs, arriveAt: nowMs + Math.max(0, durationMs) } },
+  };
 }
 
 /** Arrival: at a scouted field the drones move there too. */
