@@ -38,6 +38,41 @@ pub fn write_save(dir: &Path, json: &str) -> std::io::Result<()> {
     fs::rename(&tmp, &main)
 }
 
+/// Folder of one save slot (1..=SLOT_COUNT).
+pub fn slot_dir(root: &Path, slot: u8) -> PathBuf {
+    root.join(format!("slot-{slot}"))
+}
+
+pub const SLOT_COUNT: u8 = 3;
+
+/// Saves from before the slot screen live directly in the root folder: they become slot 1.
+pub fn migrate_legacy(root: &Path) -> std::io::Result<()> {
+    let slot1 = slot_dir(root, 1);
+    if !main_path(root).exists() || main_path(&slot1).exists() {
+        return Ok(());
+    }
+    fs::create_dir_all(&slot1)?;
+    fs::rename(main_path(root), main_path(&slot1))?;
+    for n in 1..=BACKUP_COUNT {
+        let from = backup_path(root, n);
+        if from.exists() {
+            fs::rename(&from, backup_path(&slot1, n))?;
+        }
+    }
+    Ok(())
+}
+
+/// Moves a slot into a dated trash folder instead of deleting it, so nothing is lost by a misclick.
+pub fn discard_slot(root: &Path, slot: u8, stamp: u128) -> std::io::Result<()> {
+    let dir = slot_dir(root, slot);
+    if !dir.exists() {
+        return Ok(());
+    }
+    let trash = root.join("deleted");
+    fs::create_dir_all(&trash)?;
+    fs::rename(&dir, trash.join(format!("slot-{slot}-{stamp}")))
+}
+
 /// All stored saves that can be read as text, newest first.
 pub fn read_candidates(dir: &Path) -> Vec<String> {
     std::iter::once(main_path(dir))
@@ -59,6 +94,28 @@ mod tests {
         let c = read_candidates(dir.path());
         assert_eq!(c, vec!["{\"n\":5}", "{\"n\":4}", "{\"n\":3}", "{\"n\":2}"]);
         assert!(!dir.path().join("save.json.tmp").exists());
+    }
+
+    #[test]
+    fn legacy_save_becomes_slot_one() {
+        let root = tempfile::tempdir().unwrap();
+        write_save(root.path(), "{\"n\":1}").unwrap();
+        write_save(root.path(), "{\"n\":2}").unwrap();
+        migrate_legacy(root.path()).unwrap();
+        assert!(read_candidates(root.path()).is_empty());
+        assert_eq!(read_candidates(&slot_dir(root.path(), 1)), vec!["{\"n\":2}", "{\"n\":1}"]);
+        // Idempotent.
+        migrate_legacy(root.path()).unwrap();
+        assert_eq!(read_candidates(&slot_dir(root.path(), 1)).len(), 2);
+    }
+
+    #[test]
+    fn discarded_slot_is_kept_in_trash() {
+        let root = tempfile::tempdir().unwrap();
+        write_save(&slot_dir(root.path(), 2), "{}").unwrap();
+        discard_slot(root.path(), 2, 42).unwrap();
+        assert!(read_candidates(&slot_dir(root.path(), 2)).is_empty());
+        assert!(root.path().join("deleted").join("slot-2-42").join("save.json").exists());
     }
 
     #[test]

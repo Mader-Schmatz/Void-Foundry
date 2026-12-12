@@ -3,9 +3,9 @@ import { D } from "./decimal";
 import { generatorCost, isUnlocked, rates } from "./production";
 import { hashSeed } from "./rng";
 import { finishProbe, techAllows } from "./tech";
-import type { GameRules, GameState, GeneratorDef, Settings } from "./types";
+import type { Difficulty, GameRules, GameState, GeneratorDef, Settings } from "./types";
 
-export const DEFAULT_SETTINGS: Settings = { notifyWhenWaiting: false, maxFps: 15, throttleBackground: true };
+export const DEFAULT_SETTINGS: Settings = { notifyWhenWaiting: false, maxFps: 15, throttleBackground: true, textureQuality: "medium" };
 export const FPS_MIN = 15;
 export const FPS_MAX = 120;
 
@@ -110,7 +110,7 @@ export function buyGenerator(state: GameState, def: GeneratorDef, rules?: GameRu
   };
 }
 
-export function newGame(nowMs: number, startingOre: number, systemSeed = hashSeed(nowMs), firstField = "alpha"): GameState {
+export function newGame(nowMs: number, startingOre: number, systemSeed = hashSeed(nowMs), firstField = "alpha", difficulty: Difficulty = "normal"): GameState {
   return {
     lastTickAt: nowMs,
     resources: { ore: D(startingOre), metal: D(0), crystals: D(0), credits: D(0), computeCores: D(0) },
@@ -125,5 +125,6 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     upgrades: [],
     planets: {},
     tech: { unlocked: [], probe: null },
+    difficulty,
   };
 }

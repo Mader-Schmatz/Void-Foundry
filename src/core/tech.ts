@@ -26,19 +26,25 @@ export function techReachable(state: GameState, node: TechNode): boolean {
   return !isTechUnlocked(state, node.id) && node.prerequisites.every((p) => isTechUnlocked(state, p));
 }
 
-export function canLaunchProbe(state: GameState, node: TechNode): boolean {
+/** What the probe has to carry, after the difficulty factor. */
+export function techCost(state: GameState, rules: GameRules, node: TechNode): number {
+  return Math.ceil(node.cost.amount * (rules.difficulty[state.difficulty]?.techCost ?? 1));
+}
+
+export function canLaunchProbe(state: GameState, rules: GameRules, node: TechNode): boolean {
   return (
     techReachable(state, node) &&
     !state.tech.probe &&
     meetsRequirement(state, node.requires) &&
-    state.resources[node.cost.resource].gte(node.cost.amount)
+    state.resources[node.cost.resource].gte(techCost(state, rules, node))
   );
 }
 
 /** Sends the resources to the access point. The node unlocks when the probe is back. */
 export function launchProbe(state: GameState, rules: GameRules, node: TechNode, nowMs: number): GameState {
-  if (!canLaunchProbe(state, node)) return state;
-  const { resource, amount } = node.cost;
+  if (!canLaunchProbe(state, rules, node)) return state;
+  const { resource } = node.cost;
+  const amount = techCost(state, rules, node);
   return {
     ...state,
     resources: { ...state.resources, [resource]: state.resources[resource].sub(amount) },

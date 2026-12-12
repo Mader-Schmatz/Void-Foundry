@@ -15,10 +15,18 @@ fn save_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     app.path().app_data_dir().map_err(|e| e.to_string())
 }
 
+fn checked_slot(slot: u8) -> Result<u8, String> {
+    if (1..=save::SLOT_COUNT).contains(&slot) {
+        Ok(slot)
+    } else {
+        Err(format!("invalid slot {slot}"))
+    }
+}
+
 #[tauri::command]
-fn save_game(app: tauri::AppHandle, watcher: tauri::State<Shared>, json: String) -> Result<(), String> {
+fn save_game(app: tauri::AppHandle, watcher: tauri::State<Shared>, slot: u8, json: String) -> Result<(), String> {
     let dir = save_dir(&app)?;
-    save::write_save(&dir, &json).map_err(|e| e.to_string())?;
+    save::write_save(&save::slot_dir(&dir, checked_slot(slot)?), &json).map_err(|e| e.to_string())?;
     // Stored together with the save, so transcript progress and game state never diverge.
     let cp = watcher.lock().map_err(|e| e.to_string())?.checkpoint();
     watcher::store_checkpoint(&dir.join(CHECKPOINT_FILE), &cp).map_err(|e| e.to_string())
@@ -69,8 +77,16 @@ fn transcript_root(app: &tauri::AppHandle) -> PathBuf {
 }
 
 #[tauri::command]
-fn load_game_candidates(app: tauri::AppHandle) -> Result<Vec<String>, String> {
-    Ok(save::read_candidates(&save_dir(&app)?))
+fn load_game_candidates(app: tauri::AppHandle, slot: u8) -> Result<Vec<String>, String> {
+    let dir = save_dir(&app)?;
+    save::migrate_legacy(&dir).map_err(|e| e.to_string())?;
+    Ok(save::read_candidates(&save::slot_dir(&dir, checked_slot(slot)?)))
+}
+
+#[tauri::command]
+fn delete_slot(app: tauri::AppHandle, slot: u8) -> Result<(), String> {
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    save::discard_slot(&save_dir(&app)?, checked_slot(slot)?, stamp).map_err(|e| e.to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -81,6 +97,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             save_game,
             load_game_candidates,
+            delete_slot,
             drain_claude_events,
             hook_status,
             install_hooks,

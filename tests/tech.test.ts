@@ -42,8 +42,8 @@ describe("skill tree", () => {
 
   it("only one probe flies at a time and the path is fixed", () => {
     const s = launchProbe(rich(), rules, node("miningDrone"), 0);
-    expect(canLaunchProbe(s, node("miningDrone"))).toBe(false);
-    expect(canLaunchProbe(rich(), rules.tech[2]!)).toBe(false); // refinery before solar
+    expect(canLaunchProbe(s, rules, node("miningDrone"))).toBe(false);
+    expect(canLaunchProbe(rich(), rules, rules.tech[2]!)).toBe(false); // refinery before solar
     expect(launchProbe(rich(), rules, node("refinery"), 0).tech.probe).toBeNull();
   });
 
@@ -64,11 +64,11 @@ describe("skill tree", () => {
     const ids = new Set(rules.tech.map((n) => n.id));
     let s: GameState = rich();
     for (let guard = 0; guard < 50; guard++) {
-      const n = rules.tech.find((t) => canLaunchProbe(s, t));
+      const n = rules.tech.find((t) => canLaunchProbe(s, rules, t));
       if (!n) {
         // some nodes need Nexus levels: build them like a player would
         s = { ...s, structures: { ...s.structures, nexus: 3 } };
-        if (!rules.tech.some((t) => canLaunchProbe(s, t))) break;
+        if (!rules.tech.some((t) => canLaunchProbe(s, rules, t))) break;
         continue;
       }
       s = step(launchProbe(s, rules, n, s.lastTickAt), 1_000_000, rules);

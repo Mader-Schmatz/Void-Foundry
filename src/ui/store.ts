@@ -26,13 +26,14 @@ import {
   rollClaudeDay,
   serialize,
   step,
+  generateSystem,
 } from "../core";
-import type { ActivityState, ClaudeStatus, ProjectStatus, Settings, FieldDef, GameState, GeneratorDef, OfflineReport, PlanetRef, StructureDef, TechNode, UpgradeDef } from "../core";
+import type { ActivityState, Difficulty, ClaudeStatus, ProjectStatus, Settings, FieldDef, GameState, GeneratorDef, OfflineReport, PlanetRef, StructureDef, TechNode, UpgradeDef } from "../core";
 import { activityBalance, balance } from "../content/balance";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { drainClaudeEvents, localDay, notify, windowFocused } from "../bridge/claude";
-import { onBeforeClose, saveStore } from "../bridge/tauri";
+import { SLOT_COUNT, deleteSlot, onBeforeClose, saveStore } from "../bridge/tauri";
 import { watchWindowMode, type WindowMode } from "../bridge/window";
 import type { CloseTarget } from "./map/SolarSystemMap";
 
@@ -58,6 +59,10 @@ interface GameStore {
   launch: (node: TechNode) => void;
   /** Open 3D close-up, null while the map is shown. */
   closeUp: CloseTarget | null;
+  screen: "menu" | "game";
+  slot: number | null;
+  /** null: empty slot. undefined entries while loading. */
+  slots: (SlotSummary | null)[] | null;
   setCloseUp: (target: CloseTarget | null) => void;
 }
 
@@ -71,6 +76,9 @@ export const useGame = create<GameStore>((set, get) => ({
   windowMode: "focused",
   projects: [],
   closeUp: null,
+  screen: "menu",
+  slot: null,
+  slots: null,
   setCloseUp: (closeUp) => set({ closeUp }),
   updateSettings: (patch) => {
     const s = get().state;
@@ -134,30 +142,87 @@ async function updateStatus(now: number): Promise<void> {
 }
 
 async function persist(): Promise<void> {
-  const s = useGame.getState().state;
-  if (s) await saveStore().save(serialize(s, Date.now()));
+  const { state: s, slot } = useGame.getState();
+  if (s && slot !== null) await saveStore(slot).save(serialize(s, Date.now()));
+}
+
+export interface SlotSummary {
+  slot: number;
+  systemName: string;
+  seed: number;
+  difficulty: Difficulty;
+  savedAt: number;
+  unlocked: number;
+  /** Save exists but could not be read (all backups broken). */
+  broken: boolean;
+}
+
+async function readSlot(slot: number) {
+  const loaded = pickValidSave(await saveStore(slot).loadCandidates());
+  if (loaded.errors.length > 0) console.warn(`Slot ${slot} problems:`, loaded.errors);
+  return loaded;
+}
+
+export async function refreshSlots(): Promise<void> {
+  const slots = await Promise.all(
+    Array.from({ length: SLOT_COUNT }, async (_, i): Promise<SlotSummary | null> => {
+      const slot = i + 1;
+      try {
+        const loaded = await readSlot(slot);
+        if (!loaded.state) return loaded.errors.length > 0 ? { slot, systemName: "?", seed: 0, difficulty: "normal", savedAt: 0, unlocked: 0, broken: true } : null;
+        const st = loaded.state;
+        return { slot, systemName: generateSystem(st.systemSeed).name, seed: st.systemSeed, difficulty: st.difficulty, savedAt: st.lastTickAt, unlocked: st.tech.unlocked.length, broken: false };
+      } catch (e) {
+        console.warn(`Slot ${slot} unavailable:`, e);
+        return null;
+      }
+    }),
+  );
+  useGame.setState({ slots });
+}
+
+function enter(slot: number, state: GameState, offline: OfflineReport | null, restoredBackup: boolean): void {
+  const now = Date.now();
+  state = checkStory(rollClaudeDay(state, localDay(now), rules.claude), rules.story, now);
+  useGame.setState({ state, slot, offline, restoredBackup, screen: "game", closeUp: null });
+  void persist();
+}
+
+/** Loads a slot, applies offline progress and shows the game. */
+export async function playSlot(slot: number): Promise<void> {
+  const now = Date.now();
+  const loaded = await readSlot(slot);
+  if (!loaded.state) return;
+  let state = reconcileTech(loaded.state, rules);
+  const caught = catchUp(state, now, offlineCapMs(state, rules, balance.offlineCapMs), rules);
+  state = caught.state;
+  enter(slot, state, caught.report.elapsedMs >= balance.offlinePopupMinMs ? caught.report : null, loaded.usedIndex > 0);
+}
+
+/** Starts a new game in an empty slot with the world settings. */
+export async function createSlot(slot: number, seed: number, difficulty: Difficulty): Promise<void> {
+  const state = newGame(Date.now(), rules.difficulty[difficulty].startingOre, seed, "alpha", difficulty);
+  enter(slot, state, null, false);
+}
+
+export async function exitToMenu(): Promise<void> {
+  await persist();
+  useGame.setState({ state: null, slot: null, screen: "menu", closeUp: null, offline: null });
+  await refreshSlots();
+}
+
+export async function removeSlot(slot: number): Promise<void> {
+  await deleteSlot(slot);
+  await refreshSlots();
 }
 
 let started = false;
 
-/** Loads the save, applies offline progress and starts the loop. */
-export async function startGame(): Promise<void> {
+/** Starts the loops once; the game itself starts from the slot screen. */
+export async function startApp(): Promise<void> {
   if (started) return;
   started = true;
-  const now = Date.now();
-  const loaded = pickValidSave(await saveStore().loadCandidates());
-  if (loaded.errors.length > 0) console.warn("Save problems:", loaded.errors);
-
-  let state = loaded.state ?? newGame(now, balance.startingOre);
-  let offline: OfflineReport | null = null;
-  if (loaded.state) {
-    state = reconcileTech(state, rules);
-    const caught = catchUp(state, now, offlineCapMs(state, rules, balance.offlineCapMs), rules);
-    state = caught.state;
-    if (caught.report.elapsedMs >= balance.offlinePopupMinMs) offline = caught.report;
-  }
-  state = checkStory(rollClaudeDay(state, localDay(now), rules.claude), rules.story, now);
-  useGame.setState({ state, offline, restoredBackup: loaded.usedIndex > 0 });
+  await refreshSlots();
 
   // Every tick uses the real elapsed time, so throttled or paused timers never lose progress.
   // The UI updates less often in the background and barely at all while minimized.
@@ -177,7 +242,9 @@ export async function startGame(): Promise<void> {
   void watchWindowMode((windowMode) => useGame.setState({ windowMode }));
 
   // Claude-Code activity: the watcher buffers events, including those from while the game was closed.
+  // In the slot screen nothing is drained, so the earnings go to the game that is opened next.
   const pollClaude = async () => {
+    if (!useGame.getState().state) return;
     try {
       const { earning, activity } = await drainClaudeEvents();
       const s = useGame.getState().state;
@@ -189,7 +256,6 @@ export async function startGame(): Promise<void> {
       console.warn("Claude activity unavailable:", e);
     }
   };
-  void pollClaude();
   setInterval(() => void pollClaude(), balance.claudePollMs);
 
   setInterval(() => void persist(), balance.autosaveIntervalMs);

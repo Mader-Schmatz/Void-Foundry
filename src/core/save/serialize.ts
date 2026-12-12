@@ -1,11 +1,11 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV9 {
-  version: 9;
+interface SaveV10 {
+  version: 10;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -21,11 +21,12 @@ interface SaveV9 {
   upgrades: string[];
   planets: Record<string, PlanetColony>;
   tech: TechState;
+  difficulty: Difficulty;
 }
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV9 = {
+  const save: SaveV10 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -41,6 +42,7 @@ export function serialize(state: GameState, savedAt: number): string {
     upgrades: state.upgrades,
     planets: state.planets,
     tech: state.tech,
+    difficulty: state.difficulty,
   };
   return JSON.stringify(save);
 }
@@ -90,6 +92,7 @@ export function deserialize(json: string): GameState {
     upgrades: strings(save.upgrades),
     planets: parsePlanets(save.planets),
     tech: parseTech(save.tech),
+    difficulty: DIFFICULTIES.includes(save.difficulty as Difficulty) ? (save.difficulty as Difficulty) : "normal",
   };
 }
 
@@ -147,7 +150,8 @@ function parseStory(value: unknown): StoryState {
 function parseSettings(value: unknown): Settings {
   const v = isRecord(value) ? value : {};
   const fps = typeof v.maxFps === "number" && Number.isFinite(v.maxFps) ? Math.round(Math.min(120, Math.max(15, v.maxFps))) : 15;
-  return { notifyWhenWaiting: v.notifyWhenWaiting === true, maxFps: fps, throttleBackground: v.throttleBackground !== false };
+  const quality = v.textureQuality === "low" || v.textureQuality === "high" ? v.textureQuality : "medium";
+  return { notifyWhenWaiting: v.notifyWhenWaiting === true, maxFps: fps, throttleBackground: v.throttleBackground !== false, textureQuality: quality };
 }
 
 function parseSeed(value: unknown): number {

@@ -12,7 +12,8 @@ import { SettingsModal } from "./SettingsModal";
 import { SkillTree } from "./SkillTree";
 import { StatusBar } from "./StatusBar";
 import { StoryPopup } from "./StoryPopup";
-import { startGame, useGame } from "./store";
+import { SlotScreen } from "./SlotScreen";
+import { startApp, useGame } from "./store";
 import "./app.css";
 
 type Panel = "build" | "log" | null;
@@ -23,17 +24,19 @@ export function App() {
   const restoredBackup = useGame((s) => s.restoredBackup);
   const dismissOffline = useGame((s) => s.dismissOffline);
   const closeUp = useGame((s) => s.closeUp);
+  const screen = useGame((s) => s.screen);
   const [panel, setPanel] = useState<Panel>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
-    void startGame();
+    void startApp();
   }, []);
 
   const seed = state?.systemSeed;
   const system = useMemo(() => (seed === undefined ? null : generateSystem(seed)), [seed]);
 
+  if (screen === "menu") return <SlotScreen />;
   if (!state || !system) return <main className="app" />;
   const planet = system.planets.find((p) => p.id === selected) ?? null;
   const field = selected?.startsWith("field:") ? rules.fields.find((f) => `field:${f.id}` === selected) : undefined;

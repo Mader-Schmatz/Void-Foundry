@@ -1,3 +1,4 @@
+import type { Difficulty, DifficultyDef } from "../core/types";
 import type { ActivityBalance } from "../core/activity";
 import type { ClaudeBalance } from "../core/claude";
 
@@ -35,4 +36,11 @@ export const claudeBalance: ClaudeBalance = {
   maxBoost: 0.4,
   boostHalfPoint: 100,
   sessionRetentionDays: 2,
+};
+
+/** Difficulty levels chosen in the world settings. TODO(balance): first estimates. */
+export const difficulty: Readonly<Record<Difficulty, DifficultyDef>> = {
+  easy: { production: 1.5, techCost: 0.75, startingOre: 25 },
+  normal: { production: 1, techCost: 1, startingOre: 15 },
+  hard: { production: 0.7, techCost: 1.4, startingOre: 15 },
 };

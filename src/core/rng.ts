@@ -20,3 +20,19 @@ export function hashSeed(value: number): number {
   h = Math.imul(h ^ (h >>> 13), 3266489909);
   return (h ^ (h >>> 16)) >>> 0;
 }
+
+/**
+ * Seed typed by the player: a whole number 0..4294967295 is used as is,
+ * any other text is hashed, so words work as seeds too. Empty text gives null.
+ */
+export function parseSeedInput(text: string): number | null {
+  const s = text.trim();
+  if (s === "") return null;
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    if (Number.isSafeInteger(n) && n <= 0xffffffff) return n;
+  }
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}

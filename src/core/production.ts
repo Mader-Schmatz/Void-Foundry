@@ -10,7 +10,7 @@ export function productionMultiplier(state: GameState, rules: GameRules): number
     const level = state.structures[def.id] ?? 0;
     if (level > 0 && def.effect.kind === "productionBonus") bonus += def.effect.perLevel * level;
   }
-  return 1 + bonus;
+  return (1 + bonus) * (rules.difficulty[state.difficulty]?.production ?? 1);
 }
 
 /** Product of bought upgrade multipliers for one target. */

@@ -28,6 +28,7 @@ export interface GameState {
   /** Settlements on planets, keyed by planet id of the generated system. */
   planets: Record<string, PlanetColony>;
   tech: TechState;
+  difficulty: Difficulty;
 }
 
 export interface TechState {
@@ -85,6 +86,19 @@ export interface ColonyBalance {
   requires: Requirement;
 }
 
+export type Difficulty = "easy" | "normal" | "hard";
+export const DIFFICULTIES: readonly Difficulty[] = ["easy", "normal", "hard"];
+
+export interface DifficultyDef {
+  /** Factor on all production. */
+  production: number;
+  /** Factor on what probes carry to the access point. */
+  techCost: number;
+  startingOre: number;
+}
+
+export type TextureQuality = "low" | "medium" | "high";
+
 export interface Settings {
   /** Windows toast when Claude waits for the player. Off by default (the game stays quiet). */
   notifyWhenWaiting: boolean;
@@ -92,6 +106,8 @@ export interface Settings {
   maxFps: number;
   /** Lower the frame rate while the window has no focus. */
   throttleBackground: boolean;
+  /** Detail of planet, asteroid and ship textures. */
+  textureQuality: TextureQuality;
 }
 
 export interface FieldState {
@@ -202,4 +218,5 @@ export interface GameRules {
   /** Probe round trip in seconds per tier (index = tier - 1); the last value is used beyond. */
   probeSeconds: readonly number[];
   claude: ClaudeBalance;
+  difficulty: Readonly<Record<Difficulty, DifficultyDef>>;
 }

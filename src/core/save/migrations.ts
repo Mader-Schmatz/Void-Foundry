@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 type RawSave = Record<string, unknown>;
 
@@ -29,6 +29,7 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   // v8: performance settings.
   // v9: development tree; owned content is marked as unlocked by reconcileTech() after loading.
   8: (save) => ({ ...save, tech: { unlocked: [], probe: null } }),
+  9: (save) => ({ ...save, difficulty: "normal" }),
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { canLaunchProbe, formatNumber, isTechUnlocked, meetsRequirement, probeSeconds, techReachable, type GameState, type Requirement, type TechNode } from "../core";
+import { canLaunchProbe, formatNumber, techCost, isTechUnlocked, meetsRequirement, probeSeconds, techReachable, type GameState, type Requirement, type TechNode } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { useGame } from "./store";
@@ -45,7 +45,7 @@ export function SkillTree({ state }: { state: GameState }) {
   const visible = rules.tech.filter((n) => states.has(n.id));
   const probe = state.tech.probe;
   const remaining = probe ? Math.max(0, Math.ceil((probe.returnAt - state.lastTickAt) / 1000)) : 0;
-  const anyOpen = rules.tech.some((n) => canLaunchProbe(state, n));
+  const anyOpen = rules.tech.some((n) => canLaunchProbe(state, rules, n));
 
   const tiers = Math.max(...visible.map((n) => n.tier));
   const width = (tiers - 1) * COL + W;
@@ -95,7 +95,7 @@ export function SkillTree({ state }: { state: GameState }) {
                 {visible.map((n) => {
                   const st = states.get(n.id)!;
                   const { x, y } = pos(n);
-                  const can = st === "open" && canLaunchProbe(state, n);
+                  const can = st === "open" && canLaunchProbe(state, rules, n);
                   return (
                     <button
                       key={n.id}
@@ -111,7 +111,7 @@ export function SkillTree({ state }: { state: GameState }) {
                       {st === "next" ? "?" : t(n.nameKey)}
                       {st === "open" && (
                         <small>
-                          {formatNumber(n.cost.amount)} {t(`resource.${n.cost.resource}`)}
+                          {formatNumber(techCost(state, rules, n))} {t(`resource.${n.cost.resource}`)}
                         </small>
                       )}
                       {st === "flying" && <small>{t("tech.arrives")}</small>}
@@ -157,7 +157,7 @@ function Tooltip({ node, st, state }: { node: TechNode; st: NodeState; state: Ga
         <p className="hint">{t("tech.unlocked")}</p>
       ) : (
         <>
-          <p className="hint">{t("tech.cost", { amount: formatNumber(node.cost.amount), resource: t(`resource.${node.cost.resource}`) })}</p>
+          <p className="hint">{t("tech.cost", { amount: formatNumber(techCost(state, rules, node)), resource: t(`resource.${node.cost.resource}`) })}</p>
           <p className="hint">{t("tech.probe", { seconds: probeSeconds(rules, node) })}</p>
           {node.requires && <p className={reqMissing ? "warn" : "hint"}>{t("tech.requires", { text: requirementText(node.requires) })}</p>}
           {state.tech.probe && st === "open" && <p className="warn">{t("tech.busy")}</p>}

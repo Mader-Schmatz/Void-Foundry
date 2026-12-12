@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { FPS_MAX, FPS_MIN, type GameState } from "../core";
+import { FPS_MAX, FPS_MIN, generateSystem, type GameState, type TextureQuality } from "../core";
 import { hookStatus, installHooks, removeHooks, type HookStatus } from "../bridge/claude";
 import { isTauri } from "../bridge/tauri";
 import { t } from "../content/i18n";
-import { useGame } from "./store";
+import { exitToMenu, useGame } from "./store";
 
-type Category = "performance" | "notifications";
+type Category = "performance" | "graphics" | "notifications" | "game";
+const CATEGORIES: readonly Category[] = ["performance", "graphics", "notifications", "game"];
 
 /** Settings window: categories on the left, rows with label, description and control on the right. */
 export function SettingsModal({ state, onClose }: { state: GameState; onClose: () => void }) {
@@ -28,14 +29,19 @@ export function SettingsModal({ state, onClose }: { state: GameState; onClose: (
         </header>
         <div className="settings-body">
           <nav className="settings-nav">
-            {(["performance", "notifications"] as const).map((c) => (
+            {CATEGORIES.map((c) => (
               <button key={c} className={category === c ? "active" : ""} onClick={() => setCategory(c)}>
-                <span className="icon">{c === "performance" ? <GaugeIcon /> : <BellIcon />}</span>
+                <span className="icon">{c === "performance" ? <GaugeIcon /> : c === "graphics" ? <ImageIcon /> : c === "notifications" ? <BellIcon /> : <FlagIcon />}</span>
                 {t(`settings.cat.${c}`)}
               </button>
             ))}
           </nav>
-          <section className="settings-content">{category === "performance" ? <Performance state={state} /> : <Notifications state={state} />}</section>
+          <section className="settings-content">
+            {category === "performance" && <Performance state={state} />}
+            {category === "graphics" && <Graphics state={state} />}
+            {category === "notifications" && <Notifications state={state} />}
+            {category === "game" && <Game state={state} />}
+          </section>
         </div>
       </div>
     </div>
@@ -72,6 +78,41 @@ function Performance({ state }: { state: GameState }) {
       </Row>
       <Row title={t("settings.throttle")} desc={t("settings.throttle.desc")}>
         <Toggle on={state.settings.throttleBackground} onChange={(on) => update({ throttleBackground: on })} />
+      </Row>
+    </>
+  );
+}
+
+const QUALITIES: readonly TextureQuality[] = ["low", "medium", "high"];
+
+function Graphics({ state }: { state: GameState }) {
+  const update = useGame((s) => s.updateSettings);
+  return (
+    <>
+      <h3>{t("settings.cat.graphics")}</h3>
+      <Row title={t("settings.textures")} desc={t(`settings.textures.${state.settings.textureQuality}`)}>
+        <div className="segmented">
+          {QUALITIES.map((q) => (
+            <button key={q} className={state.settings.textureQuality === q ? "active" : ""} onClick={() => update({ textureQuality: q })}>
+              {t(`settings.quality.${q}`)}
+            </button>
+          ))}
+        </div>
+      </Row>
+    </>
+  );
+}
+
+function Game({ state }: { state: GameState }) {
+  const name = generateSystem(state.systemSeed).name;
+  return (
+    <>
+      <h3>{t("settings.cat.game")}</h3>
+      <Row title={t("settings.game.world")} desc={t("settings.game.worldDesc", { name, seed: state.systemSeed, difficulty: t(`difficulty.${state.difficulty}`) })}>
+        <span />
+      </Row>
+      <Row title={t("settings.game.menu")} desc={t("settings.game.menuDesc")}>
+        <button onClick={() => void exitToMenu()}>{t("settings.game.menuButton")}</button>
       </Row>
     </>
   );
@@ -115,6 +156,23 @@ function GaugeIcon() {
     <svg {...iconProps}>
       <path d="M4 18a9 9 0 1 1 16 0" />
       <path d="M12 14l4-5" />
+    </svg>
+  );
+}
+
+function ImageIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 16l5-5 4 4 3-3 6 6" />
+    </svg>
+  );
+}
+
+function FlagIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M5 21V4h11l-2 4 2 4H5" />
     </svg>
   );
 }
