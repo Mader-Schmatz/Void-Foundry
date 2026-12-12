@@ -21,6 +21,18 @@ export const de = {
   "settings.hooks.note": "Ändert {path}. Vorher wird ein Backup angelegt.",
   "settings.notify": "Windows-Benachrichtigung, wenn Claude wartet",
   "settings.error": "Fehler: {message}",
+  "map.system": "System {name}",
+  "menu.open": "Menü",
+  "menu.close": "Schließen",
+  "menu.build": "Bauen",
+  "planet.kind.lava": "Lavawelt",
+  "planet.kind.rocky": "Gesteinsplanet",
+  "planet.kind.ocean": "Ozeanwelt",
+  "planet.kind.ice": "Eisriese",
+  "planet.kind.gas": "Gasriese",
+  "planet.orbit": "Umlaufzeit: {value}",
+  "planet.moons": "Monde: {count}",
+  "planet.locked": "Noch außer Reichweite. Erst der Asteroidengürtel, dann die Planeten.",
   "save.restoredBackup": "Der Spielstand war beschädigt. Ein Backup wurde geladen.",
 } as const;
 

@@ -70,3 +70,15 @@ describe("migration v2 -> v3", () => {
     expect(deserialize(serialize(s, 1)).settings.notifyWhenWaiting).toBe(true);
   });
 });
+
+describe("migration v3 -> v4", () => {
+  it("gives old saves a deterministic system seed", () => {
+    const a = deserialize(v1);
+    const b = deserialize(v1);
+    expect(a.systemSeed).toBe(b.systemSeed);
+    expect(Number.isInteger(a.systemSeed)).toBe(true);
+  });
+  it("round-trips the seed", () => {
+    expect(deserialize(serialize(newGame(5, 0, 123456), 1)).systemSeed).toBe(123456);
+  });
+});

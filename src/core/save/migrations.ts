@@ -1,5 +1,7 @@
+import { hashSeed } from "../rng";
+
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 type RawSave = Record<string, unknown>;
 
@@ -12,6 +14,8 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   1: (save) => ({ ...save, claude: null }),
   // v3: player settings.
   2: (save) => ({ ...save, settings: { notifyWhenWaiting: false } }),
+  // v4: procedurally generated solar system; old saves get a seed derived from their timestamp.
+  3: (save) => ({ ...save, systemSeed: hashSeed(typeof save.lastTickAt === "number" ? save.lastTickAt : 0) }),
 };
 
 export function migrate(save: RawSave): RawSave {

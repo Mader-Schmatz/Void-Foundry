@@ -1,6 +1,7 @@
 import { D } from "./decimal";
 import { generatorCost, ratePerSecond } from "./production";
 import { emptyClaudeState } from "./claude";
+import { hashSeed } from "./rng";
 import type { GameRules, GameState, GeneratorDef } from "./types";
 
 /**
@@ -39,7 +40,7 @@ export function buyGenerator(state: GameState, def: GeneratorDef): GameState {
   };
 }
 
-export function newGame(nowMs: number, startingOre: number): GameState {
+export function newGame(nowMs: number, startingOre: number, systemSeed = hashSeed(nowMs)): GameState {
   return {
     lastTickAt: nowMs,
     resources: { ore: D(startingOre), computeCores: D(0) },
@@ -47,5 +48,6 @@ export function newGame(nowMs: number, startingOre: number): GameState {
     stats: { producedOre: D(0) },
     claude: emptyClaudeState(),
     settings: { notifyWhenWaiting: false },
+    systemSeed,
   };
 }

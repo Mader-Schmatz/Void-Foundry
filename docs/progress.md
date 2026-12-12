@@ -9,6 +9,14 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 | 3. Transcript-Watcher + Rechenkerne | ✓ Rust-Watcher (notify + 15-s-Poll, Byte-Offsets, Dedupe pro message.id/tool_use.id, Checkpoint zusammen mit dem Savegame), Parser mit Adapter-Interface, Rechenkerne mit Log-Formel, Tages-Softcap und Tool-Bonus, Tagesboost auf die Produktion, Save v2 mit Migration |
 | 4. Statusleiste + Hook-Setup | ✓ Statusleiste „arbeitet/wartet“ (Hooks + end_turn-Heuristik), Button „Hook einrichten/entfernen“ mit Backup der settings.json, optionale Windows-Benachrichtigung (aus), Save v3 |
 
+## Ausbau: Sonnensystem und Story (Plan vom 2026-12-12)
+| Schritt | Stand |
+|---|---|
+| 1. Sonnensystem als Vollbild-Karte (PixiJS) | ✓ prozedurales System aus Seed (Stern, 5–7 Planeten, Asteroidengürtel, Sternenhimmel mit Parallaxe), Zoom/Pan, Planeten anklickbar, max. 30 fps / 10 fps ohne Fokus / Pause wenn verdeckt, Save v4 |
+| 2. Story (Aurex Consortium) + Asteroidenbergbau | offen |
+| 3. Raumstationen + Handel im All | offen |
+| 4. Expansion auf Planeten | offen |
+
 ## Offene Punkte
 - Lokaler Start unter Windows noch nicht getestet: Rust (rustup) und MSVC Build Tools fehlen auf dem PC.
 - Rechenkerne-Balancing (`claudeBalance` in `src/content/balance.ts`) ist eine erste Schätzung: 1 Session ≈ +14 %, 3 Sessions ≈ +25 %, 8 Sessions ≈ +30 % Produktion. Der Boost hängt an den heute verdienten Kernen und beginnt jeden Tag neu; die Kerne selbst bleiben als Währung (für Forschung in M3).

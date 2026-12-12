@@ -15,6 +15,8 @@ export interface GameState {
   };
   claude: ClaudeState;
   settings: Settings;
+  /** Seed of the procedurally generated solar system; fixed for a playthrough. */
+  systemSeed: number;
 }
 
 export interface Settings {

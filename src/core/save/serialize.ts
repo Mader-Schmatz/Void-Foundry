@@ -4,8 +4,8 @@ import type { GameState, ResourceId, Settings } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV3 {
-  version: 3;
+interface SaveV4 {
+  version: 4;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -14,12 +14,13 @@ interface SaveV3 {
   /** Plain numbers; null in saves migrated from v1. */
   claude: ClaudeState | null;
   settings: Settings;
+  systemSeed: number;
 }
 
 const RESOURCE_IDS: readonly ResourceId[] = ["ore", "computeCores"];
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV3 = {
+  const save: SaveV4 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -28,6 +29,7 @@ export function serialize(state: GameState, savedAt: number): string {
     stats: { producedOre: state.stats.producedOre.toString() },
     claude: state.claude,
     settings: state.settings,
+    systemSeed: state.systemSeed,
   };
   return JSON.stringify(save);
 }
@@ -67,7 +69,13 @@ export function deserialize(json: string): GameState {
     stats: { producedOre: parseDecimal(stats.producedOre ?? "0", "stats.producedOre") },
     claude: parseClaude(save.claude),
     settings: { notifyWhenWaiting: isRecord(save.settings) && save.settings.notifyWhenWaiting === true },
+    systemSeed: parseSeed(save.systemSeed),
   };
+}
+
+function parseSeed(value: unknown): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 0xffffffff) throw new Error("Invalid systemSeed");
+  return value;
 }
 
 function num(value: unknown): number {
