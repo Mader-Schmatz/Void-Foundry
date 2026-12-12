@@ -12,5 +12,8 @@ export const story: readonly StoryEntry[] = [
   { id: "stations", from: "aurex", titleKey: "story.stations.title", bodyKey: "story.stations.body", trigger: { kind: "produced", resource: "metal", amount: 100 } },
   { id: "nexus", from: "ship", titleKey: "story.nexus.title", bodyKey: "story.nexus.body", trigger: { kind: "structure", structure: "nexus", level: 1 } },
   { id: "firstTrade", from: "aurex", titleKey: "story.firstTrade.title", bodyKey: "story.firstTrade.body", trigger: { kind: "structure", structure: "tradeMetal", level: 1 } },
+  { id: "planets", from: "aurex", titleKey: "story.planets.title", bodyKey: "story.planets.body", trigger: { kind: "structure", structure: "nexus", level: 3 } },
+  { id: "firstOutpost", from: "ship", titleKey: "story.firstOutpost.title", bodyKey: "story.firstOutpost.body", trigger: { kind: "outposts", count: 1 } },
+  { id: "helionScout", from: "helion", titleKey: "story.helionScout.title", bodyKey: "story.helionScout.body", trigger: { kind: "outposts", count: 3 } },
   { id: "helionPrices", from: "helion", titleKey: "story.helionPrices.title", bodyKey: "story.helionPrices.body", trigger: { kind: "resource", resource: "credits", amount: 2000 } },
 ];

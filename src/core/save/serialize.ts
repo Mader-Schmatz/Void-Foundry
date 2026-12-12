@@ -1,11 +1,11 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type GameState, type ResourceId, type Settings, type StoryState } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV6 {
-  version: 6;
+interface SaveV7 {
+  version: 7;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -19,11 +19,12 @@ interface SaveV6 {
   story: StoryState;
   structures: Record<string, number>;
   upgrades: string[];
+  planets: Record<string, PlanetColony>;
 }
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV6 = {
+  const save: SaveV7 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -37,6 +38,7 @@ export function serialize(state: GameState, savedAt: number): string {
     story: state.story,
     structures: state.structures,
     upgrades: state.upgrades,
+    planets: state.planets,
   };
   return JSON.stringify(save);
 }
@@ -84,10 +86,23 @@ export function deserialize(json: string): GameState {
     story: parseStory(save.story),
     structures: parseLevels(save.structures),
     upgrades: strings(save.upgrades),
+    planets: parsePlanets(save.planets),
   };
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+const KINDS: readonly PlanetKindId[] = ["lava", "rocky", "ocean", "ice", "gas"];
+
+function parsePlanets(value: unknown): Record<string, PlanetColony> {
+  if (!isRecord(value)) throw new Error("Invalid planets");
+  const out: Record<string, PlanetColony> = {};
+  for (const [id, c] of Object.entries(value)) {
+    if (!isRecord(c) || !KINDS.includes(c.kind as PlanetKindId)) throw new Error(`Invalid colony ${id}`);
+    out[id] = { kind: c.kind as PlanetKindId, index: num(c.index), outpost: Math.floor(num(c.outpost)), tradePost: c.tradePost === true };
+  }
+  return out;
+}
 
 function parseLevels(value: unknown): Record<string, number> {
   if (!isRecord(value)) throw new Error("Invalid structures");

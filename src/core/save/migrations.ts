@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 type RawSave = Record<string, unknown>;
 
@@ -24,6 +24,8 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   }),
   // v6: stations, trade (credits) and licences.
   5: (save) => ({ ...save, structures: {}, upgrades: [] }),
+  // v7: planetary outposts and trade posts.
+  6: (save) => ({ ...save, planets: {} }),
 };
 
 export function migrate(save: RawSave): RawSave {

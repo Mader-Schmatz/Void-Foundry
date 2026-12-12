@@ -1,4 +1,5 @@
 import { claudeBoost } from "./claude";
+import { tradePostMultiplier } from "./colonies";
 import { D, type Decimal } from "./decimal";
 import type { FieldDef, GameRules, GameState, GeneratorDef, Requirement, UpgradeTarget } from "./types";
 
@@ -51,6 +52,10 @@ export function energyBalance(state: GameState, rules: GameRules): EnergyBalance
     if (def.energy > 0) supply += def.energy * owned;
     else demand -= def.energy * owned;
   }
+  for (const c of Object.values(state.planets)) {
+    const out = rules.colonies.kinds[c.kind]?.output;
+    if (out?.resource === "energy") supply += out.rate * c.outpost;
+  }
   return { supply, demand, efficiency: demand === 0 ? 1 : Math.min(1, supply / demand) };
 }
 
@@ -60,6 +65,8 @@ export interface Rates {
   crystals: number;
   /** Metal (or other goods) trade stations want to sell per second, and credits per unit. */
   trade: { resource: string; rate: number; price: number }[];
+  /** Credits produced directly (settlements), apart from trade. */
+  credits: number;
   /** Ore that converters would like to use per second (at current efficiency). */
   oreUse: number;
   energy: EnergyBalance;
@@ -70,7 +77,7 @@ export function rates(state: GameState, rules: GameRules): Rates {
   const mult = productionMultiplier(state, rules);
   const field = activeField(state, rules);
   const energy = energyBalance(state, rules);
-  const r: Rates = { ore: 0, metal: 0, crystals: 0, oreUse: 0, energy, trade: [] };
+  const r: Rates = { ore: 0, metal: 0, crystals: 0, credits: 0, oreUse: 0, energy, trade: [] };
   const oreM = mult * upgradeMultiplier(state, rules, "ore");
   const metalM = mult * upgradeMultiplier(state, rules, "metal");
   const crystalM = mult * upgradeMultiplier(state, rules, "crystals");
@@ -92,12 +99,25 @@ export function rates(state: GameState, rules: GameRules): Rates {
       if (def.produces.resource === "crystals") r.crystals += base * crystalM;
     }
   }
+  // Planet outposts: output depends on the planet type.
+  let colonyCredits = 0;
+  for (const c of Object.values(state.planets)) {
+    const out = rules.colonies.kinds[c.kind]?.output;
+    if (!out || c.outpost === 0) continue;
+    const amount = out.rate * c.outpost;
+    if (out.resource === "ore") r.ore += amount * oreM;
+    else if (out.resource === "metal") r.metal += amount * metalM;
+    else if (out.resource === "crystals") r.crystals += amount * crystalM;
+    else if (out.resource === "credits") colonyCredits += amount * mult;
+  }
+  const tradeM = creditM * tradePostMultiplier(state, rules);
   for (const def of rules.structures) {
     const level = state.structures[def.id] ?? 0;
     if (level > 0 && def.effect.kind === "trade") {
-      r.trade.push({ resource: def.effect.resource, rate: def.effect.ratePerLevel * level, price: def.effect.price * creditM });
+      r.trade.push({ resource: def.effect.resource, rate: def.effect.ratePerLevel * level, price: def.effect.price * tradeM });
     }
   }
+  r.credits = colonyCredits * tradeM;
   return r;
 }
 

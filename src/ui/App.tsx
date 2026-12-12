@@ -48,8 +48,8 @@ export function App() {
           <Res label={t("resource.ore")} value={formatNumber(state.resources.ore)} rate={r.ore - r.oreUse} />
           {state.stats.producedMetal.gt(0) || r.metal > 0 ? <Res label={t("resource.metal")} value={formatNumber(state.resources.metal)} rate={r.metal - (r.trade.find((x) => x.resource === "metal")?.rate ?? 0)} /> : null}
           {state.resources.crystals.gt(0) ? <Res label={t("resource.crystals")} value={formatNumber(state.resources.crystals)} rate={r.crystals - (r.trade.find((x) => x.resource === "crystals")?.rate ?? 0)} /> : null}
-          {r.trade.length > 0 || state.resources.credits.gt(0) ? (
-            <Res label={t("resource.credits")} value={formatNumber(state.resources.credits)} rate={r.trade.reduce((sum, x) => sum + x.rate * x.price, 0)} />
+          {r.trade.length > 0 || r.credits > 0 || state.resources.credits.gt(0) ? (
+            <Res label={t("resource.credits")} value={formatNumber(state.resources.credits)} rate={r.credits + r.trade.reduce((sum, x) => sum + x.rate * x.price, 0)} />
           ) : null}
           {r.energy.supply > 0 || r.energy.demand > 0 ? (
             <div className="res">
@@ -86,7 +86,7 @@ export function App() {
         </aside>
       )}
 
-      {planet && <PlanetInfo planet={planet} onClose={() => setSelected(null)} />}
+      {planet && <PlanetInfo planet={planet} index={system.planets.indexOf(planet)} state={state} onClose={() => setSelected(null)} />}
       {field && <FieldInfo field={field} state={state} onClose={() => setSelected(null)} />}
 
       {intro && (

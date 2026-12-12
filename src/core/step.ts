@@ -26,7 +26,7 @@ function stepChunk(state: GameState, dt: number, rules: GameRules): GameState {
     crystals: state.resources.crystals.toNumber() + crystalGain,
   };
   const sold: Record<string, number> = { ore: 0, metal: 0, crystals: 0 };
-  let creditGain = 0;
+  let creditGain = r.credits * seconds;
   for (const tr of r.trade) {
     const avail = Math.max(0, (stock[tr.resource] ?? 0) - (sold[tr.resource] ?? 0));
     const amount = Math.min(avail, tr.rate * seconds);
@@ -106,5 +106,6 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     story: { introSeen: false, log: [], read: 0 },
     structures: {},
     upgrades: [],
+    planets: {},
   };
 }

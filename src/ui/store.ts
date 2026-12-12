@@ -4,7 +4,9 @@ import {
   applyClaudeEvents,
   buyGenerator,
   catchUp,
+  buildOutpost,
   buildStructure,
+  buildTradePost,
   buyUpgrade,
   checkStory,
   markStoryRead,
@@ -20,7 +22,7 @@ import {
   serialize,
   step,
 } from "../core";
-import type { ActivityState, ClaudeStatus, FieldDef, GameState, GeneratorDef, OfflineReport, StructureDef, UpgradeDef } from "../core";
+import type { ActivityState, ClaudeStatus, FieldDef, GameState, GeneratorDef, OfflineReport, PlanetRef, StructureDef, UpgradeDef } from "../core";
 import { activityBalance, balance } from "../content/balance";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -41,6 +43,8 @@ interface GameStore {
   survey: (field: FieldDef) => void;
   build: (def: StructureDef) => void;
   license: (def: UpgradeDef) => void;
+  outpost: (planet: PlanetRef) => void;
+  tradePost: (planet: PlanetRef) => void;
   selectField: (id: string) => void;
   readStory: () => void;
 }
@@ -61,6 +65,14 @@ export const useGame = create<GameStore>((set, get) => ({
   build: (def) => {
     const s = get().state;
     if (s) set({ state: buildStructure(s, def) });
+  },
+  outpost: (planet) => {
+    const s = get().state;
+    if (s) set({ state: buildOutpost(s, rules, planet) });
+  },
+  tradePost: (planet) => {
+    const s = get().state;
+    if (s) set({ state: buildTradePost(s, rules, planet) });
   },
   license: (def) => {
     const s = get().state;

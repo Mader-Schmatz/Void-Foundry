@@ -25,6 +25,35 @@ export interface GameState {
   structures: Record<string, number>;
   /** Bought upgrade ids. */
   upgrades: string[];
+  /** Settlements on planets, keyed by planet id of the generated system. */
+  planets: Record<string, PlanetColony>;
+}
+
+export interface PlanetColony {
+  /** Copied from the system so the core needs no access to the generator. */
+  kind: PlanetKindId;
+  /** Position from the star (0 = innermost); farther planets cost more. */
+  index: number;
+  outpost: number;
+  tradePost: boolean;
+}
+
+export type PlanetKindId = "lava" | "rocky" | "ocean" | "ice" | "gas";
+
+export interface PlanetKindDef {
+  /** Output per outpost level and second; energy is supplied, not stored. */
+  output: { resource: ResourceId | "energy"; rate: number };
+  descKey: string;
+}
+
+export interface ColonyBalance {
+  kinds: Record<PlanetKindId, PlanetKindDef>;
+  outpostCost: { resource: ResourceId; base: number; growth: number; perIndex: number };
+  outpostMaxLevel: number;
+  tradePostCost: { resource: ResourceId; base: number; perIndex: number };
+  /** +this share on all credits per planetary trade post. */
+  tradePostBonus: number;
+  requires: Requirement;
 }
 
 export interface Settings {
@@ -117,7 +146,8 @@ export type StoryTrigger =
   | { kind: "produced"; resource: "ore" | "metal"; amount: number }
   | { kind: "resource"; resource: ResourceId; amount: number }
   | { kind: "scouted"; count: number }
-  | { kind: "structure"; structure: string; level: number };
+  | { kind: "structure"; structure: string; level: number }
+  | { kind: "outposts"; count: number };
 
 export interface StoryEntry {
   id: string;
@@ -134,5 +164,6 @@ export interface GameRules {
   story: readonly StoryEntry[];
   structures: readonly StructureDef[];
   upgrades: readonly UpgradeDef[];
+  colonies: ColonyBalance;
   claude: ClaudeBalance;
 }

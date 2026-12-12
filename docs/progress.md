@@ -15,7 +15,7 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 | 1. Sonnensystem als Vollbild-Karte (PixiJS) | ✓ prozedurales System aus Seed (Stern, 5–7 Planeten, Asteroidengürtel, Sternenhimmel mit Parallaxe), Zoom/Pan, Planeten anklickbar, max. 30 fps / 10 fps ohne Fokus / Pause wenn verdeckt, Save v4 |
 | 2. Story (Aurex Consortium) + Asteroidenbergbau | ✓ Intro und Logbuch (Aurex, abgefangene Helion-Signale, Bordcomputer), 4 Asteroidenfelder mit Vermessung, sichtbare Drohnen, Erz → Metall über Raffinerien, Energie aus Solararrays, Kristalle, schwere Drohnen, Save v5 |
 | 3. Raumstationen + Handel im All | ✓ Raumstation Nexus (5 Stufen, +15 % Produktion je Stufe), Handelsstationen für Metall und Kristalle (Credits), Aurex-Lizenzen (Multiplikatoren, Offline-Cap +12 h), Frachtshuttles auf der Karte, Save v6 |
-| 4. Expansion auf Planeten | offen |
+| 4. Expansion auf Planeten | ✓ Außenposten (5 Stufen) ab Nexus Stufe 3, Ertrag je Planetentyp (Lava → Metall, Gestein → Erz, Ozean → Credits, Eis → Kristalle, Gas → Energie), planetare Handelsposten (+20 % Credits), Lichter und Handelsposten auf der Karte, Save v7 |
 
 ## Offene Punkte
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).

@@ -29,6 +29,8 @@ interface FieldView {
 interface PlanetView {
   def: PlanetDef;
   root: Container;
+  colony: Container;
+  colonyKey: string;
   shadow: Sprite;
   label: Text;
   moons: { g: Graphics; distance: number; speed: number; phase: number }[];
@@ -267,6 +269,9 @@ export class SolarSystemMap {
         return { g, distance: r * (def.hasRings ? 2.6 : 1.8) + i * 9, speed: 0.4 + rng() * 0.8, phase: rng() * Math.PI * 2 };
       });
 
+      const colony = new Container();
+      root.addChild(colony);
+
       const label = new Text({ text: def.name, style: { fill: 0xaab6cc, fontSize: 13, fontFamily: "Segoe UI, system-ui, sans-serif" } });
       label.anchor.set(0.5, 0);
       root.addChild(label);
@@ -280,7 +285,7 @@ export class SolarSystemMap {
       });
 
       this.world.addChild(root);
-      this.planets.push({ def, root, shadow, label, moons });
+      this.planets.push({ def, root, colony, colonyKey: "", shadow, label, moons });
     }
   }
 
@@ -379,6 +384,38 @@ export class SolarSystemMap {
       dot.scale.set(1 / Math.max(z, 0.6));
       // Outbound empty (blue), inbound loaded (amber).
       dot.tint = phase < 0.5 ? 0xbfe3ff : 0xffd9a0;
+    }
+  }
+
+  /** City lights on the planet surface and an orbiting trade post. */
+  private updateColony(p: PlanetView, state: GameState | null, now: number): void {
+    const c = state?.planets[p.def.id];
+    const key = c ? `${c.outpost}|${c.tradePost}` : "";
+    if (key !== p.colonyKey) {
+      p.colonyKey = key;
+      p.colony.removeChildren().forEach((x) => x.destroy());
+      if (c && c.outpost > 0) {
+        const r = p.def.radius;
+        const rng = createRng(this.system.seed ^ p.def.id.length * 7919);
+        const lights = new Graphics();
+        for (let i = 0; i < 3 + c.outpost * 3; i++) {
+          const a = rng() * Math.PI * 2;
+          const d = Math.sqrt(rng()) * r * 0.75;
+          lights.circle(Math.cos(a) * d, Math.sin(a) * d, Math.max(0.8, r * 0.05)).fill({ color: 0xffd98a, alpha: 0.9 });
+        }
+        p.colony.addChild(lights);
+        if (c.tradePost) {
+          const post = new Graphics().poly([0, -4, 4, 0, 0, 4, -4, 0]).fill(0xd9c38a).stroke({ width: 1, color: 0xffffff, alpha: 0.6 });
+          post.label = "tradePost";
+          p.colony.addChild(post);
+        }
+      }
+    }
+    const post = p.colony.getChildByLabel("tradePost");
+    if (post) {
+      const a = (now / 60_000) * 2 * Math.PI * 1.5;
+      const d = p.def.radius + 10;
+      post.position.set(Math.cos(a) * d, Math.sin(a) * d * 0.9);
     }
   }
 
@@ -510,6 +547,7 @@ export class SolarSystemMap {
     this.updateStations(state, now, z);
 
     for (const p of this.planets) {
+      this.updateColony(p, state, now);
       const pos = planetPosition(p.def, now);
       p.root.position.set(pos.x, pos.y);
       // Dark side faces away from the star.

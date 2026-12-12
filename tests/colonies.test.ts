@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { D, buildOutpost, buildTradePost, canBuildOutpost, checkStory, deserialize, energyBalance, generateSystem, newGame, outpostCost, rates, serialize, step, type GameState, type PlanetRef } from "../src/core";
+import { rules } from "../src/content/rules";
+
+function rich(nexus = 3): GameState {
+  const s = newGame(0, 0, 1);
+  return { ...s, resources: { ...s.resources, credits: D(1e9) }, structures: { nexus } };
+}
+const planet = (kind: PlanetRef["kind"], index = 1): PlanetRef => ({ id: `p-${kind}`, kind, index });
+
+describe("planetary outposts", () => {
+  it("need Nexus level 3", () => {
+    expect(canBuildOutpost(rich(2), rules, planet("rocky"))).toBe(false);
+    expect(canBuildOutpost(rich(3), rules, planet("rocky"))).toBe(true);
+  });
+
+  it("farther planets cost more", () => {
+    expect(outpostCost(rules, planet("rocky", 4), 0).gt(outpostCost(rules, planet("rocky", 0), 0))).toBe(true);
+  });
+
+  it("each planet type yields its own resource", () => {
+    let s = rich();
+    for (const k of ["lava", "rocky", "ocean", "ice", "gas"] as const) s = buildOutpost(s, rules, planet(k));
+    const r = rates(s, rules);
+    expect(r.metal).toBeGreaterThan(0);
+    expect(r.ore).toBeGreaterThan(0);
+    expect(r.credits).toBeGreaterThan(0);
+    expect(r.crystals).toBeGreaterThan(0);
+    expect(energyBalance(s, rules).supply).toBe(rules.colonies.kinds.gas.output.rate);
+    const later = step(s, 10_000, rules);
+    expect(later.resources.metal.toNumber()).toBeGreaterThan(0);
+  });
+
+  it("levels are capped", () => {
+    let s = rich();
+    for (let i = 0; i < 20; i++) s = buildOutpost(s, rules, planet("lava"));
+    expect(s.planets["p-lava"]?.outpost).toBe(rules.colonies.outpostMaxLevel);
+  });
+
+  it("trade posts need an outpost and raise all credits", () => {
+    let s = rich();
+    expect(buildTradePost(s, rules, planet("ocean"))).toBe(s);
+    s = buildOutpost(s, rules, planet("ocean"));
+    const before = rates(s, rules).credits;
+    s = buildTradePost(s, rules, planet("ocean"));
+    expect(rates(s, rules).credits).toBeCloseTo(before * (1 + rules.colonies.tradePostBonus));
+  });
+
+  it("every generated planet type has an output", () => {
+    for (let seed = 1; seed < 100; seed++) for (const p of generateSystem(seed).planets) expect(rules.colonies.kinds[p.kind]).toBeDefined();
+  });
+
+  it("story reacts to the first outpost and texts exist", async () => {
+    const s = checkStory(buildOutpost(rich(), rules, planet("rocky")), rules.story, 1);
+    expect(s.story.log.map((l) => l.id)).toContain("firstOutpost");
+    const { de } = await import("../src/content/i18n/de");
+    for (const k of Object.values(rules.colonies.kinds)) expect(de).toHaveProperty(k.descKey);
+  });
+
+  it("colonies survive a save round trip", () => {
+    const s = buildTradePost(buildOutpost(rich(), rules, planet("ocean", 2)), rules, planet("ocean", 2));
+    expect(deserialize(serialize(s, 1)).planets).toEqual(s.planets);
+  });
+});
