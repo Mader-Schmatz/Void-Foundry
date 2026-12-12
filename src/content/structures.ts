@@ -10,7 +10,6 @@ export const structures: readonly StructureDef[] = [
     maxLevel: 5,
     cost: { resource: "metal", base: 150, growth: 3 },
     effect: { kind: "productionBonus", perLevel: 0.15 },
-    requires: { kind: "produced", resource: "metal", amount: 100 },
   },
   {
     id: "tradeMetal",
@@ -20,7 +19,6 @@ export const structures: readonly StructureDef[] = [
     maxLevel: 10,
     cost: { resource: "metal", base: 300, growth: 1.6 },
     effect: { kind: "trade", resource: "metal", ratePerLevel: 0.5, price: 4 },
-    requires: { kind: "structure", structure: "nexus", level: 1 },
   },
   {
     id: "tradeCrystals",
@@ -30,7 +28,6 @@ export const structures: readonly StructureDef[] = [
     maxLevel: 5,
     cost: { resource: "credits", base: 2500, growth: 2 },
     effect: { kind: "trade", resource: "crystals", ratePerLevel: 0.02, price: 400 },
-    requires: { kind: "structure", structure: "nexus", level: 2 },
   },
 ];
 

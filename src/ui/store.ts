@@ -3,6 +3,8 @@ import {
   applyActivity,
   applyClaudeEvents,
   buyGenerator,
+  launchProbe,
+  reconcileTech,
   catchUp,
   buildOutpost,
   buildStructure,
@@ -25,7 +27,7 @@ import {
   serialize,
   step,
 } from "../core";
-import type { ActivityState, ClaudeStatus, ProjectStatus, Settings, FieldDef, GameState, GeneratorDef, OfflineReport, PlanetRef, StructureDef, UpgradeDef } from "../core";
+import type { ActivityState, ClaudeStatus, ProjectStatus, Settings, FieldDef, GameState, GeneratorDef, OfflineReport, PlanetRef, StructureDef, TechNode, UpgradeDef } from "../core";
 import { activityBalance, balance } from "../content/balance";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -52,6 +54,7 @@ interface GameStore {
   tradePost: (planet: PlanetRef) => void;
   selectField: (id: string) => void;
   readStory: () => void;
+  launch: (node: TechNode) => void;
 }
 
 /** The store only mirrors the core's snapshot; the core owns the rules. */
@@ -73,12 +76,12 @@ export const useGame = create<GameStore>((set, get) => ({
   },
   buy: (def) => {
     const s = get().state;
-    if (s) set({ state: buyGenerator(s, def) });
+    if (s) set({ state: buyGenerator(s, def, rules) });
   },
   dismissOffline: () => set({ offline: null }),
   build: (def) => {
     const s = get().state;
-    if (s) set({ state: buildStructure(s, def) });
+    if (s) set({ state: buildStructure(s, def, rules) });
   },
   outpost: (planet) => {
     const s = get().state;
@@ -103,6 +106,10 @@ export const useGame = create<GameStore>((set, get) => ({
   readStory: () => {
     const s = get().state;
     if (s) set({ state: markStoryRead(s) });
+  },
+  launch: (node) => {
+    const s = get().state;
+    if (s) set({ state: launchProbe(s, rules, node, Date.now()) });
   },
 }));
 
@@ -138,6 +145,7 @@ export async function startGame(): Promise<void> {
   let state = loaded.state ?? newGame(now, balance.startingOre);
   let offline: OfflineReport | null = null;
   if (loaded.state) {
+    state = reconcileTech(state, rules);
     const caught = catchUp(state, now, offlineCapMs(state, rules, balance.offlineCapMs), rules);
     state = caught.state;
     if (caught.report.elapsedMs >= balance.offlinePopupMinMs) offline = caught.report;

@@ -37,7 +37,7 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 .generator { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid #1f2430; gap: 8px; }
 .owned { margin-left: 8px; color: #8a93a6; font-size: 12px; }
 
-.planet-info { position: absolute; left: 12px; bottom: 12px; width: 260px; padding: 10px 12px; display: grid; gap: 4px; }
+.planet-info { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; width: 260px; padding: 10px 12px; display: grid; gap: 4px; }
 .planet-head { display: flex; justify-content: space-between; align-items: center; }
 .planet-info p { margin: 4px 0 0; }
 
@@ -52,7 +52,7 @@ button.link { background: none; border: none; padding: 0 4px; font-size: 18px; c
 .setting { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 .hint { color: #6b7488; font-size: 12px; word-break: break-word; }
 
-.modal { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); display: grid; place-items: center; }
+.modal { position: absolute; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.55); display: grid; place-items: center; }
 .modal-box { background: #161b26; border: 1px solid #2c3546; border-radius: 8px; padding: 16px 20px; max-width: 360px; }
 .modal-box h2 { font-size: 16px; margin-top: 0; }
 .menu-buttons { margin-left: auto; display: flex; gap: 6px; }
@@ -105,3 +105,26 @@ h2.section { margin-top: 16px; }
 .modal-box.story.from-aurex h2 { color: #d9c38a; }
 .modal-box.story.from-helion h2 { color: #c79a9a; }
 .modal-box.story.from-ship h2 { color: #9fb4d8; }
+
+/* Skill tree, bottom left */
+.skilltree { position: absolute; left: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; z-index: 5; }
+.skilltree-button { display: flex; align-items: center; gap: 8px; padding: 8px 14px; }
+.probe-chip { font-size: 11px; background: #2c3a55; color: #cfe0ff; border-radius: 10px; padding: 1px 7px; }
+.skilltree-panel { position: relative; background: rgba(14, 17, 24, 0.94); border: 1px solid rgba(80, 100, 140, 0.35); border-radius: 10px; padding: 10px 12px; max-width: calc(100vw - 380px); }
+.skilltree-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; max-width: 520px; }
+.skilltree-scroll { overflow-x: auto; padding-bottom: 4px; }
+.skilltree-grid { position: relative; }
+.skilltree-lines { position: absolute; inset: 0; pointer-events: none; }
+.skilltree-lines path { fill: none; stroke: #3a465e; stroke-width: 2; }
+.skilltree-lines path.done { stroke: #c9a24a; }
+.tech-node { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; line-height: 1.15; padding: 4px 6px; border-radius: 8px; text-align: center; }
+.tech-node[aria-disabled="true"] { cursor: default; }
+.tech-open[aria-disabled="true"] { opacity: 0.6; }
+.tech-node small { font-size: 10px; color: #8a93a6; }
+.tech-unlocked { background: #2a2414; border-color: #c9a24a; color: #f0d58a; }
+.tech-flying { border-style: dashed; border-color: #7fb0ff; color: #cfe0ff; }
+.tech-open.affordable { border-color: #7fb0ff; box-shadow: 0 0 0 1px rgba(127, 176, 255, 0.4); }
+.tech-next { color: #5b6477; border-style: dashed; font-size: 16px; }
+.tech-tooltip { position: absolute; left: 0; bottom: calc(100% + 8px); width: 280px; background: rgba(10, 12, 18, 0.97); border: 1px solid rgba(80, 100, 140, 0.45); border-radius: 8px; padding: 8px 10px; font-size: 12px; }
+.tech-tooltip p { margin: 4px 0 0; }
+.tech-tooltip .warn { color: #e0a060; }

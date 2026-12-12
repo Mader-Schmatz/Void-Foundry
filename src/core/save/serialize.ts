@@ -1,11 +1,11 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV8 {
-  version: 8;
+interface SaveV9 {
+  version: 9;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -20,11 +20,12 @@ interface SaveV8 {
   structures: Record<string, number>;
   upgrades: string[];
   planets: Record<string, PlanetColony>;
+  tech: TechState;
 }
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV8 = {
+  const save: SaveV9 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -39,6 +40,7 @@ export function serialize(state: GameState, savedAt: number): string {
     structures: state.structures,
     upgrades: state.upgrades,
     planets: state.planets,
+    tech: state.tech,
   };
   return JSON.stringify(save);
 }
@@ -87,12 +89,23 @@ export function deserialize(json: string): GameState {
     structures: parseLevels(save.structures),
     upgrades: strings(save.upgrades),
     planets: parsePlanets(save.planets),
+    tech: parseTech(save.tech),
   };
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
 const KINDS: readonly PlanetKindId[] = ["lava", "rocky", "ocean", "ice", "gas"];
+
+function parseTech(value: unknown): TechState {
+  if (!isRecord(value)) throw new Error("Invalid tech");
+  const p = value.probe;
+  const probe =
+    isRecord(p) && typeof p.node === "string" && typeof p.departAt === "number" && typeof p.returnAt === "number"
+      ? { node: p.node, departAt: p.departAt, returnAt: p.returnAt }
+      : null;
+  return { unlocked: strings(value.unlocked), probe };
+}
 
 function parsePlanets(value: unknown): Record<string, PlanetColony> {
   if (!isRecord(value)) throw new Error("Invalid planets");

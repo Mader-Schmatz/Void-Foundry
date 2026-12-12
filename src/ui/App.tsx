@@ -8,6 +8,7 @@ import { LogPanel } from "./LogPanel";
 import { MapView } from "./map/MapView";
 import { PlanetInfo } from "./PlanetInfo";
 import { SettingsModal } from "./SettingsModal";
+import { SkillTree } from "./SkillTree";
 import { StatusBar } from "./StatusBar";
 import { StoryPopup } from "./StoryPopup";
 import { startGame, useGame } from "./store";
@@ -92,6 +93,7 @@ export function App() {
       {planet && <PlanetInfo planet={planet} index={system.planets.indexOf(planet)} state={state} onClose={() => setSelected(null)} />}
       {field && <FieldInfo field={field} state={state} onClose={() => setSelected(null)} />}
 
+      <SkillTree state={state} />
       <StoryPopup state={state} system={system} />
       {settingsOpen && <SettingsModal state={state} onClose={() => setSettingsOpen(false)} />}
 

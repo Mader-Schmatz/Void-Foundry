@@ -105,24 +105,15 @@ describe("buying", () => {
 
   it("locked generators cannot be bought", () => {
     const s = newGame(0, 1e6);
-    expect(canBuy(s, gen("refinery"))).toBe(false);
-    expect(canBuy({ ...s, generators: { solarArray: 1 } }, gen("refinery"))).toBe(true);
+    expect(canBuy(s, gen("refinery"), rules)).toBe(false);
+    const unlocked = { ...s, tech: { unlocked: ["miningDrone", "solarArray", "refinery"], probe: null } };
+    expect(canBuy(unlocked, gen("refinery"), rules)).toBe(true);
   });
 
-  it("every generator is reachable from a new game", () => {
-    const owned = new Set<string>();
-    let progress = true;
-    while (progress) {
-      progress = false;
-      for (const g of rules.generators) {
-        if (owned.has(g.id)) continue;
-        if (!g.requires || owned.has(g.requires.generator)) {
-          owned.add(g.id);
-          progress = true;
-        }
-      }
+  it("every generator has a node in the skill tree", () => {
+    for (const g of rules.generators) {
+      expect(rules.tech.some((n) => n.unlocks.kind === "generator" && n.unlocks.id === g.id)).toBe(true);
     }
-    expect(owned.size).toBe(rules.generators.length);
   });
 });
 

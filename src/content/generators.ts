@@ -16,7 +16,6 @@ export const generators: readonly GeneratorDef[] = [
     descKey: "generator.solarArray.desc",
     cost: { resource: "ore", base: 60, growth: 1.2 },
     energy: 3,
-    requires: { generator: "miningDrone", count: 3 },
   },
   {
     id: "refinery",
@@ -26,7 +25,6 @@ export const generators: readonly GeneratorDef[] = [
     consumes: { resource: "ore", rate: 3 },
     produces: { resource: "metal", rate: 1 },
     energy: -2,
-    requires: { generator: "solarArray", count: 1 },
   },
   {
     id: "heavyDrone",
@@ -36,6 +34,5 @@ export const generators: readonly GeneratorDef[] = [
     produces: { resource: "ore", rate: 8 },
     mining: true,
     energy: -1,
-    requires: { generator: "refinery", count: 1 },
   },
 ];

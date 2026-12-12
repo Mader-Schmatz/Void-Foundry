@@ -27,6 +27,35 @@ export interface GameState {
   upgrades: string[];
   /** Settlements on planets, keyed by planet id of the generated system. */
   planets: Record<string, PlanetColony>;
+  tech: TechState;
+}
+
+export interface TechState {
+  unlocked: string[];
+  /** A probe on its way to the Aurex access point and back. Unlocks its node on return; never fails. */
+  probe: { node: string; departAt: number; returnAt: number } | null;
+}
+
+export type TechUnlock =
+  | { kind: "generator"; id: GeneratorId }
+  | { kind: "structure"; id: string }
+  | { kind: "upgrade"; id: string }
+  | { kind: "colonies" }
+  | { kind: "tradePosts" };
+
+export interface TechNode {
+  id: string;
+  nameKey: string;
+  descKey: string;
+  /** Column in the tree; also sets the probe flight time. */
+  tier: number;
+  /** Row inside the column. */
+  row: number;
+  prerequisites: string[];
+  /** Extra condition besides the prerequisites, e.g. a station level. */
+  requires?: Requirement;
+  cost: { resource: ResourceId; amount: number };
+  unlocks: TechUnlock;
 }
 
 export interface PlanetColony {
@@ -169,5 +198,8 @@ export interface GameRules {
   structures: readonly StructureDef[];
   upgrades: readonly UpgradeDef[];
   colonies: ColonyBalance;
+  tech: readonly TechNode[];
+  /** Probe round trip in seconds per tier (index = tier - 1); the last value is used beyond. */
+  probeSeconds: readonly number[];
   claude: ClaudeBalance;
 }

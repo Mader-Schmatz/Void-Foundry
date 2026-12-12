@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, Sprite, Text, type FederatedPointerEvent, type Texture } from "pixi.js";
-import { beltRotation, createRng, planetPosition, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
+import { beltRotation, createRng, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
 import { t } from "../../content/i18n";
 import { hex, radialTexture, shade } from "./textures";
 
@@ -52,6 +52,10 @@ export class SolarSystemMap {
   private stations = new Container();
   private nexus = new Container();
   private shuttles = new Container();
+  private accessPoint = new Container();
+  private accessLabel: Text | null = null;
+  private probe = new Graphics();
+  private probeRoute = new Graphics();
   private stationKey = "";
   private mode: WindowMode = "focused";
   private maxFps = 15;
@@ -92,6 +96,7 @@ export class SolarSystemMap {
     this.buildFields();
     this.world.addChild(this.drones);
     this.world.addChild(this.stations, this.shuttles);
+    this.buildAccessPoint();
     this.buildShip();
     this.world.addChild(this.nexus);
     this.world.addChild(this.selection);
@@ -428,6 +433,50 @@ export class SolarSystemMap {
     }
   }
 
+  /** Aurex relay gate at the edge of the system. */
+  private buildAccessPoint(): void {
+    const { x, y } = this.system.accessPoint;
+    this.accessPoint.position.set(x, y);
+    const glow = new Sprite(radialTexture(64, [[0, "#c9a24a55"], [1, "rgba(0,0,0,0)"]]));
+    glow.anchor.set(0.5);
+    glow.width = glow.height = 70;
+    glow.blendMode = "add";
+    const gate = new Graphics()
+      .rect(-12, -12, 24, 24).stroke({ width: 2, color: 0xc9a24a })
+      .rect(-7, -7, 14, 14).stroke({ width: 1, color: 0xf0d58a, alpha: 0.7 })
+      .rect(-2, -2, 4, 4).fill(0xffffff);
+    gate.rotation = Math.PI / 4;
+    const label = new Text({ text: t("map.accessPoint"), style: { fill: 0xd9c38a, fontSize: 12, fontFamily: "Segoe UI, system-ui, sans-serif" } });
+    label.anchor.set(0.5, 0);
+    this.accessLabel = label;
+    this.accessPoint.addChild(glow, gate, label);
+    this.world.addChild(this.probeRoute, this.accessPoint, this.probe);
+    this.probe.circle(0, 0, 3).fill(0xffffff).circle(0, 0, 6).stroke({ width: 1, color: 0xf0d58a, alpha: 0.7 });
+    this.probe.visible = false;
+  }
+
+  private updateProbe(state: GameState | null, now: number, z: number): void {
+    if (this.accessLabel) {
+      this.accessLabel.scale.set(1 / z);
+      this.accessLabel.y = 16 / Math.max(z, 1);
+    }
+    this.accessPoint.children[1]!.rotation = Math.PI / 4 + (now / 60_000) * 0.5;
+    const t01 = state ? probeProgress(state, now) : null;
+    const { x: sx, y: sy } = this.system.start;
+    const { x: ax, y: ay } = this.system.accessPoint;
+    if (t01 === null) {
+      if (this.probe.visible) this.probeRoute.clear();
+      this.probe.visible = false;
+      return;
+    }
+    this.probeRoute.clear();
+    const ease = t01 * t01 * (3 - 2 * t01);
+    this.probe.visible = true;
+    this.probe.position.set(sx + (ax - sx) * ease, sy + (ay - sy) * ease);
+    this.probe.scale.set(1 / Math.max(z, 0.5));
+    this.probeRoute.moveTo(sx, sy).lineTo(ax, ay).stroke({ width: 1 / z, color: 0xc9a24a, alpha: 0.25 });
+  }
+
   /** Space sites in the order stations claim them. */
   private stationSite(def: StructureDef): { x: number; y: number } | undefined {
     const spaceDefs = this.structures.filter((s) => s.site === "space");
@@ -554,6 +603,7 @@ export class SolarSystemMap {
     this.updateFields(state, now, z);
     this.updateDrones(state, now, z);
     this.updateStations(state, now, z);
+    this.updateProbe(state, now, z);
 
     for (const p of this.planets) {
       this.updateColony(p, state, now);

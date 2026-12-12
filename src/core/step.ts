@@ -2,6 +2,7 @@ import { emptyClaudeState } from "./claude";
 import { D } from "./decimal";
 import { generatorCost, isUnlocked, rates } from "./production";
 import { hashSeed } from "./rng";
+import { finishProbe, techAllows } from "./tech";
 import type { GameRules, GameState, GeneratorDef, Settings } from "./types";
 
 export const DEFAULT_SETTINGS: Settings = { notifyWhenWaiting: false, maxFps: 15, throttleBackground: true };
@@ -51,7 +52,7 @@ function stepChunk(state: GameState, dt: number, rules: GameRules): GameState {
     fields = { ...fields, scouting: null, scouted: fields.scouted.includes(id) ? fields.scouted : [...fields.scouted, id] };
   }
 
-  return {
+  const next: GameState = {
     ...state,
     lastTickAt: end,
     resources: {
@@ -67,6 +68,7 @@ function stepChunk(state: GameState, dt: number, rules: GameRules): GameState {
     },
     fields,
   };
+  return finishProbe(next, rules, end);
 }
 
 /**
@@ -85,15 +87,20 @@ export function step(state: GameState, dtMs: number, rules: GameRules): GameStat
   return s;
 }
 
-export function canBuy(state: GameState, def: GeneratorDef): boolean {
-  if (!isUnlocked(state, def)) return false;
+export function canBuy(state: GameState, def: GeneratorDef, rules?: GameRules): boolean {
+  if (rules ? !generatorAvailable(state, rules, def) : !isUnlocked(state, def)) return false;
   const cost = generatorCost(def, state.generators[def.id] ?? 0);
   return state.resources[def.cost.resource].gte(cost);
 }
 
+/** In the build menu once its tech node is unlocked. */
+export function generatorAvailable(state: GameState, rules: GameRules, def: GeneratorDef): boolean {
+  return techAllows(state, rules, (u) => u.kind === "generator" && u.id === def.id) && isUnlocked(state, def);
+}
+
 /** Buys one generator. Returns the same state object if it is not affordable or locked. */
-export function buyGenerator(state: GameState, def: GeneratorDef): GameState {
-  if (!canBuy(state, def)) return state;
+export function buyGenerator(state: GameState, def: GeneratorDef, rules?: GameRules): GameState {
+  if (!canBuy(state, def, rules)) return state;
   const owned = state.generators[def.id] ?? 0;
   const cost = generatorCost(def, owned);
   return {
@@ -117,5 +124,6 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     structures: {},
     upgrades: [],
     planets: {},
+    tech: { unlocked: [], probe: null },
   };
 }

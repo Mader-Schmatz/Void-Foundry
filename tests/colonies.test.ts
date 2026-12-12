@@ -4,7 +4,8 @@ import { rules } from "../src/content/rules";
 
 function rich(nexus = 3): GameState {
   const s = newGame(0, 0, 1);
-  return { ...s, resources: { ...s.resources, credits: D(1e9) }, structures: { nexus } };
+  const unlocked = rules.tech.map((n) => n.id);
+  return { ...s, resources: { ...s.resources, credits: D(1e9) }, structures: { nexus }, tech: { unlocked, probe: null } };
 }
 const planet = (kind: PlanetRef["kind"], index = 1): PlanetRef => ({ id: `p-${kind}`, kind, index });
 

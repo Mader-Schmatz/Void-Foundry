@@ -17,9 +17,15 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 | 3. Raumstationen + Handel im All | ✓ Raumstation Nexus (5 Stufen, +15 % Produktion je Stufe), Handelsstationen für Metall und Kristalle (Credits), Aurex-Lizenzen (Multiplikatoren, Offline-Cap +12 h), Frachtshuttles auf der Karte, Save v6 |
 | 4. Expansion auf Planeten | ✓ Außenposten (5 Stufen) ab Nexus Stufe 3, Ertrag je Planetentyp (Lava → Metall, Gestein → Erz, Ozean → Credits, Eis → Kristalle, Gas → Energie), planetare Handelsposten (+20 % Credits), Lichter und Handelsposten auf der Karte, Save v7 |
 
+## Runde 2: Juliens Feedback (2026-12-12)
+| Teil | Stand |
+|---|---|
+| A. Logbuch-Popups, Einstellungsfenster (Leistung 15–120 fps, Benachrichtigungen), Claude-Status pro Projekt | ✓ |
+| B. Skill Tree unten links, fester Pfad, Tooltips; jede Freischaltung per Sonde zum Aurex Access Point (Stufe 1: 10 s hin und zurück, bis 240 s), erste Einheit kommt aus dem Tree, Save v9 | ✓ (alte Spielstände behalten ihre Freischaltungen) |
+| C. Aurex-Schiff + 3D-Nahansicht | offen |
+
 ## Offene Punkte
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).
-- Lokaler Start unter Windows noch nicht getestet: Rust (rustup) und MSVC Build Tools fehlen auf dem PC.
 - Rechenkerne-Balancing (`claudeBalance` in `src/content/balance.ts`) ist eine erste Schätzung: 1 Session ≈ +14 %, 3 Sessions ≈ +25 %, 8 Sessions ≈ +30 % Produktion. Der Boost hängt an den heute verdienten Kernen und beginnt jeden Tag neu; die Kerne selbst bleiben als Währung (für Forschung in M3).
 - Beim allerersten Start wird vorhandene Transcript-Historie übersprungen (kein rückwirkender Bonus).
 - Transcript-Pfad lässt sich mit der Umgebungsvariable `VOID_FOUNDRY_TRANSCRIPTS` überschreiben (UI-Einstellung folgt).

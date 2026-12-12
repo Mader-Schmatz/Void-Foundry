@@ -1,5 +1,6 @@
 import { D, type Decimal } from "./decimal";
 import { meetsRequirement } from "./production";
+import { techAllows } from "./tech";
 import type { GameRules, GameState, PlanetKindId } from "./types";
 
 export interface PlanetRef {
@@ -19,7 +20,11 @@ export function tradePostCost(rules: GameRules, planet: PlanetRef): Decimal {
 }
 
 export function planetsReachable(state: GameState, rules: GameRules): boolean {
-  return meetsRequirement(state, rules.colonies.requires);
+  return meetsRequirement(state, rules.colonies.requires) && techAllows(state, rules, (u) => u.kind === "colonies");
+}
+
+export function tradePostsAllowed(state: GameState, rules: GameRules): boolean {
+  return techAllows(state, rules, (u) => u.kind === "tradePosts");
 }
 
 export function canBuildOutpost(state: GameState, rules: GameRules, planet: PlanetRef): boolean {
@@ -42,7 +47,7 @@ export function buildOutpost(state: GameState, rules: GameRules, planet: PlanetR
 
 export function canBuildTradePost(state: GameState, rules: GameRules, planet: PlanetRef): boolean {
   const colony = state.planets[planet.id];
-  if (!colony || colony.outpost < 1 || colony.tradePost) return false;
+  if (!colony || colony.outpost < 1 || colony.tradePost || !tradePostsAllowed(state, rules)) return false;
   return state.resources[rules.colonies.tradePostCost.resource].gte(tradePostCost(rules, planet));
 }
 

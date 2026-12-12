@@ -40,6 +40,8 @@ export interface SystemDef {
   start: { x: number; y: number };
   /** Free spots in space for stations (trade stations etc.), near the ship. */
   spaceSites: { x: number; y: number }[];
+  /** Aurex access point at the edge of the system: probes bring resources there for new blueprints. */
+  accessPoint: { x: number; y: number };
 }
 
 const SYLLABLES = ["ka", "ve", "lor", "tis", "mar", "on", "dra", "xi", "nu", "sel", "qua", "rin", "tho", "ae", "zen", "or", "ly", "pha"];
@@ -134,7 +136,11 @@ export function generateSystem(seed: number): SystemDef {
     const d = startDist - range(rng, 30, 70);
     return { x: Math.cos(a) * d, y: Math.sin(a) * d };
   });
+  // Derived without the rng, so existing systems stay the same.
+  const edge = Math.max(belt.outer, ...planets.map((p) => p.orbitRadius)) + 160;
+  const apAngle = startAngle + 0.3;
   return {
+    accessPoint: { x: Math.cos(apAngle) * edge, y: Math.sin(apAngle) * edge },
     spaceSites,
     seed,
     name: systemName,

@@ -1,0 +1,111 @@
+import { meetsRequirement } from "./production";
+import type { GameRules, GameState, TechNode, TechUnlock } from "./types";
+
+export function isTechUnlocked(state: GameState, id: string): boolean {
+  return state.tech.unlocked.includes(id);
+}
+
+/** Node that grants this unlock, if the tree has one. */
+export function nodeFor(rules: GameRules, match: (u: TechUnlock) => boolean): TechNode | undefined {
+  return rules.tech.find((n) => match(n.unlocks));
+}
+
+/** True if nothing in the tree gates it, or its node is unlocked. */
+export function techAllows(state: GameState, rules: GameRules, match: (u: TechUnlock) => boolean): boolean {
+  const node = nodeFor(rules, match);
+  return !node || isTechUnlocked(state, node.id);
+}
+
+export function probeSeconds(rules: GameRules, node: TechNode): number {
+  const table = rules.probeSeconds;
+  return table[Math.min(node.tier, table.length) - 1] ?? 10;
+}
+
+/** All prerequisites unlocked (the node may still be too expensive). */
+export function techReachable(state: GameState, node: TechNode): boolean {
+  return !isTechUnlocked(state, node.id) && node.prerequisites.every((p) => isTechUnlocked(state, p));
+}
+
+export function canLaunchProbe(state: GameState, node: TechNode): boolean {
+  return (
+    techReachable(state, node) &&
+    !state.tech.probe &&
+    meetsRequirement(state, node.requires) &&
+    state.resources[node.cost.resource].gte(node.cost.amount)
+  );
+}
+
+/** Sends the resources to the access point. The node unlocks when the probe is back. */
+export function launchProbe(state: GameState, rules: GameRules, node: TechNode, nowMs: number): GameState {
+  if (!canLaunchProbe(state, node)) return state;
+  const { resource, amount } = node.cost;
+  return {
+    ...state,
+    resources: { ...state.resources, [resource]: state.resources[resource].sub(amount) },
+    tech: { ...state.tech, probe: { node: node.id, departAt: nowMs, returnAt: nowMs + probeSeconds(rules, node) * 1000 } },
+  };
+}
+
+/** Grants what a node unlocks: the first unit of a generator, level 1 of a station, a licence. */
+export function applyUnlock(state: GameState, node: TechNode): GameState {
+  const tech = { unlocked: state.tech.unlocked.includes(node.id) ? state.tech.unlocked : [...state.tech.unlocked, node.id], probe: null };
+  const u = node.unlocks;
+  switch (u.kind) {
+    case "generator":
+      return { ...state, tech, generators: { ...state.generators, [u.id]: Math.max(1, state.generators[u.id] ?? 0) } };
+    case "structure":
+      return { ...state, tech, structures: { ...state.structures, [u.id]: Math.max(1, state.structures[u.id] ?? 0) } };
+    case "upgrade":
+      return { ...state, tech, upgrades: state.upgrades.includes(u.id) ? state.upgrades : [...state.upgrades, u.id] };
+    default:
+      return { ...state, tech };
+  }
+}
+
+/** Completes a returned probe. Called from the simulation step, so it also happens offline. */
+export function finishProbe(state: GameState, rules: GameRules, atMs: number): GameState {
+  const probe = state.tech.probe;
+  if (!probe || atMs < probe.returnAt) return state;
+  const node = rules.tech.find((n) => n.id === probe.node);
+  if (!node) return { ...state, tech: { ...state.tech, probe: null } };
+  return applyUnlock(state, node);
+}
+
+/** Probe position along its trip: 0 at the ship, 1 at the access point. */
+export function probeProgress(state: GameState, nowMs: number): number | null {
+  const p = state.tech.probe;
+  if (!p) return null;
+  const t = Math.min(1, Math.max(0, (nowMs - p.departAt) / (p.returnAt - p.departAt)));
+  return t < 0.5 ? t * 2 : (1 - t) * 2;
+}
+
+function owns(state: GameState, u: TechUnlock): boolean {
+  switch (u.kind) {
+    case "generator":
+      return (state.generators[u.id] ?? 0) > 0;
+    case "structure":
+      return (state.structures[u.id] ?? 0) > 0;
+    case "upgrade":
+      return state.upgrades.includes(u.id);
+    case "colonies":
+      return Object.values(state.planets).some((c) => c.outpost > 0);
+    case "tradePosts":
+      return Object.values(state.planets).some((c) => c.tradePost);
+  }
+}
+
+/**
+ * Marks nodes as unlocked whose content the player already owns (saves from before the tree),
+ * together with all their prerequisites. Idempotent; returns the same object if nothing changes.
+ */
+export function reconcileTech(state: GameState, rules: GameRules): GameState {
+  const unlocked = new Set(state.tech.unlocked);
+  const add = (id: string) => {
+    if (unlocked.has(id)) return;
+    unlocked.add(id);
+    rules.tech.find((n) => n.id === id)?.prerequisites.forEach(add);
+  };
+  for (const n of rules.tech) if (owns(state, n.unlocks)) add(n.id);
+  if (unlocked.size === state.tech.unlocked.length) return state;
+  return { ...state, tech: { ...state.tech, unlocked: rules.tech.filter((n) => unlocked.has(n.id)).map((n) => n.id) } };
+}
