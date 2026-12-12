@@ -506,6 +506,26 @@ export function buildPlatform(modules: Record<string, { kind: string; level: num
   return g;
 }
 
+/** One orbiting solar array: a small truss with two blue wings that grow with the level. */
+export function buildSolarWing(level: number): Group {
+  const g = new Group();
+  const size = 0.8 + Math.log10(level + 1) * 1.1;
+  const panel = std(0x1b3a6b, { metalness: 0.6, roughness: 0.3, emissive: 0x0c2244, emissiveIntensity: 0.9 });
+  const truss = new Mesh(new BoxGeometry(0.15, 0.15, size * 2.6), std(AUREX.ivory, { metalness: 0.3, roughness: 0.4 }));
+  g.add(truss);
+  for (const side of [-1, 1]) {
+    const wing = new Mesh(new BoxGeometry(size * 0.9, 0.05, size), panel);
+    wing.position.z = side * size * 0.8;
+    g.add(wing);
+    const frame = new Mesh(new BoxGeometry(size * 0.92, 0.07, 0.05), std(AUREX.gold, { metalness: 0.9, roughness: 0.25 }));
+    frame.position.z = side * (size * 1.3);
+    g.add(frame);
+  }
+  const hub = new Mesh(new SphereGeometry(0.22, 10, 6), std(AUREX.navy));
+  g.add(hub);
+  return g;
+}
+
 /** Planet surface painted on a canvas: bands for gas giants, noise patches otherwise. */
 export function planetTexture(kind: PlanetKind, color: number, seed: number): CanvasTexture {
   const c = document.createElement("canvas");

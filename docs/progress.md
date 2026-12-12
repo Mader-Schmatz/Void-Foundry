@@ -66,6 +66,15 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 | Sichtbarkeit | ✓ Module in der Nahansicht unter dem Nexus (vorher unter dem Schiff), wachsen mit der Stufe |
 | Prestige: Verteiler-Knoten, „Baupläne speichern“ | offen, kommt mit dem Prestige-System |
 
+## Runde 8: Solar-Orbit, Hangars, Nexus-Dienste (2026-12-12)
+- [x] Solarpaneele kreisen auf eigenen Solarplätzen um Schiff (4, +2 je Solarring) und Nexus, nicht mehr auf der Plattform
+- [x] Drohnen wohnen in Hangars (Schiff 2, Nexus eigene), werden manuell an Feld/Planet in 8 s Reichweite eingesetzt; Schiffsdrohnen fliegen mit, außer sie bleiben bei Lager am Feld
+- [x] Planetenabbau nur mit Aurex-Zertifikat (Gestein Erz, Lava mehr Erz, Eis Kristalle)
+- [x] Plattform nur noch Verarbeitung + Energieverteiler (+15 % an Raffinerien)
+- [x] Nexus: 4 Container-Buchten (leicht 1, komplex 2), erster leichter Container gratis, Nexus-Fenster mit Tabs Übersicht/Lager/Dienste/Börse/Aufträge
+- [x] Dienste B1–B8: Anlegegebühren, Treibstoffverkauf, Werft, Börse mit schwankenden Preisen, Aufträge, Lagermiete, Helion-Besucher mit Story, sichtbare Besucherschiffe
+- [x] Save v13 (alte Drohnen bauen am aktiven Feld weiter ab)
+
 ## Offene Punkte
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).

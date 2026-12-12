@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  canBuy, formatNumber, generatorAvailable, generatorCost, layoutShare, layoutStrength, parseHex, plotBonus, plots, terrainAt, type GameState,
+  bayType, canBuy, formatNumber, generatorAvailable, generatorCost, layoutShare, layoutStrength, parseHex, plotBonus, plots, terrainAt, type GameState,
 } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -15,6 +15,7 @@ const LOOK: Record<string, { color: string; mark: string }> = {
   heavyDrone: { color: "#a06b3c", mark: "⚒" },
   solarArray: { color: "#3f6fb5", mark: "☀" },
   refinery: { color: "#c9a24a", mark: "♨" },
+  powerNode: { color: "#5b8fd9", mark: "ϟ" },
 };
 
 function center(key: string): { x: number; y: number } {
@@ -59,7 +60,7 @@ export function PlatformWindow({ state }: { state: GameState }) {
   const minY = Math.min(...centers.map((c) => c.y)) - pad;
   const maxY = Math.max(...centers.map((c) => c.y)) + pad;
   const sel = selected ? modules[selected] : undefined;
-  const buildable = rules.generators.filter((g) => generatorAvailable(state, rules, g));
+  const buildable = rules.generators.filter((g) => generatorAvailable(state, rules, g) && !bayType(g));
 
   const click = (key: string) => {
     if (selected && sel && key !== selected) {
@@ -126,7 +127,7 @@ export function PlatformWindow({ state }: { state: GameState }) {
               <>
                 <p className="hint">{t("platform.rules")}</p>
                 {rules.generators
-                  .filter((g) => (state.generators[g.id] ?? 0) > 0)
+                  .filter((g) => (state.generators[g.id] ?? 0) > 0 && !bayType(g) && !g.support)
                   .map((g) => (
                     <div key={g.id} className="hint">
                       {t("platform.total", { name: t(g.nameKey), value: Math.round(layoutShare(state, rules, g.id) * 100) })}

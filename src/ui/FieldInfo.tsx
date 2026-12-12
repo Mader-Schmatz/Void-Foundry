@@ -3,13 +3,13 @@ import { FieldStorages, FlyButton } from "./ShipPanels";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { useGame } from "./store";
+import { DeployPanel } from "./Hangars";
 
 export function FieldInfo({ field, state, onClose }: { field: FieldDef; state: GameState; onClose: () => void }) {
   const survey = useGame((s) => s.survey);
   const setCloseUp = useGame((s) => s.setCloseUp);
   const scouted = state.fields.scouted.includes(field.id);
   const scouting = state.fields.scouting?.id === field.id ? state.fields.scouting : null;
-  const active = state.fields.active === field.id;
 
   return (
     <section className="planet-info">
@@ -23,9 +23,9 @@ export function FieldInfo({ field, state, onClose }: { field: FieldDef; state: G
         <>
           <div>{t("field.yield", { value: field.oreMultiplier.toLocaleString("de-DE") })}</div>
           {field.crystalRate > 0 && <div className="hint">{t("field.crystals")}</div>}
-          {active && <div className="hint">{t("field.active")}</div>}
           <FlyButton state={state} to={fieldLocation(field.id)} />
           <button onClick={() => setCloseUp({ kind: "field", id: field.id })}>{t("close.open")}</button>
+          <DeployPanel state={state} target={fieldLocation(field.id)} />
           <FieldStorages state={state} field={field} />
         </>
       ) : scouting ? (

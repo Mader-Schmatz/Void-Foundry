@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { claudeBoost, formatNumber, generateSystem, rates, shipAtActiveField, unreadCount } from "../core";
+import { claudeBoost, formatNumber, generateSystem, rates, unreadCount } from "../core";
 import { rules } from "../content/rules";
 import { formatDuration, t } from "../content/i18n";
 import { BuildPanel } from "./BuildPanel";
@@ -12,6 +12,7 @@ import { ShipStatus, StationInfo, isStationSelection } from "./ShipPanels";
 import { SettingsModal } from "./SettingsModal";
 import { SkillTree } from "./SkillTree";
 import { PlatformWindow } from "./PlatformWindow";
+import { NexusWindow } from "./NexusWindow";
 import { StatusBar } from "./StatusBar";
 import { StoryPopup } from "./StoryPopup";
 import { SlotScreen } from "./SlotScreen";
@@ -38,6 +39,7 @@ export function App() {
   const seed = state?.systemSeed;
   const system = useMemo(() => (seed === undefined ? null : generateSystem(seed)), [seed]);
 
+  const nexusOpen = useGame((s) => s.nexusOpen);
   if (screen === "menu") return <SlotScreen />;
   if (!state || !system) return <main className="app" />;
   const planet = system.planets.find((p) => p.id === selected) ?? null;
@@ -50,7 +52,15 @@ export function App() {
 
   return (
     <main className="app">
-      <MapView system={system} selectedId={selected} onSelect={setSelected} />
+      <MapView
+        system={system}
+        selectedId={selected}
+        onSelect={(id) => {
+          // A click on the Nexus opens its window instead of the small station panel.
+          if (id === "station:nexus") useGame.getState().setNexusOpen(true);
+          else setSelected(id);
+        }}
+      />
       {closeUp && <CloseView target={closeUp} system={system} />}
 
       <header className="hud">
@@ -59,10 +69,10 @@ export function App() {
           <Res
             label={t("resource.ore")}
             value={formatNumber(state.resources.ore)}
-            rate={r.ore - (shipAtActiveField(state) ? 0 : r.mined.ore) - r.oreUse - (r.trade.find((x) => x.resource === "ore")?.rate ?? 0)}
+            rate={r.ore - r.oreUse - (r.trade.find((x) => x.resource === "ore")?.rate ?? 0)}
             title={t("ore.breakdown", {
               mined: formatNumber(r.mined.ore),
-              away: shipAtActiveField(state) || r.mined.ore === 0 ? "" : t("ore.breakdown.away"),
+              away: r.away.length === 0 ? "" : t("ore.breakdown.away", { value: formatNumber(r.away.reduce((a, x) => a + x.ore, 0)) }),
               refine: formatNumber(r.oreUse),
               trade: formatNumber(r.trade.find((x) => x.resource === "ore")?.rate ?? 0),
             })}
@@ -113,7 +123,8 @@ export function App() {
 
       {planet && <PlanetInfo planet={planet} index={system.planets.indexOf(planet)} state={state} onClose={() => setSelected(null)} />}
       {field && <FieldInfo field={field} state={state} onClose={() => setSelected(null)} />}
-      {station && <StationInfo def={station} state={state} onClose={() => setSelected(null)} />}
+      {station && station.id !== "nexus" && <StationInfo def={station} state={state} onClose={() => setSelected(null)} />}
+      {nexusOpen && <NexusWindow state={state} onClose={() => useGame.getState().setNexusOpen(false)} />}
 
       <SkillTree state={state} />
       <PlatformWindow state={state} />

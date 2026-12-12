@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  STORAGE_KINDS, canTravel, canUpgradeStorage, fieldLocation, formatNumber, parseLocation, sellAtStation, shipAt, shipAtActiveField,
+  STORAGE_KINDS, canTravel, canUpgradeStorage, fieldLocation, formatNumber, parseLocation, sellAtStation, shipAt,
   stationLocation, stationPrice, storageCost, storageFree, storageMaxLevel, storageSlots, storageStacks, storageUnlocked, takeAll, takeSlot, upgradeStorage,
   type FieldDef, type GameState, type ShipLocation, type StorageKind, type StructureDef,
 } from "../core";
@@ -31,22 +31,30 @@ export function FlyButton({ state, to }: { state: GameState; to: ShipLocation })
 /** One line in the HUD: where the ship is and where the drones deliver. */
 export function ShipStatus({ state }: { state: GameState }) {
   const tr = state.ship.travel;
-  const field = rules.fields.find((f) => f.id === state.fields.active);
-  const fieldName = field ? t(field.nameKey) : "";
-  const store = state.storages[state.fields.active];
   const drones = (state.generators.miningDrone ?? 0) + (state.generators.heavyDrone ?? 0);
+  const deployed = Object.values(state.bays).filter((b) => b.target).reduce((a, b) => a + b.level, 0);
   let droneText = "";
+  let warn = false;
   if (drones > 0) {
-    if (!field) droneText = t("ship.dronesNoField");
-    else if (shipAtActiveField(state)) droneText = t("ship.dronesToShip");
-    else if (!store) droneText = t("ship.dronesIdle", { field: fieldName });
-    else if (storageFree(store, storageStacks(rules), "ore") <= 0) droneText = t("ship.dronesStorageFull", { field: fieldName });
-    else droneText = t("ship.dronesToStorage", { field: fieldName });
+    if (deployed === 0) {
+      droneText = t("ship.dronesNone");
+      warn = true;
+    } else {
+      droneText = t("ship.dronesDeployed", { deployed, total: drones });
+      const full = Object.values(state.bays).some((b) => {
+        const p = b.stay && b.target ? parseLocation(b.target) : null;
+        return p?.kind === "field" && storageFree(state.storages[p.id], storageStacks(rules), "ore") <= 0;
+      });
+      if (full) {
+        droneText += ` · ${t("ship.storageFull")}`;
+        warn = true;
+      }
+    }
   }
   return (
     <div className="ship-status">
       <div>{tr ? t("ship.travel", { place: locationName(state, tr.to), seconds: Math.max(0, Math.ceil((tr.arriveAt - state.lastTickAt) / 1000)) }) : t("ship.at", { place: state.ship.at ? locationName(state, state.ship.at) : "" })}</div>
-      {droneText && <div className={`hint ${!shipAtActiveField(state) && (!field || !store || droneText.includes("voll")) ? "warn" : ""}`}>{droneText}</div>}
+      {droneText && <div className={`hint ${warn ? "warn" : ""}`}>{droneText}</div>}
     </div>
   );
 }

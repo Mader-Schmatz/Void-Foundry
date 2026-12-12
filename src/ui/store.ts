@@ -34,7 +34,7 @@ import {
   step,
   generateSystem,
 } from "../core";
-import type { ActivityState, Difficulty, ClaudeStatus, ProjectStatus, Settings, FieldDef, GameState, GeneratorDef, OfflineReport, PlanetRef, StructureDef, TechNode, UpgradeDef } from "../core";
+import type { BaseId, ActivityState, Difficulty, ClaudeStatus, ProjectStatus, Settings, FieldDef, GameState, GeneratorDef, OfflineReport, PlanetRef, StructureDef, TechNode, UpgradeDef } from "../core";
 import { activityBalance, balance } from "../content/balance";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -55,9 +55,11 @@ interface GameStore {
   settings: Settings;
   updateSettings: (patch: Partial<Settings>) => void;
   readNext: () => void;
-  buy: (def: GeneratorDef, at?: string) => void;
+  buy: (def: GeneratorDef, at?: string, base?: BaseId) => void;
   move: (from: string, to: string) => void;
   platformOpen: boolean;
+  nexusOpen: boolean;
+  setNexusOpen: (open: boolean) => void;
   setPlatformOpen: (open: boolean) => void;
   dismissOffline: () => void;
   survey: (field: FieldDef) => void;
@@ -103,11 +105,13 @@ export const useGame = create<GameStore>((set, get) => ({
     const s = get().state;
     if (s) set({ state: readNextStory(s) });
   },
-  buy: (def, at) => {
+  buy: (def, at, base) => {
     const s = get().state;
-    if (s) set({ state: buyGenerator(s, def, rules, at) });
+    if (s) set({ state: buyGenerator(s, def, rules, at, base) });
   },
   platformOpen: false,
+  nexusOpen: false,
+  setNexusOpen: (nexusOpen) => set({ nexusOpen }),
   setPlatformOpen: (platformOpen) => set({ platformOpen }),
   move: (from, to) => {
     const s = get().state;

@@ -2,8 +2,9 @@ import { Application, Container, Graphics, Sprite, Text, Texture, type Federated
 import type { TextureQuality } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceDisc } from "../gfx/surfaceClient";
 import { SystemGeometry } from "./geometry";
-import { beltRotation, createRng, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
+import { beltRotation, createRng, deliveryOf, visitorsPerSecond, parseLocation, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
 import { t } from "../../content/i18n";
+import { rules } from "../../content/rules";
 import { hex, radialTexture, shade } from "./textures";
 
 export type CloseTarget =
@@ -421,12 +422,13 @@ export class SolarSystemMap {
       f.root.position.set(pos.x, pos.y);
     }
     // Rebuilding geometry is the expensive part: only when something visible changed.
-    const key = `${state?.fields.active}|${state?.fields.scouted.join(",")}|${state?.fields.scouting?.id}|${z.toFixed(3)}`;
+    const working = new Set(Object.values(state?.bays ?? {}).flatMap((b) => (b.target?.startsWith("field:") ? [b.target.slice(6)] : [])));
+    const key = `${[...working].join(",")}|${state?.fields.scouted.join(",")}|${state?.fields.scouting?.id}|${z.toFixed(3)}`;
     if (key === this.fieldKey) return;
     this.fieldKey = key;
     for (const f of this.fieldViews) {
       const scouted = state?.fields.scouted.includes(f.def.id) ?? false;
-      const active = state?.fields.active === f.def.id;
+      const active = working.has(f.def.id);
       const scouting = state?.fields.scouting?.id === f.def.id;
       const r = 32;
       f.ring.clear();
@@ -447,59 +449,72 @@ export class SolarSystemMap {
     }
   }
 
+  /** Drones fly between their base (ship, field storage or Nexus) and where they are deployed. */
   private updateDrones(state: GameState | null, now: number, z: number): void {
     for (const d of this.drones.children) d.visible = false;
     if (!state) return;
-    const field = this.fields.find((f) => f.id === state.fields.active);
-    if (!field) return;
-    const owned = (state.generators.miningDrone ?? 0) + (state.generators.heavyDrone ?? 0);
-    const n = Math.min(owned, MAX_VISIBLE_DRONES);
-    const target = this.fieldPosition(field, now);
-    // Drones deliver to the ship when it is at the field, otherwise to the storage there.
-    // Without either they wait at the rocks.
-    const atField = state.ship.at === `field:${field.id}`;
-    const store = state.storages[field.id];
-    const home = atField ? this.geo.shipPosition(state, now).pos : store ? this.geo.storagePosition(field) : null;
-    if (!home) {
-      for (let i = 0; i < n; i++) {
+    const routes: { from: { x: number; y: number }; to: { x: number; y: number }; n: number }[] = [];
+    let total = 0;
+    for (const [key, bay] of Object.entries(state.bays)) {
+      if (!bay.target || !key.includes(":hangar:")) continue;
+      const dest = deliveryOf(state, key, bay);
+      const to = this.targetPosition(bay.target, now);
+      if (!dest || !to) continue;
+      let from: { x: number; y: number } | undefined;
+      if (dest === "hold") from = this.geo.shipPosition(state, now).pos;
+      else if (dest === "nexus") {
+        const def = this.structures.find((d) => d.id === "nexus");
+        from = def && this.geo.stationSite(def);
+      } else {
+        const f = this.fields.find((x) => x.id === dest.field);
+        from = f && this.geo.storagePosition(f);
+      }
+      if (!from) continue;
+      routes.push({ from, to, n: bay.level });
+      total += bay.level;
+    }
+    if (total === 0) return;
+    const scale = Math.min(1, MAX_VISIBLE_DRONES / total);
+    let i = 0;
+    for (const r of routes) {
+      const n = Math.max(1, Math.round(r.n * scale));
+      const { x: sx, y: sy } = r.from;
+      const target = r.to;
+      for (let j = 0; j < n && i < MAX_VISIBLE_DRONES; j++, i++) {
+        // Triangle wave: out to the target and back, drones evenly spread over the trip.
+        const phase = (now / 1000 / DRONE_TRIP_S + j / n) % 1;
+        const tt = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
+        const ease = tt * tt * (3 - 2 * tt);
+        const off = ((j % 5) - 2) * 6;
+        const nx = -(target.y - sy);
+        const ny = target.x - sx;
+        const len = Math.hypot(nx, ny) || 1;
+        const bow = Math.sin(tt * Math.PI) * off;
         let dot = this.drones.children[i] as Graphics | undefined;
         if (!dot) {
-          dot = new Graphics().circle(0, 0, 2).fill(0xffffff);
+          dot = new Graphics().circle(0, 0, 2.2).fill(0xffffff);
           this.drones.addChild(dot);
         }
-        const a = (i / n) * Math.PI * 2 + now / 20000;
         dot.visible = true;
-        dot.position.set(target.x + Math.cos(a) * 16, target.y + Math.sin(a) * 16);
+        dot.position.set(sx + (target.x - sx) * ease + (nx / len) * bow, sy + (target.y - sy) * ease + (ny / len) * bow);
         dot.scale.set(1 / Math.max(z, 0.6));
-        dot.tint = 0x6b7488;
+        // Outbound empty (blue), inbound loaded (amber).
+        dot.tint = phase < 0.5 ? 0xbfe3ff : 0xffd9a0;
       }
-      return;
     }
-    const { x: sx, y: sy } = home;
-    for (let i = 0; i < n; i++) {
-      // Triangle wave: out to the field and back, drones evenly spread over the trip.
-      const phase = (now / 1000 / DRONE_TRIP_S + i / n) % 1;
-      const tt = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
-      const ease = tt * tt * (3 - 2 * tt);
-      // Slight sideways offset so drones do not fly on one line.
-      const off = ((i % 5) - 2) * 6;
-      const nx = -(target.y - sy);
-      const ny = target.x - sx;
-      const len = Math.hypot(nx, ny) || 1;
-      const bow = Math.sin(tt * Math.PI) * off;
-      const x = sx + (target.x - sx) * ease + (nx / len) * bow;
-      const y = sy + (target.y - sy) * ease + (ny / len) * bow;
-      let dot = this.drones.children[i] as Graphics | undefined;
-      if (!dot) {
-        dot = new Graphics().circle(0, 0, 2.2).fill(0xffffff);
-        this.drones.addChild(dot);
-      }
-      dot.visible = true;
-      dot.position.set(x, y);
-      dot.scale.set(1 / Math.max(z, 0.6));
-      // Outbound empty (blue), inbound loaded (amber).
-      dot.tint = phase < 0.5 ? 0xbfe3ff : 0xffd9a0;
+  }
+
+  private targetPosition(target: string, now: number): { x: number; y: number } | undefined {
+    const p = parseLocation(target);
+    if (p?.kind === "field") {
+      const f = this.fields.find((x) => x.id === p.id);
+      return f && this.fieldPosition(f, now);
     }
+    if (p?.kind === "planet") {
+      const planet = this.system.planets.find((x) => x.id === p.id);
+      return planet && planetPosition(planet, now);
+    }
+    return undefined;
   }
 
   /** City lights on the planet surface and an orbiting trade post. */
@@ -625,6 +640,30 @@ export class SolarSystemMap {
         dot.rotation = Math.atan2(site.y - sy, site.x - sx);
         dot.scale.set(1 / Math.max(z, 0.6));
         dot.tint = phase < 0.5 ? 0xd9c38a : 0x9fe3c0;
+        i++;
+      }
+    }
+    // Visitor ships: come in from the dark, dock at the Nexus for a while, leave again.
+    const vph = visitorsPerSecond(state, rules) * 3600;
+    if (vph > 0) {
+      const n = Math.min(6, Math.max(1, Math.round(vph / 4)));
+      for (let k = 0; k < n; k++) {
+        const angle = this.geo.startAngle + (k * 2.399) % (Math.PI * 2);
+        const far = { x: sx + Math.cos(angle) * 900, y: sy + Math.sin(angle) * 900 };
+        const phase = (now / 1000 / 90 + k / n) % 1;
+        // 0..0.4 approach, 0.4..0.6 docked, 0.6..1 leave.
+        const tt = phase < 0.4 ? phase / 0.4 : phase < 0.6 ? 1 : 1 - (phase - 0.6) / 0.4;
+        const ease = tt * tt * (3 - 2 * tt);
+        let dot = this.shuttles.children[i] as Graphics | undefined;
+        if (!dot) {
+          dot = new Graphics().rect(-2.5, -1.5, 5, 3).fill(0xffffff);
+          this.shuttles.addChild(dot);
+        }
+        dot.visible = true;
+        dot.position.set(far.x + (sx - far.x) * ease, far.y + (sy - far.y) * ease);
+        dot.rotation = Math.atan2(sy - far.y, sx - far.x);
+        dot.scale.set(1.3 / Math.max(z, 0.6));
+        dot.tint = k % 4 === 3 ? 0xd96a5a : 0xcfd6e3;
         i++;
       }
     }

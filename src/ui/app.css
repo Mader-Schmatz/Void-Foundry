@@ -243,3 +243,17 @@ button.primary:disabled { opacity: 0.45; }
 .owned.layout { color: #8fd19e; }
 .terrain-sunward { color: #e8c37a; }
 .terrain-crystal { color: #9fe3e0; }
+
+/* Nexus window */
+.nexus-window { width: min(1000px, 96vw); height: min(720px, 90vh); }
+.containers { display: grid; gap: 12px; margin: 8px 0 16px; }
+.container { border: 1px solid #2c3546; border-radius: 6px; padding: 8px 10px; background: #121826; }
+.container header { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+.container header .hint { margin-right: auto; }
+.container-complex { border-color: #4a5a7a; }
+.service-control { display: flex; gap: 10px; align-items: center; }
+.buy-bases { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.deploy { display: grid; gap: 4px; margin-top: 6px; border-top: 1px solid rgba(80, 100, 140, 0.2); padding-top: 6px; }
+.deploy-title { font-size: 12px; color: #9fb4d8; }
+.deploy-row { display: flex; gap: 6px; justify-content: space-between; align-items: center; font-size: 12px; }
+.stay { display: flex; gap: 6px; align-items: center; }

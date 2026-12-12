@@ -7,11 +7,11 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { createRng, plots, terrainAt, type GameRules, type GameState, type StructureDef, type SystemDef, type TextureQuality } from "../../core";
+import { createRng, plots, terrainAt, visitorsPerSecond, type GameRules, type GameState, type StructureDef, type SystemDef, type TextureQuality } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceMaps } from "../gfx/surfaceClient";
 import type { CloseTarget } from "../map/SolarSystemMap";
 import {
-  asteroidGeometry, buildAccessGate, buildAurexShip, buildNexus, buildPlatform, buildDrone, buildTradeStation, cityLights, disposeTree, glowSprite, planetTexture,
+  asteroidGeometry, buildAccessGate, buildAurexShip, buildNexus, buildPlatform, buildSolarWing, buildDrone, buildTradeStation, cityLights, disposeTree, glowSprite, planetTexture,
   type AurexShip, type NexusModel,
 } from "./models";
 
@@ -159,6 +159,26 @@ export class CloseScene {
     this.ship = ship;
   }
 
+  /** Solar arrays of a base on their own orbit around it (they never take platform plots). */
+  private addSolarRing(state: GameState | null, base: "ship" | "nexus", center: Vector3, radius: number, scale: number): void {
+    if (!state) return;
+    const panels = Object.entries(state.bays).filter(([k]) => k.startsWith(`${base}:solar:`));
+    if (panels.length === 0) return;
+    const ring = new Group();
+    ring.position.copy(center);
+    panels.forEach(([, bay], i) => {
+      const a = (i / panels.length) * Math.PI * 2;
+      const w = buildSolarWing(bay.level);
+      w.scale.setScalar(scale);
+      w.position.set(Math.cos(a) * radius, Math.sin(a * 2) * radius * 0.08, Math.sin(a) * radius);
+      w.rotation.y = -a;
+      ring.add(w);
+    });
+    ring.rotation.x = 0.25;
+    this.scene.add(ring);
+    this.spin.push({ obj: ring, speed: 0.07, axis: "y" });
+  }
+
   /** The build platform with its modules, where the player placed them. */
   private addPlatform(state: GameState | null, at: Vector3, scale: number): void {
     if (!state) return;
@@ -191,6 +211,7 @@ export class CloseScene {
           this.orbit.max = 140;
           this.orbit.dist = 60;
         }
+        this.addSolarRing(state, "ship", new Vector3(), 9, 1.2);
         // Without a Nexus the build platform hangs below the ship.
         if ((state?.structures.nexus ?? 0) === 0) this.addPlatform(state, new Vector3(0, -5, 0), 0.8);
         this.addStationsInBackground(state);
@@ -236,8 +257,23 @@ export class CloseScene {
       case "station": {
         if ((this.target as { id: string }).id === "nexus") {
           const nexus = this.addNexus(Math.max(1, state?.structures.nexus ?? 1));
-          // The build platform docks under the Nexus.
+          // The build platform docks under the Nexus; its own solar arrays orbit it.
           this.addPlatform(state, new Vector3(0, -25, 0), 1.8);
+          this.addSolarRing(state, "nexus", new Vector3(0, 6, 0), 26, 2.2);
+          // Visitor ships come in to the docking arm and leave again.
+          const vph = state ? visitorsPerSecond(state, this.opts.rules) * 3600 : 0;
+          if (vph > 0) {
+            this.shuttleRoute = [new Vector3(140, 20, -90), new Vector3(nexus.port.x + 2, nexus.port.y + 3, 3)];
+            for (let i = 0; i < Math.min(4, Math.max(1, Math.round(vph / 4))); i++) {
+              const v = new Group();
+              v.add(new Mesh(new BoxGeometry(2.6, 0.9, 1.2), new MeshStandardMaterial({ color: i % 4 === 3 ? 0x8a2a22 : 0xb8bfcc, metalness: 0.5, roughness: 0.4 })));
+              const l = glowSprite(i % 4 === 3 ? 0xff6a4a : 0x7fc4ff, 1.4, 0.9);
+              l.position.x = -1.4;
+              v.add(l);
+              this.scene.add(v);
+              this.shuttles.push(v);
+            }
+          }
           if (state?.ship.at === "station:nexus") this.addShip(new Vector3(nexus.port.x, nexus.port.y - 1.6, 0), 1, Math.PI / 2);
           this.addStationsInBackground(state);
           this.orbit = { az: 0.9, el: 0.3, dist: 75, min: 20, max: 160 };
@@ -376,12 +412,16 @@ export class CloseScene {
 
   private updateDrones(state: GameState | null, t: number): void {
     if (!state || this.rocks.length === 0) return;
-    if (this.target.kind === "field" && state.fields.active !== (this.target as { id: string }).id) {
-      if (this.drones.length) this.setDrones(0, 0);
-      return;
+    // Only drones that really work here: deployed to this field, or (ship view) the ship's deployed hangars.
+    let light = 0;
+    let heavy = 0;
+    for (const [key, bay] of Object.entries(state.bays)) {
+      if (!bay.target || !key.includes(":hangar:")) continue;
+      const here = this.target.kind === "field" ? bay.target === `field:${(this.target as { id: string }).id}` : this.target.kind === "ship" && key.startsWith("ship:") && !bay.stay;
+      if (!here) continue;
+      if (bay.kind === "heavyDrone") heavy += bay.level;
+      else light += bay.level;
     }
-    const light = state.generators.miningDrone ?? 0;
-    const heavy = state.generators.heavyDrone ?? 0;
     const total = Math.min(light + heavy, MAX_DRONES);
     const nHeavy = Math.min(heavy, Math.round((total * heavy) / Math.max(1, light + heavy)));
     const key = `${total}:${nHeavy}`;

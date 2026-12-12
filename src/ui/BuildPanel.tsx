@@ -1,7 +1,8 @@
-import { canBuildStructure, canBuy, canBuyUpgrade, formatNumber, freePlots, layoutShare, generatorAvailable, generatorCost, structureCost, techAllows, type GameState } from "../core";
+import { BASES, bayKeys, baySlots, bayType, canBuildStructure, canBuy, canBuyUpgrade, formatNumber, freePlots, layoutShare, generatorAvailable, generatorCost, structureCost, techAllows, type GameState } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { useGame } from "./store";
+import { HangarList } from "./Hangars";
 
 /** Only what the skill tree has unlocked shows up here; the first unit always comes from the tree. */
 export function BuildPanel({ state }: { state: GameState }) {
@@ -36,12 +37,27 @@ export function BuildPanel({ state }: { state: GameState }) {
               </div>
               <div className="hint">{t(def.descKey)}</div>
             </div>
-            <button disabled={!canBuy(state, def, rules)} onClick={() => buy(def)}>
-              {formatNumber(generatorCost(def, owned))} {t(`resource.${def.cost.resource}`)}
-            </button>
+            {bayType(def) ? (
+              <div className="buy-bases">
+                {BASES.filter((b) => baySlots(state, rules, b, bayType(def)!) > 0).map((b) => {
+                  const type = bayType(def)!;
+                  const used = bayKeys(state, rules, b, type).filter((k) => state.bays[k]).length;
+                  return (
+                    <button key={b} disabled={!canBuy(state, def, rules, b)} onClick={() => buy(def, undefined, b)} title={t(`bays.${type}.slots`, { used, total: baySlots(state, rules, b, type) })}>
+                      {t(`bays.base.${b}`)} · {formatNumber(generatorCost(def, owned))} {t(`resource.${def.cost.resource}`)}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <button disabled={!canBuy(state, def, rules)} onClick={() => buy(def)}>
+                {formatNumber(generatorCost(def, owned))} {t(`resource.${def.cost.resource}`)}
+              </button>
+            )}
           </div>
         );
       })}
+      <HangarList state={state} />
 
       {stations.length > 0 && <h2 className="section">{t("build.stations")}</h2>}
       {stations.map((def) => {
