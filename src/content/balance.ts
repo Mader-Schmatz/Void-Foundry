@@ -1,0 +1,11 @@
+/** All balancing constants in one place. Values marked TODO still need tuning. */
+export const balance = {
+  startingOre: 15,
+  /** Offline progress cap. Later raised by research. */
+  offlineCapMs: 24 * 60 * 60 * 1000,
+  /** Offline time below this is not worth a popup. */
+  offlinePopupMinMs: 60 * 1000,
+  autosaveIntervalMs: 30 * 1000,
+  /** UI renders at most 10 times per second. */
+  uiTickMs: 100,
+} as const;

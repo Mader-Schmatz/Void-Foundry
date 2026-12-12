@@ -1,0 +1,28 @@
+/** Current savegame format version. Every format change bumps this and adds a migration below. */
+export const SAVE_VERSION = 1;
+
+type RawSave = Record<string, unknown>;
+
+/**
+ * migrations[n] turns a version-n save into a version-(n+1) save.
+ * Each entry needs a test with an old save as fixture in tests/fixtures/saves/.
+ */
+export const migrations: Record<number, (save: RawSave) => RawSave> = {};
+
+export function migrate(save: RawSave): RawSave {
+  let current = save;
+  let version = current.version;
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 1) {
+    throw new Error(`Invalid save version: ${String(version)}`);
+  }
+  if (version > SAVE_VERSION) {
+    throw new Error(`Save version ${version} is newer than this game (${SAVE_VERSION})`);
+  }
+  while (version < SAVE_VERSION) {
+    const fn = migrations[version];
+    if (!fn) throw new Error(`Missing migration from version ${version}`);
+    current = { ...fn(current), version: version + 1 };
+    version += 1;
+  }
+  return current;
+}
