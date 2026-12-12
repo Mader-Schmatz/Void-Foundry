@@ -1,9 +1,12 @@
 import {
-  AdditiveBlending, BoxGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh,
+  AdditiveBlending, BoxGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial,
   TorusGeometry, type BufferGeometry, type Material, type Object3D,
 } from "three";
 import { createRng, type PlanetKind } from "../../core";
+import { makeNoise3 } from "../gfx/noise";
+
+const noise = makeNoise3(1234);
 
 /** Aurex house colors: ivory hull, navy panels, gold trim. Corporate, not flashy. */
 export const AUREX = { ivory: 0xece8df, navy: 0x15203a, gold: 0xc9a24a, light: 0xf0d58a, engine: 0x7fc4ff };
@@ -250,8 +253,8 @@ export function buildDrone(heavy = false): Group {
 }
 
 /** Rough asteroid: displaced icosahedron, flat shaded. */
-export function asteroidGeometry(seed: number, radius: number): BufferGeometry {
-  const geo = new IcosahedronGeometry(radius, 2);
+export function asteroidGeometry(seed: number, radius: number, detail = 2): BufferGeometry {
+  const geo = new IcosahedronGeometry(radius, detail);
   const rng = createRng(seed);
   const pos = geo.attributes.position!;
   const bumps = Array.from({ length: 5 }, () => ({ x: rng() * 2 - 1, y: rng() * 2 - 1, z: rng() * 2 - 1, k: 0.15 + rng() * 0.25 }));
@@ -260,8 +263,19 @@ export function asteroidGeometry(seed: number, radius: number): BufferGeometry {
     const len = Math.hypot(x, y, z) || 1;
     let f = 1;
     for (const b of bumps) f -= Math.max(0, (x * b.x + y * b.y + z * b.z) / len) ** 3 * b.k;
-    f *= 0.85 + rng() * 0.2;
+    // Fine roughness grows with the detail level.
+    f *= 1 - (0.15 / detail) + rng() * (0.2 / detail) + (detail > 2 ? (noise(x * 3 / radius, y * 3 / radius, z * 3 / radius) - 0.5) * 0.25 : 0);
     pos.setXYZ(i, x * f, y * f * 0.8, z * f);
+  }
+  if (detail > 1) {
+    // Light and dark mineral patches.
+    const colors: number[] = [];
+    for (let i = 0; i < pos.count; i++) {
+      const v = noise(pos.getX(i) * 1.5 / radius + seed, pos.getY(i) * 1.5 / radius, pos.getZ(i) * 1.5 / radius);
+      const k = 0.65 + v * 0.6;
+      colors.push(k, k * (0.95 + v * 0.05), k * 0.9);
+    }
+    geo.setAttribute("color", new Float32BufferAttribute(colors, 3));
   }
   geo.computeVertexNormals();
   return geo;

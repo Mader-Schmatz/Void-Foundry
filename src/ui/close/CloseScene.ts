@@ -1,9 +1,10 @@
 import {
   AmbientLight, AdditiveBlending, BoxGeometry, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, Line, LineBasicMaterial,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, SphereGeometry, Vector3,
-  TorusGeometry, WebGLRenderer,
+  CanvasTexture, SRGBColorSpace, TorusGeometry, WebGLRenderer,
 } from "three";
-import { createRng, type GameState, type StructureDef, type SystemDef } from "../../core";
+import { createRng, type GameState, type StructureDef, type SystemDef, type TextureQuality } from "../../core";
+import { QUALITY, pixelsToCanvas, planetSpec, surfaceMaps } from "../gfx/surfaceClient";
 import type { CloseTarget } from "../map/SolarSystemMap";
 import {
   asteroidGeometry, buildAccessGate, buildAurexShip, buildDrone, buildTradeStation, cityLights, disposeTree, glowSprite, planetTexture,
@@ -29,6 +30,7 @@ export interface CloseSceneOptions {
   getState: () => GameState | null;
   onExit: () => void;
   maxFps: number;
+  quality: TextureQuality;
 }
 
 /**
@@ -56,14 +58,17 @@ export class CloseScene {
   private wheelPast = 0;
   private drag: { x: number; y: number; az: number; el: number } | null = null;
   private cleanups: (() => void)[] = [];
+  private q: (typeof QUALITY)[TextureQuality];
+  private disposed = false;
 
   constructor(
     private host: HTMLElement,
     private target: CloseTarget,
     private opts: CloseSceneOptions,
   ) {
-    this.renderer = new WebGLRenderer({ antialias: true, powerPreference: "low-power" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    this.q = QUALITY[opts.quality];
+    this.renderer = new WebGLRenderer({ antialias: true, powerPreference: opts.quality === "high" ? "high-performance" : "low-power" });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.q.pixelRatio));
     this.renderer.setClearColor(0x04060b);
     host.appendChild(this.renderer.domElement);
     this.buildCommon();
@@ -85,6 +90,7 @@ export class CloseScene {
   }
 
   dispose(): void {
+    this.disposed = true;
     cancelAnimationFrame(this.frameId);
     for (const c of this.cleanups) c();
     disposeTree(this.scene);
@@ -100,7 +106,7 @@ export class CloseScene {
     const rng = createRng(this.opts.system.seed ^ 0x3d3d);
     const pts: number[] = [];
     const colors: number[] = [];
-    for (let i = 0; i < 2500; i++) {
+    for (let i = 0; i < this.q.stars; i++) {
       const u = rng() * 2 - 1;
       const a = rng() * Math.PI * 2;
       const r = Math.sqrt(1 - u * u) * 1800;
@@ -173,7 +179,7 @@ export class CloseScene {
           const a = rng() * Math.PI * 2;
           const d = 4 + Math.sqrt(rng()) * 40;
           const size = rng() < 0.08 ? 2.5 + rng() * 3 : 0.4 + rng() * 1.4;
-          const m = new Mesh(asteroidGeometry(i + 1, size), new MeshStandardMaterial({ color: new Color().setHSL(0.07, 0.15, 0.25 + rng() * 0.2), roughness: 0.95, metalness: 0.05, flatShading: true }));
+          const m = new Mesh(asteroidGeometry(i + 1, size, this.q.asteroidDetail), new MeshStandardMaterial({ color: new Color().setHSL(0.07, 0.15, 0.25 + rng() * 0.2), roughness: 0.95, metalness: 0.05, flatShading: this.q.asteroidDetail < 3, vertexColors: this.q.asteroidDetail > 1 }));
           m.position.set(Math.cos(a) * d, (rng() - 0.5) * 8, Math.sin(a) * d);
           m.rotation.set(rng() * 3, rng() * 3, rng() * 3);
           this.scene.add(m);
@@ -209,7 +215,9 @@ export class CloseScene {
         const def = this.opts.system.planets.find((p) => p.id === (this.target as { id: string }).id);
         if (!def) break;
         const R = 14;
-        const planet = new Mesh(new SphereGeometry(R, 64, 32), new MeshStandardMaterial({ map: planetTexture(def.kind, def.color, this.opts.system.seed + def.orbitRadius), roughness: 0.85, metalness: 0 }));
+        const material = new MeshStandardMaterial({ map: planetTexture(def.kind, def.color, this.opts.system.seed + def.orbitRadius), roughness: 0.85, metalness: 0 });
+        const planet = new Mesh(new SphereGeometry(R, this.q.sphereSegments, this.q.sphereSegments / 2), material);
+        if (this.q.globe > 0) void this.detailGlobe(material, def);
         this.scene.add(planet);
         this.spin.push({ obj: planet, speed: 0.02, axis: "y" });
         const atmo = glowSprite(def.kind === "lava" ? 0xff8040 : def.kind === "gas" ? def.color : 0x8fc0ff, R * 2.9, 0.35);
@@ -251,6 +259,30 @@ export class CloseScene {
         break;
       }
     }
+  }
+
+  /** Swaps in the detailed surface (color, relief, glowing lava) once the worker has built it. */
+  private async detailGlobe(material: MeshStandardMaterial, def: SystemDef["planets"][number]): Promise<void> {
+    const maps = await surfaceMaps(planetSpec(this.opts.system.seed, def, this.q.octaves), this.q.globe);
+    if (this.disposed) return;
+    const tex = (px: Uint8ClampedArray, color: boolean) => {
+      const t = new CanvasTexture(pixelsToCanvas(px, maps.width, maps.height));
+      if (color) t.colorSpace = SRGBColorSpace;
+      t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      return t;
+    };
+    material.map?.dispose();
+    material.map = tex(maps.color, true);
+    if (maps.bump) {
+      material.bumpMap = tex(maps.bump, false);
+      material.bumpScale = def.kind === "ocean" ? 1.5 : 3;
+    }
+    if (maps.glow) {
+      material.emissiveMap = tex(maps.glow, true);
+      material.emissive = new Color(0xffffff);
+      material.emissiveIntensity = 1.4;
+    }
+    material.needsUpdate = true;
   }
 
   private addStationsInBackground(state: GameState | null): void {

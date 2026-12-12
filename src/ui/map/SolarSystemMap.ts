@@ -1,4 +1,6 @@
-import { Application, Container, Graphics, Sprite, Text, type FederatedPointerEvent, type Texture } from "pixi.js";
+import { Application, Container, Graphics, Sprite, Text, Texture, type FederatedPointerEvent } from "pixi.js";
+import type { TextureQuality } from "../../core";
+import { QUALITY, pixelsToCanvas, planetSpec, surfaceDisc } from "../gfx/surfaceClient";
 import { beltRotation, createRng, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
 import { t } from "../../content/i18n";
 import { hex, radialTexture, shade } from "./textures";
@@ -45,6 +47,8 @@ interface PlanetView {
   shadow: Sprite;
   label: Text;
   moons: { g: Graphics; distance: number; speed: number; phase: number }[];
+  /** Detailed surface for texture quality medium/high, drawn over the simple one. */
+  detail: Sprite;
 }
 
 /**
@@ -79,6 +83,9 @@ export class SolarSystemMap {
   private drag: { x: number; y: number; camX: number; camY: number; moved: boolean } | null = null;
   private disposed = false;
   private suspended = false;
+  private quality: TextureQuality = "low";
+  private qualityGen = 0;
+  private pendingQuality: TextureQuality | null = null;
   private wheelPastMax = 0;
   private cleanups: (() => void)[] = [];
 
@@ -107,6 +114,7 @@ export class SolarSystemMap {
     this.buildBelt();
     this.buildStar();
     this.buildPlanets();
+    if (this.pendingQuality) this.setQuality(this.pendingQuality);
     this.buildFields();
     this.world.addChild(this.drones);
     this.world.addChild(this.stations, this.shuttles);
@@ -141,6 +149,37 @@ export class SolarSystemMap {
   setMode(mode: WindowMode): void {
     this.mode = mode;
     this.applyMode();
+  }
+
+  /** Planet surfaces in the chosen detail; built in a worker and swapped in when ready. */
+  setQuality(quality: TextureQuality): void {
+    if (this.planets.length === 0) {
+      this.pendingQuality = quality;
+      return;
+    }
+    if (quality === this.quality) return;
+    this.quality = quality;
+    const q = QUALITY[quality];
+    const generation = ++this.qualityGen;
+    for (const p of this.planets) {
+      if (q.disc === 0) {
+        this.clearDetail(p);
+        continue;
+      }
+      void surfaceDisc(planetSpec(this.system.seed, p.def, q.octaves), q.disc).then((px) => {
+        if (this.disposed || generation !== this.qualityGen) return;
+        this.clearDetail(p);
+        p.detail.texture = Texture.from(pixelsToCanvas(px, q.disc, q.disc));
+        p.detail.width = p.detail.height = p.def.radius * 2;
+        p.detail.visible = true;
+      });
+    }
+  }
+
+  private clearDetail(p: PlanetView): void {
+    if (p.detail.texture !== Texture.EMPTY) p.detail.texture.destroy(true);
+    p.detail.texture = Texture.EMPTY;
+    p.detail.visible = false;
   }
 
   /** Stops rendering while the 3D close-up covers the map. */
@@ -278,6 +317,10 @@ export class SolarSystemMap {
         spots.mask = mask;
         body.addChild(spots, mask);
       }
+      const detail = new Sprite(Texture.EMPTY);
+      detail.anchor.set(0.5);
+      detail.visible = false;
+      body.addChild(detail);
       root.addChild(body);
 
       const shadow = new Sprite(shadowTex);
@@ -320,7 +363,7 @@ export class SolarSystemMap {
       });
 
       this.world.addChild(root);
-      this.planets.push({ def, root, colony, colonyKey: "", shadow, label, moons });
+      this.planets.push({ def, root, colony, colonyKey: "", shadow, label, moons, detail });
     }
   }
 

@@ -26,7 +26,10 @@ export function MapView({ system, selectedId, onSelect }: Props) {
     map.current = m;
     m.setMode(useGame.getState().windowMode);
     const settings = useGame.getState().state?.settings;
-    if (settings) m.setFps(settings.maxFps, settings.throttleBackground);
+    if (settings) {
+      m.setFps(settings.maxFps, settings.throttleBackground);
+      m.setQuality(settings.textureQuality);
+    }
     void m.mount(host.current);
     return () => {
       m.destroy();
@@ -46,6 +49,7 @@ export function MapView({ system, selectedId, onSelect }: Props) {
         const a = s.state?.settings;
         const b = prev.state?.settings;
         if (a && (a.maxFps !== b?.maxFps || a.throttleBackground !== b?.throttleBackground)) map.current?.setFps(a.maxFps, a.throttleBackground);
+        if (a && a.textureQuality !== b?.textureQuality) map.current?.setQuality(a.textureQuality);
       }),
     [],
   );

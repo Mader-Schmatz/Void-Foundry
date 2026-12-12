@@ -27,6 +27,7 @@ export function CloseView({ target, system }: { target: CloseTarget; system: Sys
   const scene = useRef<CloseScene | null>(null);
   const [failed, setFailed] = useState(false);
   const close = () => useGame.getState().setCloseUp(null);
+  const quality = useGame((s) => s.state?.settings.textureQuality ?? "medium");
 
   useEffect(() => {
     let disposed = false;
@@ -39,6 +40,7 @@ export function CloseView({ target, system }: { target: CloseTarget; system: Sys
           getState: () => useGame.getState().state,
           onExit: () => useGame.getState().setCloseUp(null),
           maxFps: useGame.getState().state?.settings.maxFps ?? 30,
+          quality,
         });
       })
       .catch((e: unknown) => {
@@ -60,7 +62,7 @@ export function CloseView({ target, system }: { target: CloseTarget; system: Sys
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [target, system]);
+  }, [target, system, quality]);
 
   return (
     <div className="closeup">
