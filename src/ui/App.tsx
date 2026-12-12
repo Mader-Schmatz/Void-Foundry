@@ -1,22 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
-import { canBuy, claudeBoost, formatNumber, generateSystem, generatorCost, ratePerSecond } from "../core";
-import { generators } from "../content/generators";
+import { claudeBoost, formatNumber, generateSystem, rates, unreadCount } from "../core";
 import { rules } from "../content/rules";
 import { formatDuration, t } from "../content/i18n";
+import { BuildPanel } from "./BuildPanel";
 import { ClaudeSettings } from "./ClaudeSettings";
+import { FieldInfo } from "./FieldInfo";
+import { LogPanel } from "./LogPanel";
 import { MapView } from "./map/MapView";
 import { PlanetInfo } from "./PlanetInfo";
 import { StatusBar } from "./StatusBar";
 import { startGame, useGame } from "./store";
 import "./app.css";
 
+type Panel = "build" | "log" | null;
+
 export function App() {
   const state = useGame((s) => s.state);
   const offline = useGame((s) => s.offline);
   const restoredBackup = useGame((s) => s.restoredBackup);
-  const buy = useGame((s) => s.buy);
   const dismissOffline = useGame((s) => s.dismissOffline);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const readStory = useGame((s) => s.readStory);
+  const [panel, setPanel] = useState<Panel>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,6 +32,11 @@ export function App() {
 
   if (!state || !system) return <main className="app" />;
   const planet = system.planets.find((p) => p.id === selected) ?? null;
+  const field = selected?.startsWith("field:") ? rules.fields.find((f) => `field:${f.id}` === selected) : undefined;
+  const r = rates(state, rules);
+  const unread = unreadCount(state);
+  const intro = !state.story.introSeen ? rules.story.find((e) => e.trigger.kind === "start") : undefined;
+  const toggle = (p: Panel) => setPanel(panel === p ? null : p);
 
   return (
     <main className="app">
@@ -36,57 +45,79 @@ export function App() {
       <header className="hud">
         <div className="hud-block">
           <div className="system-name">{t("map.system", { name: system.name })}</div>
-          <div className="res">
-            <span className="label">{t("resource.ore")}</span>
-            <span className="value">{formatNumber(state.resources.ore)}</span>
-            <span className="rate">{t("rate.perSecond", { value: formatNumber(ratePerSecond(state, rules, "ore")) })}</span>
-          </div>
+          <Res label={t("resource.ore")} value={formatNumber(state.resources.ore)} rate={r.ore - r.oreUse} />
+          {state.stats.producedMetal.gt(0) || r.metal > 0 ? <Res label={t("resource.metal")} value={formatNumber(state.resources.metal)} rate={r.metal} /> : null}
+          {state.resources.crystals.gt(0) ? <Res label={t("resource.crystals")} value={formatNumber(state.resources.crystals)} rate={r.crystals} /> : null}
+          {r.energy.supply > 0 || r.energy.demand > 0 ? (
+            <div className="res">
+              <span className="label">{t("resource.energy")}</span>
+              <span className={`value ${r.energy.efficiency < 1 ? "warn" : ""}`}>
+                {t("energy.value", { supply: r.energy.supply, demand: r.energy.demand })}
+              </span>
+            </div>
+          ) : null}
           <div className="res">
             <span className="label">{t("resource.computeCores")}</span>
             <span className="value">{formatNumber(state.resources.computeCores)}</span>
             <span className="rate">{t("claude.boost", { value: Math.round(claudeBoost(state.claude, rules.claude) * 100) })}</span>
           </div>
+          {r.energy.efficiency < 1 && <div className="hint warn">{t("energy.short", { value: Math.round(r.energy.efficiency * 100) })}</div>}
         </div>
         <StatusBar />
-        <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen}>
-          {t(menuOpen ? "menu.close" : "menu.open")}
-        </button>
+        <div className="menu-buttons">
+          <button onClick={() => toggle("log")} aria-pressed={panel === "log"} className={unread > 0 ? "has-unread" : ""}>
+            {unread > 0 ? t("menu.logUnread", { count: unread }) : t("menu.log")}
+          </button>
+          <button onClick={() => toggle("build")} aria-pressed={panel === "build"}>
+            {t("menu.build")}
+          </button>
+        </div>
       </header>
 
       {restoredBackup && <p className="notice floating">{t("save.restoredBackup")}</p>}
 
-      {menuOpen && (
+      {panel && (
         <aside className="panel">
-          <h2>{t("menu.build")}</h2>
-          {generators.map((def) => {
-            const owned = state.generators[def.id] ?? 0;
-            return (
-              <div key={def.id} className="generator">
-                <div>
-                  <strong>{t(def.nameKey)}</strong>
-                  <span className="owned">{t("generator.owned", { count: owned })}</span>
-                </div>
-                <button disabled={!canBuy(state, def)} onClick={() => buy(def)}>
-                  {t("generator.buy", { cost: formatNumber(generatorCost(def, owned)) })}
-                </button>
-              </div>
-            );
-          })}
-          <ClaudeSettings />
+          {panel === "build" ? <BuildPanel state={state} /> : <LogPanel state={state} system={system} />}
+          {panel === "build" && <ClaudeSettings />}
         </aside>
       )}
 
       {planet && <PlanetInfo planet={planet} onClose={() => setSelected(null)} />}
+      {field && <FieldInfo field={field} state={state} onClose={() => setSelected(null)} />}
 
-      {offline && (
+      {intro && (
+        <div className="modal" role="dialog">
+          <div className="modal-box intro">
+            <div className="hint">{t(`log.from.${intro.from}`)}</div>
+            <h2>{t(intro.titleKey)}</h2>
+            <p>{t(intro.bodyKey, { system: system.name })}</p>
+            <button onClick={readStory}>{t("intro.ok")}</button>
+          </div>
+        </div>
+      )}
+
+      {offline && !intro && (
         <div className="modal" role="dialog">
           <div className="modal-box">
             <h2>{t("offline.title")}</h2>
             <p>{t("offline.body", { duration: formatDuration(offline.elapsedMs), ore: formatNumber(offline.oreGained) })}</p>
+            {offline.metalGained.gt(0) && <p>{t("offline.metal", { value: formatNumber(offline.metalGained) })}</p>}
+            {offline.crystalsGained.gt(0) && <p>{t("offline.crystals", { value: formatNumber(offline.crystalsGained) })}</p>}
             <button onClick={dismissOffline}>{t("offline.ok")}</button>
           </div>
         </div>
       )}
     </main>
+  );
+}
+
+function Res({ label, value, rate }: { label: string; value: string; rate: number }) {
+  return (
+    <div className="res">
+      <span className="label">{label}</span>
+      <span className="value">{value}</span>
+      <span className={`rate ${rate < 0 ? "warn" : ""}`}>{t("rate.perSecond", { value: (rate < 0 ? "-" : "") + formatNumber(Math.abs(rate)) })}</span>
+    </div>
   );
 }

@@ -13,11 +13,12 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 | Schritt | Stand |
 |---|---|
 | 1. Sonnensystem als Vollbild-Karte (PixiJS) | ✓ prozedurales System aus Seed (Stern, 5–7 Planeten, Asteroidengürtel, Sternenhimmel mit Parallaxe), Zoom/Pan, Planeten anklickbar, max. 30 fps / 10 fps ohne Fokus / Pause wenn verdeckt, Save v4 |
-| 2. Story (Aurex Consortium) + Asteroidenbergbau | offen |
+| 2. Story (Aurex Consortium) + Asteroidenbergbau | ✓ Intro und Logbuch (Aurex, abgefangene Helion-Signale, Bordcomputer), 4 Asteroidenfelder mit Vermessung, sichtbare Drohnen, Erz → Metall über Raffinerien, Energie aus Solararrays, Kristalle, schwere Drohnen, Save v5 |
 | 3. Raumstationen + Handel im All | offen |
 | 4. Expansion auf Planeten | offen |
 
 ## Offene Punkte
+- RAM: WebView2 allein braucht deutlich mehr als 150 MB (Dev-Build gemessen ~470 MB gesamt, davon 35 MB die EXE). Budget mit Julian klären.
 - Lokaler Start unter Windows noch nicht getestet: Rust (rustup) und MSVC Build Tools fehlen auf dem PC.
 - Rechenkerne-Balancing (`claudeBalance` in `src/content/balance.ts`) ist eine erste Schätzung: 1 Session ≈ +14 %, 3 Sessions ≈ +25 %, 8 Sessions ≈ +30 % Produktion. Der Boost hängt an den heute verdienten Kernen und beginnt jeden Tag neu; die Kerne selbst bleiben als Währung (für Forschung in M3).
 - Beim allerersten Start wird vorhandene Transcript-Historie übersprungen (kein rückwirkender Bonus).

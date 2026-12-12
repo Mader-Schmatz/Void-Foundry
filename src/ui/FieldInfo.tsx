@@ -1,0 +1,40 @@
+import { canSurvey, type FieldDef, type GameState } from "../core";
+import { t } from "../content/i18n";
+import { useGame } from "./store";
+
+export function FieldInfo({ field, state, onClose }: { field: FieldDef; state: GameState; onClose: () => void }) {
+  const survey = useGame((s) => s.survey);
+  const selectField = useGame((s) => s.selectField);
+  const scouted = state.fields.scouted.includes(field.id);
+  const scouting = state.fields.scouting?.id === field.id ? state.fields.scouting : null;
+  const active = state.fields.active === field.id;
+
+  return (
+    <section className="planet-info">
+      <div className="planet-head">
+        <strong>{t(field.nameKey)}</strong>
+        <button className="link" onClick={onClose} aria-label={t("menu.close")}>
+          ×
+        </button>
+      </div>
+      {scouted ? (
+        <>
+          <div>{t("field.yield", { value: field.oreMultiplier.toLocaleString("de-DE") })}</div>
+          {field.crystalRate > 0 && <div className="hint">{t("field.crystals")}</div>}
+          {active ? <div className="hint">{t("field.active")}</div> : <button onClick={() => selectField(field.id)}>{t("field.use")}</button>}
+        </>
+      ) : scouting ? (
+        <div className="hint">{t("field.surveying", { minutes: Math.max(1, Math.ceil((scouting.doneAt - state.lastTickAt) / 60_000)) })}</div>
+      ) : (
+        <>
+          <div className="hint">{t("field.unknown")}</div>
+          {field.survey && (
+            <button disabled={!canSurvey(state, field)} onClick={() => survey(field)}>
+              {t("field.survey", { cost: field.survey.amount, resource: t(`resource.${field.survey.resource}`), minutes: field.survey.minutes })}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

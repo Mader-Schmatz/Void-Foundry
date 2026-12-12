@@ -1,0 +1,33 @@
+import type { GameState, StoryEntry, StoryTrigger } from "./types";
+
+function triggered(state: GameState, t: StoryTrigger): boolean {
+  switch (t.kind) {
+    case "start":
+      return true;
+    case "owned":
+      return (state.generators[t.generator] ?? 0) >= t.count;
+    case "produced":
+      return (t.resource === "ore" ? state.stats.producedOre : state.stats.producedMetal).gte(t.amount);
+    case "resource":
+      return state.resources[t.resource].gte(t.amount);
+    case "scouted":
+      return state.fields.scouted.length >= t.count;
+  }
+}
+
+/** Unlocks log entries whose trigger is met. Returns the same object if nothing changed. */
+export function checkStory(state: GameState, entries: readonly StoryEntry[], nowMs: number): GameState {
+  const known = new Set(state.story.log.map((l) => l.id));
+  const fresh = entries.filter((e) => !known.has(e.id) && triggered(state, e.trigger));
+  if (fresh.length === 0) return state;
+  return { ...state, story: { ...state.story, log: [...state.story.log, ...fresh.map((e) => ({ id: e.id, at: nowMs }))] } };
+}
+
+export function markStoryRead(state: GameState): GameState {
+  if (state.story.read === state.story.log.length && state.story.introSeen) return state;
+  return { ...state, story: { ...state.story, introSeen: true, read: state.story.log.length } };
+}
+
+export function unreadCount(state: GameState): number {
+  return Math.max(0, state.story.log.length - state.story.read);
+}

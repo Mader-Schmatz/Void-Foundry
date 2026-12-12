@@ -1,35 +1,38 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import type { GameState, ResourceId, Settings } from "../types";
+import { RESOURCE_IDS, type FieldState, type GameState, type ResourceId, type Settings, type StoryState } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV4 {
-  version: 4;
+interface SaveV5 {
+  version: 5;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
   generators: Record<string, number>;
-  stats: { producedOre: string };
+  stats: { producedOre: string; producedMetal: string };
   /** Plain numbers; null in saves migrated from v1. */
   claude: ClaudeState | null;
   settings: Settings;
   systemSeed: number;
+  fields: FieldState;
+  story: StoryState;
 }
 
-const RESOURCE_IDS: readonly ResourceId[] = ["ore", "computeCores"];
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV4 = {
+  const save: SaveV5 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
-    resources: { ore: state.resources.ore.toString(), computeCores: state.resources.computeCores.toString() },
+    resources: Object.fromEntries(RESOURCE_IDS.map((id) => [id, state.resources[id].toString()])) as Record<ResourceId, string>,
     generators: { ...state.generators },
-    stats: { producedOre: state.stats.producedOre.toString() },
+    stats: { producedOre: state.stats.producedOre.toString(), producedMetal: state.stats.producedMetal.toString() },
     claude: state.claude,
     settings: state.settings,
     systemSeed: state.systemSeed,
+    fields: state.fields,
+    story: state.story,
   };
   return JSON.stringify(save);
 }
@@ -66,11 +69,35 @@ export function deserialize(json: string): GameState {
     lastTickAt,
     resources: res,
     generators: owned,
-    stats: { producedOre: parseDecimal(stats.producedOre ?? "0", "stats.producedOre") },
+    stats: {
+      producedOre: parseDecimal(stats.producedOre ?? "0", "stats.producedOre"),
+      producedMetal: parseDecimal(stats.producedMetal ?? "0", "stats.producedMetal"),
+    },
     claude: parseClaude(save.claude),
     settings: { notifyWhenWaiting: isRecord(save.settings) && save.settings.notifyWhenWaiting === true },
     systemSeed: parseSeed(save.systemSeed),
+    fields: parseFields(save.fields),
+    story: parseStory(save.story),
   };
+}
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+function parseFields(value: unknown): FieldState {
+  if (!isRecord(value)) throw new Error("Invalid fields");
+  const scouted = strings(value.scouted);
+  const active = typeof value.active === "string" && scouted.includes(value.active) ? value.active : (scouted[0] ?? "alpha");
+  const sc = value.scouting;
+  const scouting = isRecord(sc) && typeof sc.id === "string" && typeof sc.doneAt === "number" ? { id: sc.id, doneAt: sc.doneAt } : null;
+  return { scouted: scouted.length ? scouted : ["alpha"], active, scouting };
+}
+
+function parseStory(value: unknown): StoryState {
+  if (!isRecord(value)) throw new Error("Invalid story");
+  const log = Array.isArray(value.log)
+    ? value.log.filter((l): l is { id: string; at: number } => isRecord(l) && typeof l.id === "string" && typeof l.at === "number").map((l) => ({ id: l.id, at: l.at }))
+    : [];
+  return { introSeen: value.introSeen === true, log, read: Math.min(num(value.read), log.length) };
 }
 
 function parseSeed(value: unknown): number {

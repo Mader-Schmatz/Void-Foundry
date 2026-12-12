@@ -7,6 +7,8 @@ export interface OfflineReport {
   /** Time that was actually simulated (after clamping). */
   elapsedMs: number;
   oreGained: Decimal;
+  metalGained: Decimal;
+  crystalsGained: Decimal;
 }
 
 /** Catches the state up to nowMs, respecting the offline cap. */
@@ -20,5 +22,12 @@ export function catchUp(
   const advanced = step(state, elapsedMs, rules);
   // After catching up, "now" is the reference point, even if time was capped or ran backwards.
   const next = { ...advanced, lastTickAt: nowMs };
-  return { state: next, report: { elapsedMs, oreGained: advanced.resources.ore.sub(state.resources.ore) } };
+  return { state: next, report: {
+      elapsedMs,
+      // Net values: ore used by refineries is not counted as gained.
+      oreGained: advanced.resources.ore.sub(state.resources.ore).max(0),
+      metalGained: advanced.resources.metal.sub(state.resources.metal),
+      crystalsGained: advanced.resources.crystals.sub(state.resources.crystals),
+    },
+  };
 }

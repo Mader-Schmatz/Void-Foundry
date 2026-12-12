@@ -6,7 +6,7 @@ const v1 = readFileSync(new URL("./fixtures/saves/v1.json", import.meta.url), "u
 
 describe("savegame", () => {
   it("round-trips the current format with Decimal strings", () => {
-    const s = { ...newGame(1000, 0), resources: { ore: D("1.5e300"), computeCores: D(3) }, generators: { miningDrone: 4 } };
+    const s = { ...newGame(1000, 0), resources: { ore: D("1.5e300"), metal: D(2), crystals: D(0), computeCores: D(3) }, generators: { miningDrone: 4 } };
     const json = serialize(s, 2000);
     expect(typeof JSON.parse(json).resources.ore).toBe("string");
     const back = deserialize(json);
@@ -80,5 +80,21 @@ describe("migration v3 -> v4", () => {
   });
   it("round-trips the seed", () => {
     expect(deserialize(serialize(newGame(5, 0, 123456), 1)).systemSeed).toBe(123456);
+  });
+});
+
+describe("migration v4 -> v5", () => {
+  it("adds fields and story, skipping the intro for existing players", () => {
+    const s = deserialize(v1);
+    expect(s.fields.active).toBe("alpha");
+    expect(s.story.introSeen).toBe(true);
+    expect(s.resources.metal.toNumber()).toBe(0);
+  });
+  it("round-trips fields and story", () => {
+    const base = newGame(0, 0);
+    const s = { ...base, fields: { scouted: ["alpha", "beta"], active: "beta", scouting: { id: "gamma", doneAt: 99 } }, story: { introSeen: true, log: [{ id: "arrival", at: 1 }], read: 1 } };
+    const back = deserialize(serialize(s, 1));
+    expect(back.fields).toEqual(s.fields);
+    expect(back.story).toEqual(s.story);
   });
 });

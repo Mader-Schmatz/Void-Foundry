@@ -1,5 +1,6 @@
 import { Application, Container, Graphics, Sprite, Text, type FederatedPointerEvent, type Texture } from "pixi.js";
-import { beltRotation, createRng, planetPosition, type PlanetDef, type SystemDef } from "../../core";
+import { beltRotation, createRng, planetPosition, type FieldDef, type GameState, type PlanetDef, type SystemDef } from "../../core";
+import { t } from "../../content/i18n";
 import { hex, radialTexture, shade } from "./textures";
 
 export interface MapCallbacks {
@@ -8,9 +9,22 @@ export interface MapCallbacks {
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 3;
-/** The map is calm: at most 30 fps, 10 fps while the window has no focus, paused while hidden. */
-const FPS_FOCUSED = 30;
-const FPS_BACKGROUND = 10;
+/** The map is calm: at most 20 fps, 8 fps while the window has no focus, paused while hidden or minimized. */
+const FPS_FOCUSED = 20;
+const FPS_BACKGROUND = 8;
+export type WindowMode = "focused" | "background" | "hidden";
+
+/** Drones drawn on the map (more are simulated, but the map stays calm). */
+const MAX_VISIBLE_DRONES = 24;
+/** Seconds for one trip ship -> field -> ship. */
+const DRONE_TRIP_S = 24;
+
+interface FieldView {
+  def: FieldDef;
+  root: Container;
+  ring: Graphics;
+  label: Text;
+}
 
 interface PlanetView {
   def: PlanetDef;
@@ -30,6 +44,12 @@ export class SolarSystemMap {
   private starLayers: { c: Container; depth: number }[] = [];
   private belt = new Container();
   private planets: PlanetView[] = [];
+  private fieldViews: FieldView[] = [];
+  private fieldKey = "";
+  private selectionKey = "";
+  private drones = new Container();
+  private mode: WindowMode = "focused";
+  private startAngle = 0;
   private selection = new Graphics();
   private selectedId: string | null = null;
   private cam = { x: 0, y: 0, zoom: 0.8 };
@@ -39,11 +59,15 @@ export class SolarSystemMap {
 
   constructor(
     private system: SystemDef,
+    private fields: readonly FieldDef[],
+    private getState: () => GameState | null,
     private callbacks: MapCallbacks,
-  ) {}
+  ) {
+    this.startAngle = Math.atan2(system.start.y, system.start.x);
+  }
 
   async mount(host: HTMLElement): Promise<void> {
-    await this.app.init({ resizeTo: host, background: 0x04060b, antialias: true, autoDensity: true, resolution: Math.min(window.devicePixelRatio, 2) });
+    await this.app.init({ resizeTo: host, background: 0x04060b, antialias: false, autoDensity: true, resolution: Math.min(window.devicePixelRatio, 1.5), powerPreference: "low-power" });
     if (this.disposed) {
       this.app.destroy(true);
       return;
@@ -57,11 +81,16 @@ export class SolarSystemMap {
     this.buildBelt();
     this.buildStar();
     this.buildPlanets();
+    this.buildFields();
+    this.world.addChild(this.drones);
     this.buildShip();
     this.world.addChild(this.selection);
 
-    this.cam.x = this.system.start.x * 0.5;
-    this.cam.y = this.system.start.y * 0.5;
+    // Start with the inner system and the belt in view, slightly towards the ship.
+    const { width, height } = this.app.screen;
+    this.cam.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(width, height) / (2.15 * this.system.belt.outer)));
+    this.cam.x = this.system.start.x * 0.25;
+    this.cam.y = this.system.start.y * 0.25;
     this.setupInput();
     this.setupThrottling();
     this.app.ticker.add(() => this.frame());
@@ -70,6 +99,23 @@ export class SolarSystemMap {
 
   select(planetId: string | null): void {
     this.selectedId = planetId;
+  }
+
+  /** Window state from the shell: the map pauses completely while hidden or minimized. */
+  setMode(mode: WindowMode): void {
+    this.mode = mode;
+    this.applyMode();
+  }
+
+  private applyMode(): void {
+    if (!this.app.renderer) return;
+    const hidden = this.mode === "hidden" || document.hidden;
+    if (hidden) {
+      this.app.ticker.stop();
+      return;
+    }
+    this.app.ticker.maxFPS = this.mode === "focused" && document.hasFocus() ? FPS_FOCUSED : FPS_BACKGROUND;
+    if (!this.app.ticker.started) this.app.ticker.start();
   }
 
   destroy(): void {
@@ -231,6 +277,104 @@ export class SolarSystemMap {
     }
   }
 
+  private fieldRadius(): number {
+    return (this.system.belt.inner + this.system.belt.outer) / 2;
+  }
+
+  private fieldPosition(def: FieldDef, now: number): { x: number; y: number } {
+    // Fields are fixed zones of the belt (the rocks drift through them), so they stay where the player put the drones.
+    void now;
+    const a = this.startAngle + def.angleOffset;
+    const d = this.fieldRadius();
+    return { x: Math.cos(a) * d, y: Math.sin(a) * d };
+  }
+
+  private buildFields(): void {
+    for (const def of this.fields) {
+      const root = new Container();
+      const ring = new Graphics();
+      const label = new Text({ text: "", style: { fill: 0xd9c38a, fontSize: 12, fontFamily: "Segoe UI, system-ui, sans-serif" } });
+      label.anchor.set(0.5, 0);
+      root.addChild(ring, label);
+      root.eventMode = "static";
+      root.cursor = "pointer";
+      root.hitArea = { contains: (x: number, y: number) => x * x + y * y <= 40 * 40 };
+      root.on("pointertap", (e: FederatedPointerEvent) => {
+        e.stopPropagation();
+        if (!this.drag?.moved) this.callbacks.onSelect(`field:${def.id}`);
+      });
+      this.world.addChild(root);
+      this.fieldViews.push({ def, root, ring, label });
+    }
+  }
+
+  private updateFields(state: GameState | null, now: number, z: number): void {
+    for (const f of this.fieldViews) {
+      const pos = this.fieldPosition(f.def, now);
+      f.root.position.set(pos.x, pos.y);
+    }
+    // Rebuilding geometry is the expensive part: only when something visible changed.
+    const key = `${state?.fields.active}|${state?.fields.scouted.join(",")}|${state?.fields.scouting?.id}|${z.toFixed(3)}`;
+    if (key === this.fieldKey) return;
+    this.fieldKey = key;
+    for (const f of this.fieldViews) {
+      const scouted = state?.fields.scouted.includes(f.def.id) ?? false;
+      const active = state?.fields.active === f.def.id;
+      const scouting = state?.fields.scouting?.id === f.def.id;
+      const r = 32;
+      f.ring.clear();
+      if (active) f.ring.circle(0, 0, r).stroke({ width: 2 / z, color: 0xd9c38a, alpha: 0.75 });
+      else if (scouted) f.ring.circle(0, 0, r).stroke({ width: 1.5 / z, color: 0x9fb4d8, alpha: 0.5 });
+      else {
+        // Unknown fields: a dashed outline.
+        for (let i = 0; i < 12; i++) {
+          const a0 = (i / 12) * Math.PI * 2;
+          f.ring.arc(0, 0, r, a0, a0 + Math.PI / 14).stroke({ width: 1.5 / z, color: scouting ? 0x9fb4d8 : 0x6b7488, alpha: 0.6 });
+        }
+      }
+      f.label.text = t(f.def.nameKey);
+      f.label.style.fill = active ? 0xd9c38a : scouted ? 0x9fb4d8 : 0x6b7488;
+      f.label.scale.set(1 / z);
+      f.label.y = r + 4 / z;
+      f.label.visible = z > 0.35;
+    }
+  }
+
+  private updateDrones(state: GameState | null, now: number, z: number): void {
+    for (const d of this.drones.children) d.visible = false;
+    if (!state) return;
+    const field = this.fields.find((f) => f.id === state.fields.active);
+    if (!field) return;
+    const owned = (state.generators.miningDrone ?? 0) + (state.generators.heavyDrone ?? 0);
+    const n = Math.min(owned, MAX_VISIBLE_DRONES);
+    const target = this.fieldPosition(field, now);
+    const { x: sx, y: sy } = this.system.start;
+    for (let i = 0; i < n; i++) {
+      // Triangle wave: out to the field and back, drones evenly spread over the trip.
+      const phase = (now / 1000 / DRONE_TRIP_S + i / n) % 1;
+      const tt = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
+      const ease = tt * tt * (3 - 2 * tt);
+      // Slight sideways offset so drones do not fly on one line.
+      const off = ((i % 5) - 2) * 6;
+      const nx = -(target.y - sy);
+      const ny = target.x - sx;
+      const len = Math.hypot(nx, ny) || 1;
+      const bow = Math.sin(tt * Math.PI) * off;
+      const x = sx + (target.x - sx) * ease + (nx / len) * bow;
+      const y = sy + (target.y - sy) * ease + (ny / len) * bow;
+      let dot = this.drones.children[i] as Graphics | undefined;
+      if (!dot) {
+        dot = new Graphics().circle(0, 0, 2.2).fill(0xffffff);
+        this.drones.addChild(dot);
+      }
+      dot.visible = true;
+      dot.position.set(x, y);
+      dot.scale.set(1 / Math.max(z, 0.6));
+      // Outbound empty (blue), inbound loaded (amber).
+      dot.tint = phase < 0.5 ? 0xbfe3ff : 0xffd9a0;
+    }
+  }
+
   private buildShip(): void {
     const ship = new Container();
     const glow = new Sprite(radialTexture(128, [[0, "rgba(120,200,255,0.55)"], [1, "rgba(0,0,0,0)"]]));
@@ -255,6 +399,9 @@ export class SolarSystemMap {
     for (const l of this.starLayers) l.c.position.set(width / 2 - this.cam.x * l.depth, height / 2 - this.cam.y * l.depth);
 
     this.belt.rotation = beltRotation(this.system, now);
+    const state = this.getState();
+    this.updateFields(state, now, z);
+    this.updateDrones(state, now, z);
 
     for (const p of this.planets) {
       const pos = planetPosition(p.def, now);
@@ -271,11 +418,14 @@ export class SolarSystemMap {
       p.label.visible = z > 0.45 || p.def.id === this.selectedId;
     }
 
-    this.selection.clear();
     const sel = this.planets.find((p) => p.def.id === this.selectedId);
-    if (sel) {
-      this.selection.circle(sel.root.x, sel.root.y, sel.def.radius + 8 / z).stroke({ width: 1.5 / z, color: 0xd9c38a, alpha: 0.8 });
+    const selKey = sel ? `${sel.def.id}|${z.toFixed(3)}` : "";
+    if (selKey !== this.selectionKey) {
+      this.selectionKey = selKey;
+      this.selection.clear();
+      if (sel) this.selection.circle(0, 0, sel.def.radius + 8 / z).stroke({ width: 1.5 / z, color: 0xd9c38a, alpha: 0.8 });
     }
+    if (sel) this.selection.position.set(sel.root.x, sel.root.y);
   }
 
   // ---------- input ----------
@@ -330,14 +480,7 @@ export class SolarSystemMap {
   }
 
   private setupThrottling(): void {
-    const update = () => {
-      if (document.hidden) {
-        this.app.ticker.stop();
-        return;
-      }
-      this.app.ticker.maxFPS = document.hasFocus() ? FPS_FOCUSED : FPS_BACKGROUND;
-      if (!this.app.ticker.started) this.app.ticker.start();
-    };
+    const update = () => this.applyMode();
     document.addEventListener("visibilitychange", update);
     window.addEventListener("focus", update);
     window.addEventListener("blur", update);
@@ -349,3 +492,4 @@ export class SolarSystemMap {
     update();
   }
 }
+

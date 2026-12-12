@@ -107,10 +107,10 @@ describe("day change", () => {
 
 describe("boost affects production", () => {
   it("multiplies generator output", async () => {
-    const { ratePerSecond } = await import("../src/core");
+    const { rates } = await import("../src/core");
     const { rules } = await import("../src/content/rules");
     const base = { ...newGame(0, 0), generators: { miningDrone: 1 } };
     const boosted = applyClaudeEvents(base, [usage(20_000)], b).state;
-    expect(ratePerSecond(boosted, rules, "ore").toNumber()).toBeGreaterThan(ratePerSecond(base, rules, "ore").toNumber());
+    expect(rates(boosted, rules).ore).toBeGreaterThan(rates(base, rules).ore);
   });
 });

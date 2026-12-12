@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { SystemDef } from "../../core";
+import { rules } from "../../content/rules";
+import { useGame } from "../store";
 import { SolarSystemMap } from "./SolarSystemMap";
 
 interface Props {
@@ -20,8 +22,9 @@ export function MapView({ system, selectedId, onSelect }: Props) {
 
   useEffect(() => {
     if (!host.current) return;
-    const m = new SolarSystemMap(system, { onSelect: (id) => onSelectRef.current(id) });
+    const m = new SolarSystemMap(system, rules.fields, () => useGame.getState().state, { onSelect: (id) => onSelectRef.current(id) });
     map.current = m;
+    m.setMode(useGame.getState().windowMode);
     void m.mount(host.current);
     return () => {
       m.destroy();
@@ -32,6 +35,14 @@ export function MapView({ system, selectedId, onSelect }: Props) {
   useEffect(() => {
     map.current?.select(selectedId);
   }, [selectedId]);
+
+  useEffect(
+    () =>
+      useGame.subscribe((s, prev) => {
+        if (s.windowMode !== prev.windowMode) map.current?.setMode(s.windowMode);
+      }),
+    [],
+  );
 
   return <div ref={host} className="map" />;
 }

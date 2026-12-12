@@ -4,6 +4,10 @@ import {
   applyClaudeEvents,
   buyGenerator,
   catchUp,
+  checkStory,
+  markStoryRead,
+  setActiveField,
+  startSurvey,
   claudeStatus,
   emptyActivity,
   newGame,
@@ -13,12 +17,13 @@ import {
   serialize,
   step,
 } from "../core";
-import type { ActivityState, ClaudeStatus, GameState, GeneratorDef, OfflineReport } from "../core";
+import type { ActivityState, ClaudeStatus, FieldDef, GameState, GeneratorDef, OfflineReport } from "../core";
 import { activityBalance, balance } from "../content/balance";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { drainClaudeEvents, localDay, notify, windowFocused } from "../bridge/claude";
 import { onBeforeClose, saveStore } from "../bridge/tauri";
+import { watchWindowMode, type WindowMode } from "../bridge/window";
 
 interface GameStore {
   state: GameState | null;
@@ -26,9 +31,13 @@ interface GameStore {
   restoredBackup: boolean;
   activity: ActivityState;
   status: ClaudeStatus;
+  windowMode: WindowMode;
   buy: (def: GeneratorDef) => void;
   dismissOffline: () => void;
   setNotifyWhenWaiting: (on: boolean) => void;
+  survey: (field: FieldDef) => void;
+  selectField: (id: string) => void;
+  readStory: () => void;
 }
 
 /** The store only mirrors the core's snapshot; the core owns the rules. */
@@ -38,11 +47,24 @@ export const useGame = create<GameStore>((set, get) => ({
   restoredBackup: false,
   activity: emptyActivity(),
   status: "idle",
+  windowMode: "focused",
   buy: (def) => {
     const s = get().state;
     if (s) set({ state: buyGenerator(s, def) });
   },
   dismissOffline: () => set({ offline: null }),
+  survey: (field) => {
+    const s = get().state;
+    if (s) set({ state: startSurvey(s, field, Date.now()) });
+  },
+  selectField: (id) => {
+    const s = get().state;
+    if (s) set({ state: setActiveField(s, rules, id) });
+  },
+  readStory: () => {
+    const s = get().state;
+    if (s) set({ state: markStoryRead(s) });
+  },
   setNotifyWhenWaiting: (on) => {
     const s = get().state;
     if (s) set({ state: { ...s, settings: { ...s.settings, notifyWhenWaiting: on } } });
@@ -82,19 +104,25 @@ export async function startGame(): Promise<void> {
     state = caught.state;
     if (caught.report.elapsedMs >= balance.offlinePopupMinMs) offline = caught.report;
   }
-  state = rollClaudeDay(state, localDay(now), rules.claude);
+  state = checkStory(rollClaudeDay(state, localDay(now), rules.claude), rules.story, now);
   useGame.setState({ state, offline, restoredBackup: loaded.usedIndex > 0 });
 
-  // Every tick uses the real elapsed time, so throttled timers never lose progress.
-  setInterval(() => {
+  // Every tick uses the real elapsed time, so throttled or paused timers never lose progress.
+  // The UI updates less often in the background and barely at all while minimized.
+  const tickDelay: Record<WindowMode, number> = { focused: balance.uiTickMs, background: 250, hidden: 2000 };
+  const tick = () => {
     const s = useGame.getState().state;
-    if (!s) return;
-    const t = Date.now();
-    const dt = t - s.lastTickAt;
-    // Clock jump while running: same clamping as offline progress.
-    const next = dt > balance.offlineCapMs || dt < 0 ? catchUp(s, t, balance.offlineCapMs, rules).state : step(s, dt, rules);
-    useGame.setState({ state: rollClaudeDay(next, localDay(t), rules.claude) });
-  }, balance.uiTickMs);
+    if (s) {
+      const t = Date.now();
+      const dt = t - s.lastTickAt;
+      // Clock jump while running: same clamping as offline progress.
+      const next = dt > balance.offlineCapMs || dt < 0 ? catchUp(s, t, balance.offlineCapMs, rules).state : step(s, dt, rules);
+      useGame.setState({ state: checkStory(rollClaudeDay(next, localDay(t), rules.claude), rules.story, t) });
+    }
+    setTimeout(tick, tickDelay[useGame.getState().windowMode]);
+  };
+  tick();
+  void watchWindowMode((windowMode) => useGame.setState({ windowMode }));
 
   // Claude-Code activity: the watcher buffers events, including those from while the game was closed.
   const pollClaude = async () => {
