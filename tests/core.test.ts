@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buyGenerator, catchUp, clampElapsed, generatorCost, newGame, ratePerSecond, step } from "../src/core";
-import { generators } from "../src/content/generators";
+import { rules } from "../src/content/rules";
+
+const { generators } = rules;
 
 const drone = generators[0]!;
 const HOUR = 3_600_000;
@@ -17,7 +19,7 @@ describe("time", () => {
 describe("step", () => {
   it("produces linearly from owned generators", () => {
     const s = { ...newGame(0, 0), generators: { [drone.id]: 2 } };
-    const next = step(s, 10_000, generators);
+    const next = step(s, 10_000, rules);
     expect(next.resources.ore.toNumber()).toBeCloseTo(2 * drone.baseRate * 10);
     expect(next.lastTickAt).toBe(10_000);
   });
@@ -25,14 +27,14 @@ describe("step", () => {
   it("gives the same result for one big step and many small steps", () => {
     const s = { ...newGame(0, 0), generators: { [drone.id]: 3 } };
     let small = s;
-    for (let i = 0; i < 100; i++) small = step(small, 100, generators);
-    const big = step(s, 10_000, generators);
+    for (let i = 0; i < 100; i++) small = step(small, 100, rules);
+    const big = step(s, 10_000, rules);
     expect(small.resources.ore.toNumber()).toBeCloseTo(big.resources.ore.toNumber(), 6);
   });
 
   it("ignores negative dt", () => {
     const s = newGame(0, 5);
-    expect(step(s, -1000, generators)).toBe(s);
+    expect(step(s, -1000, rules)).toBe(s);
   });
 });
 
@@ -52,14 +54,14 @@ describe("buying", () => {
 
   it("adds production after buying", () => {
     const s = buyGenerator(newGame(0, 100), drone);
-    expect(ratePerSecond(s, generators, "ore").toNumber()).toBe(drone.baseRate);
+    expect(ratePerSecond(s, rules, "ore").toNumber()).toBe(drone.baseRate);
   });
 });
 
 describe("offline progress", () => {
   it("caps offline time and resets the reference point", () => {
     const s = { ...newGame(0, 0), generators: { [drone.id]: 1 } };
-    const { state, report } = catchUp(s, 48 * HOUR, 24 * HOUR, generators);
+    const { state, report } = catchUp(s, 48 * HOUR, 24 * HOUR, rules);
     expect(report.elapsedMs).toBe(24 * HOUR);
     expect(report.oreGained.toNumber()).toBeCloseTo(24 * 3600 * drone.baseRate);
     expect(state.lastTickAt).toBe(48 * HOUR);
@@ -67,7 +69,7 @@ describe("offline progress", () => {
 
   it("gives nothing and loses nothing when the clock went backwards", () => {
     const s = { ...newGame(10 * HOUR, 7), generators: { [drone.id]: 1 } };
-    const { state, report } = catchUp(s, 5 * HOUR, 24 * HOUR, generators);
+    const { state, report } = catchUp(s, 5 * HOUR, 24 * HOUR, rules);
     expect(report.elapsedMs).toBe(0);
     expect(state.resources.ore.toNumber()).toBe(7);
     expect(state.lastTickAt).toBe(5 * HOUR);

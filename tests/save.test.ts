@@ -35,3 +35,24 @@ describe("savegame", () => {
     expect(pickValidSave([]).state).toBeNull();
   });
 });
+
+describe("migration v1 -> v2", () => {
+  it("adds empty Claude bookkeeping to a v1 save", () => {
+    const s = deserialize(v1);
+    expect(s.claude.totals.cores).toBe(0);
+    expect(s.claude.sessions).toEqual({});
+  });
+
+  it("keeps Claude bookkeeping through a round trip", () => {
+    const base = newGame(0, 0);
+    const s = { ...base, claude: { ...base.claude, day: "2026-12-12", dayCores: 12.5, sessions: { a: { weighted: 99, lastDay: "2026-12-12" } } } };
+    const back = deserialize(serialize(s, 1));
+    expect(back.claude.dayCores).toBe(12.5);
+    expect(back.claude.sessions.a?.weighted).toBe(99);
+  });
+
+  it("tolerates garbage in the Claude section", () => {
+    const json = JSON.stringify({ ...JSON.parse(serialize(newGame(0, 0), 1)), claude: { dayCores: "x", sessions: [1] } });
+    expect(deserialize(json).claude.dayCores).toBe(0);
+  });
+});

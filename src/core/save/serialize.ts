@@ -1,27 +1,31 @@
 import { D, type Decimal } from "../decimal";
+import { emptyClaudeState, type ClaudeState } from "../claude";
 import type { GameState, ResourceId } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV1 {
-  version: 1;
+interface SaveV2 {
+  version: 2;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
   generators: Record<string, number>;
   stats: { producedOre: string };
+  /** Plain numbers; null in saves migrated from v1. */
+  claude: ClaudeState | null;
 }
 
 const RESOURCE_IDS: readonly ResourceId[] = ["ore", "computeCores"];
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV1 = {
+  const save: SaveV2 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
     resources: { ore: state.resources.ore.toString(), computeCores: state.resources.computeCores.toString() },
     generators: { ...state.generators },
     stats: { producedOre: state.stats.producedOre.toString() },
+    claude: state.claude,
   };
   return JSON.stringify(save);
 }
@@ -59,5 +63,37 @@ export function deserialize(json: string): GameState {
     resources: res,
     generators: owned,
     stats: { producedOre: parseDecimal(stats.producedOre ?? "0", "stats.producedOre") },
+    claude: parseClaude(save.claude),
+  };
+}
+
+function num(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
+/** Lenient: bad bookkeeping data must never make a save unloadable. */
+function parseClaude(value: unknown): ClaudeState {
+  const empty = emptyClaudeState();
+  if (!isRecord(value)) return empty;
+  const totals = isRecord(value.totals) ? value.totals : {};
+  const tokens = isRecord(totals.tokens) ? totals.tokens : {};
+  const sessions: ClaudeState["sessions"] = {};
+  if (isRecord(value.sessions)) {
+    for (const [id, s] of Object.entries(value.sessions)) {
+      if (isRecord(s) && typeof s.lastDay === "string") sessions[id] = { weighted: num(s.weighted), lastDay: s.lastDay };
+    }
+  }
+  return {
+    day: typeof value.day === "string" ? value.day : "",
+    dayRawCores: num(value.dayRawCores),
+    dayToolCalls: num(value.dayToolCalls),
+    dayCores: num(value.dayCores),
+    sessions,
+    totals: {
+      tokens: { input: num(tokens.input), output: num(tokens.output), cacheRead: num(tokens.cacheRead), cacheCreation: num(tokens.cacheCreation) },
+      toolCalls: num(totals.toolCalls),
+      sessions: num(totals.sessions),
+      cores: num(totals.cores),
+    },
   };
 }

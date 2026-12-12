@@ -1,5 +1,5 @@
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 type RawSave = Record<string, unknown>;
 
@@ -7,7 +7,10 @@ type RawSave = Record<string, unknown>;
  * migrations[n] turns a version-n save into a version-(n+1) save.
  * Each entry needs a test with an old save as fixture in tests/fixtures/saves/.
  */
-export const migrations: Record<number, (save: RawSave) => RawSave> = {};
+export const migrations: Record<number, (save: RawSave) => RawSave> = {
+  // v2: Claude-Code activity (Rechenkerne bookkeeping and coding stats).
+  1: (save) => ({ ...save, claude: null }),
+};
 
 export function migrate(save: RawSave): RawSave {
   let current = save;

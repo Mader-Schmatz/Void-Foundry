@@ -1,3 +1,4 @@
+import type { ClaudeBalance, ClaudeState } from "./claude";
 import type { Decimal } from "./decimal";
 
 export type ResourceId = "ore" | "computeCores";
@@ -12,6 +13,13 @@ export interface GameState {
   stats: {
     producedOre: Decimal;
   };
+  claude: ClaudeState;
+}
+
+/** Content and balance the core runs on. Passed in so the core never imports content directly. */
+export interface GameRules {
+  generators: readonly GeneratorDef[];
+  claude: ClaudeBalance;
 }
 
 export interface GeneratorDef {

@@ -1,17 +1,18 @@
 import { D } from "./decimal";
 import { generatorCost, ratePerSecond } from "./production";
-import type { GameState, GeneratorDef } from "./types";
+import { emptyClaudeState } from "./claude";
+import type { GameRules, GameState, GeneratorDef } from "./types";
 
 /**
  * Advances the simulation by dtMs. Pure: returns a new state.
  * Production is linear in time, so one call handles any dt exactly
  * (offline progress uses the same path).
  */
-export function step(state: GameState, dtMs: number, generators: readonly GeneratorDef[]): GameState {
+export function step(state: GameState, dtMs: number, rules: GameRules): GameState {
   const dt = Math.max(0, Number.isFinite(dtMs) ? dtMs : 0);
   if (dt === 0) return state;
   const seconds = dt / 1000;
-  const oreGain = ratePerSecond(state, generators, "ore").mul(seconds);
+  const oreGain = ratePerSecond(state, rules, "ore").mul(seconds);
   return {
     ...state,
     lastTickAt: state.lastTickAt + dt,
@@ -44,5 +45,6 @@ export function newGame(nowMs: number, startingOre: number): GameState {
     resources: { ore: D(startingOre), computeCores: D(0) },
     generators: {},
     stats: { producedOre: D(0) },
+    claude: emptyClaudeState(),
   };
 }

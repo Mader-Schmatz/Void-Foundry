@@ -1,6 +1,7 @@
 import { useEffect } from "react";
-import { formatNumber, generatorCost, ratePerSecond, canBuy } from "../core";
+import { canBuy, claudeBoost, formatNumber, generatorCost, ratePerSecond } from "../core";
 import { generators } from "../content/generators";
+import { rules } from "../content/rules";
 import { formatDuration, t } from "../content/i18n";
 import { startGame, useGame } from "./store";
 import "./app.css";
@@ -27,11 +28,12 @@ export function App() {
         <div>
           <span className="label">{t("resource.ore")}</span>
           <span className="value">{formatNumber(state.resources.ore)}</span>
-          <span className="rate">{t("rate.perSecond", { value: formatNumber(ratePerSecond(state, generators, "ore")) })}</span>
+          <span className="rate">{t("rate.perSecond", { value: formatNumber(ratePerSecond(state, rules, "ore")) })}</span>
         </div>
         <div>
           <span className="label">{t("resource.computeCores")}</span>
           <span className="value">{formatNumber(state.resources.computeCores)}</span>
+          <span className="rate">{t("claude.boost", { value: Math.round(claudeBoost(state.claude, rules.claude) * 100) })}</span>
         </div>
       </section>
 

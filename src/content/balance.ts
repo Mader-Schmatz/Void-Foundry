@@ -1,3 +1,5 @@
+import type { ClaudeBalance } from "../core/claude";
+
 /** All balancing constants in one place. Values marked TODO still need tuning. */
 export const balance = {
   startingOre: 15,
@@ -8,4 +10,22 @@ export const balance = {
   autosaveIntervalMs: 30 * 1000,
   /** UI renders at most 10 times per second. */
   uiTickMs: 100,
+  claudePollMs: 1000,
 } as const;
+
+/**
+ * Claude Code activity → Rechenkerne. TODO(balance): first estimates from the spike
+ * (typical response: ~300 output, ~80k cache-read, 1–40k cache-creation tokens).
+ * A normal day of work should give roughly +20–40 % production.
+ */
+export const claudeBalance: ClaudeBalance = {
+  // Output counts most; cache reads are huge numbers and almost ignored.
+  weights: { output: 1, input: 0.1, cacheCreation: 0.02, cacheRead: 0.001 },
+  coresPerLog: 10,
+  dailySoftcap: 150,
+  toolBonusPerCall: 0.2,
+  toolBonusDailyCap: 30,
+  maxBoost: 0.4,
+  boostHalfPoint: 100,
+  sessionRetentionDays: 2,
+};

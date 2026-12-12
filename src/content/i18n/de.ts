@@ -6,6 +6,7 @@ export const de = {
   "generator.owned": "Besitz: {count}",
   "generator.buy": "Kaufen ({cost} Erz)",
   "rate.perSecond": "{value}/s",
+  "claude.boost": "+{value} % Produktion heute",
   "offline.title": "Während du weg warst …",
   "offline.body": "{duration} lang wurde weiter abgebaut: +{ore} Erz.",
   "offline.ok": "Einsammeln",

@@ -1,8 +1,9 @@
 import { create } from "zustand";
-import { buyGenerator, catchUp, newGame, pickValidSave, serialize, step } from "../core";
+import { applyClaudeEvents, buyGenerator, catchUp, newGame, pickValidSave, rollClaudeDay, serialize, step } from "../core";
 import type { GameState, GeneratorDef, OfflineReport } from "../core";
 import { balance } from "../content/balance";
-import { generators } from "../content/generators";
+import { rules } from "../content/rules";
+import { drainClaudeEvents, localDay } from "../bridge/claude";
 import { onBeforeClose, saveStore } from "../bridge/tauri";
 
 interface GameStore {
@@ -43,10 +44,11 @@ export async function startGame(): Promise<void> {
   let state = loaded.state ?? newGame(now, balance.startingOre);
   let offline: OfflineReport | null = null;
   if (loaded.state) {
-    const caught = catchUp(state, now, balance.offlineCapMs, generators);
+    const caught = catchUp(state, now, balance.offlineCapMs, rules);
     state = caught.state;
     if (caught.report.elapsedMs >= balance.offlinePopupMinMs) offline = caught.report;
   }
+  state = rollClaudeDay(state, localDay(now), rules.claude);
   useGame.setState({ state, offline, restoredBackup: loaded.usedIndex > 0 });
 
   // Every tick uses the real elapsed time, so throttled timers never lose progress.
@@ -55,13 +57,23 @@ export async function startGame(): Promise<void> {
     if (!s) return;
     const t = Date.now();
     const dt = t - s.lastTickAt;
-    if (dt > balance.offlineCapMs || dt < 0) {
-      // Clock jump while running: same clamping as offline progress.
-      useGame.setState({ state: catchUp(s, t, balance.offlineCapMs, generators).state });
-    } else {
-      useGame.setState({ state: step(s, dt, generators) });
-    }
+    // Clock jump while running: same clamping as offline progress.
+    const next = dt > balance.offlineCapMs || dt < 0 ? catchUp(s, t, balance.offlineCapMs, rules).state : step(s, dt, rules);
+    useGame.setState({ state: rollClaudeDay(next, localDay(t), rules.claude) });
   }, balance.uiTickMs);
+
+  // Claude-Code activity: the watcher buffers events, including those from while the game was closed.
+  const pollClaude = async () => {
+    try {
+      const events = await drainClaudeEvents();
+      const s = useGame.getState().state;
+      if (events.length > 0 && s) useGame.setState({ state: applyClaudeEvents(s, events, rules.claude).state });
+    } catch (e) {
+      console.warn("Claude activity unavailable:", e);
+    }
+  };
+  void pollClaude();
+  setInterval(() => void pollClaude(), balance.claudePollMs);
 
   setInterval(() => void persist(), balance.autosaveIntervalMs);
   await onBeforeClose(persist);
