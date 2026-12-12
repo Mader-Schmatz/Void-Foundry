@@ -3,11 +3,13 @@ import type { GameRules, GameState, ShipLocation } from "./types";
 export const fieldLocation = (id: string): ShipLocation => `field:${id}`;
 export const planetLocation = (id: string): ShipLocation => `planet:${id}`;
 export const stationLocation = (id: string): ShipLocation => `station:${id}`;
+/** The Aurex access point at the system edge: where the ship arrives. */
+export const ACCESS_LOCATION: ShipLocation = "access:aurex";
 
-export function parseLocation(loc: ShipLocation): { kind: "field" | "planet" | "station"; id: string } | null {
+export function parseLocation(loc: ShipLocation): { kind: "field" | "planet" | "station" | "access"; id: string } | null {
   const i = loc.indexOf(":");
   const kind = loc.slice(0, i);
-  if (i < 0 || (kind !== "field" && kind !== "planet" && kind !== "station")) return null;
+  if (i < 0 || (kind !== "field" && kind !== "planet" && kind !== "station" && kind !== "access")) return null;
   return { kind, id: loc.slice(i + 1) };
 }
 
@@ -15,7 +17,7 @@ export const shipAt = (state: GameState, loc: ShipLocation): boolean => state.sh
 
 /** True while the ship is parked at the field the drones work in: ore goes straight into the hold. */
 export function shipAtActiveField(state: GameState): boolean {
-  return state.ship.at === fieldLocation(state.fields.active);
+  return state.fields.active !== "" && state.ship.at === fieldLocation(state.fields.active);
 }
 
 /** Travel time in ms for a distance in map units. */

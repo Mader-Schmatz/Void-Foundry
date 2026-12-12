@@ -201,7 +201,7 @@ export async function playSlot(slot: number): Promise<void> {
 
 /** Starts a new game in an empty slot with the world settings. */
 export async function createSlot(slot: number, seed: number, difficulty: Difficulty): Promise<void> {
-  const state = newGame(Date.now(), rules.difficulty[difficulty].startingOre, seed, "alpha", difficulty);
+  const state = newGame(Date.now(), rules.difficulty[difficulty].startingOre, seed, null, difficulty);
   enter(slot, state, null, false);
 }
 

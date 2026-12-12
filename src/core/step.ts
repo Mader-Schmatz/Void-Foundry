@@ -4,7 +4,7 @@ import { generatorCost, isUnlocked, rates } from "./production";
 import { hashSeed } from "./rng";
 import { finishProbe, techAllows } from "./tech";
 import { finishTravel, shipAtActiveField } from "./ship";
-import { depositInto } from "./storage";
+import { depositInto, storageStacks } from "./storage";
 import type { Difficulty, GameRules, GameState, GeneratorDef, Settings } from "./types";
 
 export const DEFAULT_SETTINGS: Settings = { notifyWhenWaiting: false, maxFps: 15, throttleBackground: true, textureQuality: "medium" };
@@ -33,8 +33,8 @@ function stepChunk(state: GameState, dt: number, rules: GameRules): GameState {
     const field = state.fields.active;
     const here = storages[field];
     if (here) {
-      const a = depositInto(here, rules.storage.stack, "ore", minedOreAway);
-      const b = depositInto(a.storage, rules.storage.stack, "crystals", minedCrystalsAway);
+      const a = depositInto(here, storageStacks(rules), "ore", minedOreAway);
+      const b = depositInto(a.storage, storageStacks(rules), "crystals", minedCrystalsAway);
       storages = { ...storages, [field]: b.storage };
     }
   }
@@ -128,7 +128,7 @@ export function buyGenerator(state: GameState, def: GeneratorDef, rules?: GameRu
   };
 }
 
-export function newGame(nowMs: number, startingOre: number, systemSeed = hashSeed(nowMs), firstField = "alpha", difficulty: Difficulty = "normal"): GameState {
+export function newGame(nowMs: number, startingOre: number, systemSeed = hashSeed(nowMs), firstField: string | null = "alpha", difficulty: Difficulty = "normal"): GameState {
   return {
     lastTickAt: nowMs,
     resources: { ore: D(startingOre), metal: D(0), crystals: D(0), credits: D(0), computeCores: D(0) },
@@ -137,14 +137,15 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     claude: emptyClaudeState(),
     settings: { ...DEFAULT_SETTINGS },
     systemSeed,
-    fields: { scouted: [firstField], active: firstField, scouting: null },
+    // Without a first field the ship arrives at the access point and the player scouts one.
+    fields: firstField ? { scouted: [firstField], active: firstField, scouting: null } : { scouted: [], active: "", scouting: null },
     story: { introSeen: false, log: [], read: 0 },
     structures: {},
     upgrades: [],
     planets: {},
     tech: { unlocked: [], probe: null },
     difficulty,
-    ship: { at: `field:${firstField}`, travel: null },
+    ship: { at: firstField ? `field:${firstField}` : "access:aurex", travel: null },
     storages: {},
   };
 }

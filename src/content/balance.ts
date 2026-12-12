@@ -40,17 +40,16 @@ export const claudeBalance: ClaudeBalance = {
 
 /** Difficulty levels chosen in the world settings. TODO(balance): first estimates. */
 export const difficulty: Readonly<Record<Difficulty, DifficultyDef>> = {
-  easy: { production: 1.5, techCost: 0.75, startingOre: 30 },
-  normal: { production: 1, techCost: 1, startingOre: 25 },
-  hard: { production: 0.7, techCost: 1.4, startingOre: 25 },
+  easy: { production: 1.5, techCost: 0.75, startingOre: 75 },
+  normal: { production: 1, techCost: 1, startingOre: 60 },
+  hard: { production: 0.7, techCost: 1.4, startingOre: 60 },
 };
 
 /** Storage stations and ship travel. Slot counts as Julian specified; costs are first estimates. */
 export const storage: StorageBalance = {
-  stack: 150,
   kinds: {
-    simple: { startSlots: 4, slotsPerLevel: 4, maxSlots: 24, columns: 4, cost: { resource: "metal", base: 120, growth: 1.8 } },
-    complex: { startSlots: 24, slotsPerLevel: 12, maxSlots: 96, columns: 12, cost: { resource: "metal", base: 1500, growth: 1.9 } },
+    simple: { startSlots: 4, slotsPerLevel: 4, maxSlots: 24, columns: 4, stack: 1000, cost: { resource: "metal", base: 120, growth: 1.8 } },
+    complex: { startSlots: 24, slotsPerLevel: 12, maxSlots: 96, columns: 12, stack: 5000, cost: { resource: "metal", base: 1500, growth: 1.9 } },
   },
   shipSpeed: 45,
   minTravelSeconds: 3,

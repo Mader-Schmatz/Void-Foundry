@@ -7,7 +7,7 @@ export const story: readonly StoryEntry[] = [
   { id: "quota", from: "aurex", titleKey: "story.quota.title", bodyKey: "story.quota.body", trigger: { kind: "produced", resource: "ore", amount: 500 } },
   { id: "helion", from: "helion", titleKey: "story.helion.title", bodyKey: "story.helion.body", trigger: { kind: "owned", generator: "miningDrone", count: 8 } },
   { id: "firstMetal", from: "aurex", titleKey: "story.firstMetal.title", bodyKey: "story.firstMetal.body", trigger: { kind: "produced", resource: "metal", amount: 1 } },
-  { id: "survey", from: "ship", titleKey: "story.survey.title", bodyKey: "story.survey.body", trigger: { kind: "scouted", count: 2 } },
+  { id: "survey", from: "ship", titleKey: "story.survey.title", bodyKey: "story.survey.body", trigger: { kind: "scouted", count: 1 } },
   { id: "crystals", from: "ship", titleKey: "story.crystals.title", bodyKey: "story.crystals.body", trigger: { kind: "resource", resource: "crystals", amount: 1 } },
   { id: "stations", from: "aurex", titleKey: "story.stations.title", bodyKey: "story.stations.body", trigger: { kind: "produced", resource: "metal", amount: 100 } },
   { id: "nexus", from: "ship", titleKey: "story.nexus.title", bodyKey: "story.nexus.body", trigger: { kind: "structure", structure: "nexus", level: 1 } },

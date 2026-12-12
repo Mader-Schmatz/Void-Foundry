@@ -3,6 +3,11 @@ import { fieldLocation, shipAt } from "./ship";
 import { techAllows } from "./tech";
 import type { FieldStorage, GameRules, GameState, StorageItem, StorageKind, StorageSlot, StorageStation } from "./types";
 
+/** Stack size per storage kind. */
+export type StorageStacks = Record<StorageKind, number>;
+
+export const storageStacks = (rules: GameRules): StorageStacks => ({ simple: rules.storage.kinds.simple.stack, complex: rules.storage.kinds.complex.stack });
+
 export const STORAGE_KINDS: readonly StorageKind[] = ["simple", "complex"];
 
 export function storageSlots(rules: GameRules, kind: StorageKind, level: number): number {
@@ -52,7 +57,7 @@ export function upgradeStorage(state: GameState, rules: GameRules, fieldId: stri
  * Puts goods into a field's storages: simple first, then complex; existing stacks first, then empty slots.
  * Returns the new storage and what did not fit.
  */
-export function depositInto(storage: FieldStorage, stack: number, item: StorageItem, amount: number): { storage: FieldStorage; left: number } {
+export function depositInto(storage: FieldStorage, stacks: StorageStacks, item: StorageItem, amount: number): { storage: FieldStorage; left: number } {
   let left = amount;
   if (left <= 0) return { storage, left: 0 };
   const next: FieldStorage = { ...storage };
@@ -60,6 +65,7 @@ export function depositInto(storage: FieldStorage, stack: number, item: StorageI
     const st = storage[kind];
     if (!st || left <= 0) continue;
     const slots = [...st.slots];
+    const stack = stacks[kind];
     for (let pass = 0; pass < 2 && left > 0; pass++) {
       for (let i = 0; i < slots.length && left > 0; i++) {
         const s = slots[i];
@@ -79,9 +85,12 @@ export function depositInto(storage: FieldStorage, stack: number, item: StorageI
   return { storage: next, left };
 }
 
-export function storageFree(storage: FieldStorage | undefined, stack: number, item: StorageItem): number {
+export function storageFree(storage: FieldStorage | undefined, stacks: StorageStacks, item: StorageItem): number {
   let free = 0;
-  for (const kind of STORAGE_KINDS) for (const s of storage?.[kind]?.slots ?? []) free += !s ? stack : s.item === item ? stack - s.amount : 0;
+  for (const kind of STORAGE_KINDS) {
+    const stack = stacks[kind];
+    for (const s of storage?.[kind]?.slots ?? []) free += !s ? stack : s.item === item ? stack - s.amount : 0;
+  }
   return free;
 }
 

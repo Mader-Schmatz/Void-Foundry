@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  D, canTravel, catchUp, deserialize, depositInto, newGame, serialize, startTravel, step, storageSlots, storageMaxLevel, storedTotal,
+  D, canTravel, catchUp, deserialize, depositInto, newGame, storageStacks, serialize, startTravel, step, storageSlots, storageMaxLevel, storedTotal,
   takeAll, takeSlot, upgradeStorage, canUpgradeStorage, type GameState,
 } from "../src/core";
 import { rules } from "../src/content/rules";
 
-const STACK = rules.storage.stack;
+const STACKS = storageStacks(rules);
+const STACK = STACKS.simple;
 function game(extra: Partial<GameState> = {}): GameState {
   const s = newGame(0, 0, 1);
   return { ...s, generators: { miningDrone: 20 }, fields: { ...s.fields, scouted: ["alpha", "beta"] }, ...extra };
@@ -53,6 +54,10 @@ describe("ship", () => {
 });
 
 describe("storage stations", () => {
+  it("stack sizes: 1000 in simple storage, 5000 in complex storage", () => {
+    expect(STACKS).toEqual({ simple: 1000, complex: 5000 });
+  });
+
   it("slot counts and grid as specified: simple 4..24 in rows of 4, complex 24..96 in rows of 12", () => {
     expect(storageSlots(rules, "simple", 1)).toBe(4);
     expect(storageSlots(rules, "simple", storageMaxLevel(rules, "simple"))).toBe(24);
@@ -62,25 +67,25 @@ describe("storage stations", () => {
     expect(rules.storage.kinds.complex.columns).toBe(12);
   });
 
-  it("stacks fill up to 150 before a new slot is used, items do not mix", () => {
+  it("stacks fill up to 1000 (simple) before a new slot is used, items do not mix", () => {
     const st = { simple: { level: 1, slots: [null, null, null, null] } };
-    const a = depositInto(st, STACK, "ore", 200).storage;
-    expect(a.simple?.slots.map((s) => s?.amount ?? 0)).toEqual([150, 50, 0, 0]);
-    const b = depositInto(a, STACK, "crystals", 10).storage;
+    const a = depositInto(st, STACKS, "ore", 1200).storage;
+    expect(a.simple?.slots.map((s) => s?.amount ?? 0)).toEqual([1000, 200, 0, 0]);
+    const b = depositInto(a, STACKS, "crystals", 10).storage;
     expect(b.simple?.slots[2]).toEqual({ item: "crystals", amount: 10 });
-    const c = depositInto(b, STACK, "ore", 1000);
-    expect(c.left).toBeCloseTo(1000 - 100 - 150);
+    const c = depositInto(b, STACKS, "ore", 3000);
+    expect(c.left).toBeCloseTo(3000 - 800 - 1000);
   });
 
   it("taking needs the ship at the field: single stacks and everything", () => {
     let s = withStorage(game());
-    s = { ...s, storages: { alpha: depositInto(s.storages.alpha!, STACK, "ore", 320).storage } };
+    s = { ...s, storages: { alpha: depositInto(s.storages.alpha!, STACKS, "ore", 1320).storage } };
     const away = { ...s, ship: { at: "planet:x", travel: null } };
     expect(takeAll(away, "alpha", "simple")).toBe(away);
     const one = takeSlot(s, "alpha", "simple", 1);
-    expect(one.resources.ore.toNumber()).toBe(150);
+    expect(one.resources.ore.toNumber()).toBe(320);
     const all = takeAll(one, "alpha", "simple");
-    expect(all.resources.ore.toNumber()).toBe(320);
+    expect(all.resources.ore.toNumber()).toBe(1320);
     expect(storedTotal(all.storages.alpha, "ore")).toBe(0);
   });
 
@@ -123,5 +128,40 @@ describe("trading at stations", () => {
     const sold = sellAtStation(docked, rules, def, 0.5);
     expect(sold.resources.metal.toNumber()).toBe(50);
     expect(sold.resources.credits.toNumber()).toBeGreaterThan(0);
+  });
+});
+
+describe("start at the access point", () => {
+  it("a new game starts at the access point with no field scouted; drones have nowhere to mine", () => {
+    const s = newGame(0, 60, 1, null);
+    expect(s.ship.at).toBe("access:aurex");
+    expect(s.fields.scouted).toEqual([]);
+    const withDrones = { ...s, generators: { miningDrone: 3 } };
+    expect(step(withDrones, 60_000, rules).resources.ore.toNumber()).toBe(60);
+  });
+
+  it("every difficulty can scout one of the first fields, fly there, then get the drone blueprint and the first drone", async () => {
+    const { startSurvey, techCost } = await import("../src/core");
+    const firsts = rules.fields.filter((f) => f.survey && f.survey.resource === "ore" && f.survey.amount <= 60);
+    expect(firsts.length).toBeGreaterThanOrEqual(2);
+    for (const d of ["easy", "normal", "hard"] as const) {
+      for (const f of firsts) {
+        let s = newGame(0, rules.difficulty[d].startingOre, 1, null, d);
+        s = startSurvey(s, f, 0);
+        expect(s.fields.scouting?.id).toBe(f.id);
+        s = catchUp(s, f.survey!.minutes * 60_000 + 1, 3_600_000, rules).state;
+        expect(canTravel(s, `field:${f.id}`)).toBe(true);
+        const node = rules.tech.find((n) => n.id === "miningDrone")!;
+        const left = s.resources.ore.toNumber() - techCost(s, rules, node);
+        expect(left).toBeGreaterThanOrEqual(10);
+      }
+    }
+  });
+
+  it("the access point survives save and load", () => {
+    const s = newGame(0, 60, 1, null);
+    const back = deserialize(serialize(s, 1));
+    expect(back.ship.at).toBe("access:aurex");
+    expect(back.fields.scouted).toEqual([]);
   });
 });

@@ -54,6 +54,12 @@ export class SystemGeometry {
       const a = this.startAngle + def.angleOffset;
       return { x: f.x - Math.cos(a) * 30, y: f.y - Math.sin(a) * 30 };
     }
+    if (p.kind === "access") {
+      // Parked a little inwards from the gate.
+      const a = this.system.accessPoint;
+      const len = Math.hypot(a.x, a.y) || 1;
+      return { x: a.x - (a.x / len) * 40, y: a.y - (a.y / len) * 40 };
+    }
     if (p.kind === "planet") {
       const def = this.system.planets.find((x) => x.id === p.id);
       if (!def) return undefined;

@@ -63,11 +63,12 @@ export interface StorageDef {
   maxSlots: number;
   /** Grid width in the storage window. */
   columns: number;
+  /** Most units one slot holds. */
+  stack: number;
   cost: { resource: ResourceId; base: number; growth: number };
 }
 
 export interface StorageBalance {
-  stack: number;
   kinds: Record<StorageKind, StorageDef>;
   /** Map units per second. */
   shipSpeed: number;

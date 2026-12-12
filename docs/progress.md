@@ -41,8 +41,14 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 | Access Point liefert nur Baupläne | ✓ Die Sonde bringt den Bauplan, gebaut wird unter „Bauen“ (auch Lizenzen/Upgrades). Startkapital leicht erhöht, damit die erste Drohne bezahlbar ist |
 | Permanenter Claude-Reiter | ✓ Immer sichtbar oben: wartende Projekte oben und hervorgehoben (mit Wartezeit), darunter arbeitende |
 
+## Runde 5: Juliens Feedback (2026-12-12)
+| Teil | Stand |
+|---|---|
+| Start am Access Point | ✓ Das Schiff kommt am Aurex Access Point an, kein Feld ist vermessen. Feld Alpha (20 Erz, 1 min) und Feld Beta (35 Erz, 3 min) sind sofort vermessbar; Startkapital 60 Erz (Leicht 75) reicht für eine Vermessung, den Drohnen-Bauplan und die erste Drohne |
+| Sonde startet vom Schiff | ✓ Auf der Karte fliegt die Sonde immer von der aktuellen Schiffsposition zum Access Point und zurück |
+| Stapelgrößen | ✓ Einfaches Lager 1000 pro Platz, komplexes Lager 5000 |
+
 ## Offene Punkte
-- Lager-Balancing: Mit 150 pro Stapel ist ein einfaches Lager bei vielen Drohnen schnell voll (so gewünscht, Werte in `src/content/balance.ts`).
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).
 - Rechenkerne-Balancing (`claudeBalance` in `src/content/balance.ts`) ist eine erste Schätzung: 1 Session ≈ +14 %, 3 Sessions ≈ +25 %, 8 Sessions ≈ +30 % Produktion. Der Boost hängt an den heute verdienten Kernen und beginnt jeden Tag neu; die Kerne selbst bleiben als Währung (für Forschung in M3).

@@ -29,6 +29,7 @@ export function travelTo(to: ShipLocation): void {
 export function locationName(state: GameState, loc: ShipLocation): string {
   const p = parseLocation(loc);
   if (!p) return loc;
+  if (p.kind === "access") return t("ship.access");
   if (p.kind === "field") return t(rules.fields.find((f) => f.id === p.id)?.nameKey ?? p.id);
   if (p.kind === "station") return t(rules.structures.find((s) => s.id === p.id)?.nameKey ?? p.id);
   return geometryFor(state.systemSeed).system.planets.find((x) => x.id === p.id)?.name ?? p.id;

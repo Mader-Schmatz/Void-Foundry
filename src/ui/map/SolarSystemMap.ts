@@ -133,6 +133,16 @@ export class SolarSystemMap {
     this.cam.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(width, height) / (2.15 * this.system.belt.outer)));
     this.cam.x = this.system.start.x * 0.25;
     this.cam.y = this.system.start.y * 0.25;
+    const st = this.getState();
+    if (st && st.ship.at === "access:aurex" && st.fields.scouted.length === 0) {
+      // Fresh arrival at the system edge: frame the ship, the first fields and the star.
+      const pts = [this.geo.shipPosition(st, Date.now()).pos, { x: 0, y: 0 }, ...this.fields.filter((f) => f.survey && f.survey.amount <= 60).map((f) => this.geo.fieldPosition(f))];
+      const minX = Math.min(...pts.map((q) => q.x)), maxX = Math.max(...pts.map((q) => q.x));
+      const minY = Math.min(...pts.map((q) => q.y)), maxY = Math.max(...pts.map((q) => q.y));
+      this.cam.x = (minX + maxX) / 2;
+      this.cam.y = (minY + maxY) / 2;
+      this.cam.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(width / ((maxX - minX) * 1.3 + 200), height / ((maxY - minY) * 1.3 + 200))));
+    }
     // Decoration must not swallow clicks meant for fields and planets below it
     // (the stage is interactive, so passive children would still be hit-tested).
     for (const layer of [this.drones, this.shuttles, this.probe, this.probeRoute, this.accessPoint, this.storageMarks, this.ship, this.selection, this.belt]) layer.eventMode = "none";
@@ -553,7 +563,8 @@ export class SolarSystemMap {
     }
     this.accessPoint.children[1]!.rotation = Math.PI / 4 + (now / 60_000) * 0.5;
     const t01 = state ? probeProgress(state, now) : null;
-    const { x: sx, y: sy } = this.system.start;
+    // The probe always leaves from the ship and comes back to it.
+    const { x: sx, y: sy } = state ? this.geo.shipPosition(state, now).pos : this.system.start;
     const { x: ax, y: ay } = this.system.accessPoint;
     if (t01 === null) {
       if (this.probe.visible) this.probeRoute.clear();

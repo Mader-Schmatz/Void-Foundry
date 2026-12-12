@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import {
   STORAGE_KINDS, canTravel, canUpgradeStorage, fieldLocation, formatNumber, parseLocation, sellAtStation, shipAt, shipAtActiveField,
-  stationLocation, stationPrice, storageCost, storageFree, storageMaxLevel, storageSlots, storageUnlocked, takeAll, takeSlot, upgradeStorage,
+  stationLocation, stationPrice, storageCost, storageFree, storageMaxLevel, storageSlots, storageStacks, storageUnlocked, takeAll, takeSlot, upgradeStorage,
   type FieldDef, type GameState, type ShipLocation, type StorageKind, type StructureDef,
 } from "../core";
 import { rules } from "../content/rules";
@@ -35,15 +35,16 @@ export function ShipStatus({ state }: { state: GameState }) {
   const drones = (state.generators.miningDrone ?? 0) + (state.generators.heavyDrone ?? 0);
   let droneText = "";
   if (drones > 0) {
-    if (shipAtActiveField(state)) droneText = t("ship.dronesToShip");
+    if (!field) droneText = t("ship.dronesNoField");
+    else if (shipAtActiveField(state)) droneText = t("ship.dronesToShip");
     else if (!store) droneText = t("ship.dronesIdle", { field: fieldName });
-    else if (storageFree(store, rules.storage.stack, "ore") <= 0) droneText = t("ship.dronesStorageFull", { field: fieldName });
+    else if (storageFree(store, storageStacks(rules), "ore") <= 0) droneText = t("ship.dronesStorageFull", { field: fieldName });
     else droneText = t("ship.dronesToStorage", { field: fieldName });
   }
   return (
     <div className="ship-status">
       <div>{tr ? t("ship.travel", { place: locationName(state, tr.to), seconds: Math.max(0, Math.ceil((tr.arriveAt - state.lastTickAt) / 1000)) }) : t("ship.at", { place: state.ship.at ? locationName(state, state.ship.at) : "" })}</div>
-      {droneText && <div className={`hint ${!shipAtActiveField(state) && (!store || droneText.includes("voll")) ? "warn" : ""}`}>{droneText}</div>}
+      {droneText && <div className={`hint ${!shipAtActiveField(state) && (!field || !store || droneText.includes("voll")) ? "warn" : ""}`}>{droneText}</div>}
     </div>
   );
 }
@@ -109,7 +110,7 @@ function StorageWindow({ state, field, kind, onClose }: { state: GameState; fiel
               key={i}
               className={`storage-slot ${s ? `item-${s.item}` : "empty"}`}
               disabled={!s || !docked || s.amount < 1}
-              title={s ? `${t(`storage.item.${s.item}`)}: ${Math.floor(s.amount)} / ${rules.storage.stack}` : t("storage.empty")}
+              title={s ? `${t(`storage.item.${s.item}`)}: ${Math.floor(s.amount)} / ${rules.storage.kinds[kind].stack}` : t("storage.empty")}
               onClick={() => update((g) => takeSlot(g, field.id, kind, i))}
             >
               {s && (

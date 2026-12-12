@@ -33,7 +33,7 @@ export function meetsRequirement(state: GameState, req: Requirement | undefined)
 }
 
 export function activeField(state: GameState, rules: GameRules): FieldDef | undefined {
-  return rules.fields.find((f) => f.id === state.fields.active) ?? rules.fields[0];
+  return rules.fields.find((f) => f.id === state.fields.active);
 }
 
 export interface EnergyBalance {

@@ -120,7 +120,7 @@ describe("buying", () => {
 describe("asteroid fields", () => {
   it("surveys finish on their own, also offline", () => {
     const s = startSurvey(newGame(0, 1000), field("beta"), 0);
-    expect(s.resources.ore.toNumber()).toBe(750);
+    expect(s.resources.ore.toNumber()).toBe(1000 - field("beta").survey!.amount);
     expect(s.fields.scouting?.id).toBe("beta");
     expect(setActiveField(s, rules, "beta")).toBe(s); // not yet scouted
     const later = catchUp(s, 10 * 60_000, 24 * HOUR, rules).state;
@@ -139,7 +139,7 @@ describe("asteroid fields", () => {
 
 describe("story", () => {
   it("unlocks entries by progress and tracks unread", () => {
-    let s = checkStory(newGame(0, 0), rules.story, 5);
+    let s = checkStory(newGame(0, 0, 1, null), rules.story, 5);
     expect(s.story.log.map((l) => l.id)).toEqual(["arrival"]);
     expect(unreadCount(s)).toBe(1);
     s = markStoryRead(s);

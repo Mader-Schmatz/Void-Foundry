@@ -139,10 +139,11 @@ function parseLevels(value: unknown): Record<string, number> {
 function parseFields(value: unknown): FieldState {
   if (!isRecord(value)) throw new Error("Invalid fields");
   const scouted = strings(value.scouted);
-  const active = typeof value.active === "string" && scouted.includes(value.active) ? value.active : (scouted[0] ?? "alpha");
+  // Empty: a new game that has not scouted a field yet.
+  const active = typeof value.active === "string" && scouted.includes(value.active) ? value.active : (scouted[0] ?? "");
   const sc = value.scouting;
   const scouting = isRecord(sc) && typeof sc.id === "string" && typeof sc.doneAt === "number" ? { id: sc.id, doneAt: sc.doneAt } : null;
-  return { scouted: scouted.length ? scouted : ["alpha"], active, scouting };
+  return { scouted, active, scouting };
 }
 
 function parseStory(value: unknown): StoryState {
@@ -155,14 +156,14 @@ function parseStory(value: unknown): StoryState {
 
 function parseShip(value: unknown, active: string): ShipState {
   const v = isRecord(value) ? value : {};
-  const loc = (x: unknown) => (typeof x === "string" && /^(field|planet|station):/.test(x) ? x : null);
+  const loc = (x: unknown) => (typeof x === "string" && /^(field|planet|station|access):/.test(x) ? x : null);
   const t = isRecord(v.travel) ? v.travel : null;
   const from = t ? loc(t.from) : null;
   const to = t ? loc(t.to) : null;
   if (t && from && to && typeof t.departAt === "number" && typeof t.arriveAt === "number") {
     return { at: null, travel: { from, to, departAt: t.departAt, arriveAt: t.arriveAt } };
   }
-  return { at: loc(v.at) ?? `field:${active}`, travel: null };
+  return { at: loc(v.at) ?? (active ? `field:${active}` : "access:aurex"), travel: null };
 }
 
 function parseStation(value: unknown): StorageStation | undefined {
