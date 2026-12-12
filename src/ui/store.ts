@@ -34,6 +34,7 @@ import { t } from "../content/i18n";
 import { drainClaudeEvents, localDay, notify, windowFocused } from "../bridge/claude";
 import { onBeforeClose, saveStore } from "../bridge/tauri";
 import { watchWindowMode, type WindowMode } from "../bridge/window";
+import type { CloseTarget } from "./map/SolarSystemMap";
 
 interface GameStore {
   state: GameState | null;
@@ -55,6 +56,9 @@ interface GameStore {
   selectField: (id: string) => void;
   readStory: () => void;
   launch: (node: TechNode) => void;
+  /** Open 3D close-up, null while the map is shown. */
+  closeUp: CloseTarget | null;
+  setCloseUp: (target: CloseTarget | null) => void;
 }
 
 /** The store only mirrors the core's snapshot; the core owns the rules. */
@@ -66,6 +70,8 @@ export const useGame = create<GameStore>((set, get) => ({
   status: "idle",
   windowMode: "focused",
   projects: [],
+  closeUp: null,
+  setCloseUp: (closeUp) => set({ closeUp }),
   updateSettings: (patch) => {
     const s = get().state;
     if (s) set({ state: withSettings(s, patch) });

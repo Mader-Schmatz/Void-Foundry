@@ -9,6 +9,7 @@ import { useGame } from "./store";
 export function PlanetInfo({ planet, index, state, onClose }: { planet: PlanetDef; index: number; state: GameState; onClose: () => void }) {
   const outpost = useGame((s) => s.outpost);
   const tradePost = useGame((s) => s.tradePost);
+  const setCloseUp = useGame((s) => s.setCloseUp);
   const ref: PlanetRef = { id: planet.id, kind: planet.kind, index };
   const colony = state.planets[planet.id];
   const level = colony?.outpost ?? 0;
@@ -28,6 +29,7 @@ export function PlanetInfo({ planet, index, state, onClose }: { planet: PlanetDe
       <div>{t(`planet.kind.${planet.kind}`)}</div>
       <div className="hint">{t("planet.orbit", { value: hours >= 1 ? `${hours.toFixed(1).replace(".", ",")} h` : `${Math.round(planet.periodMin)} min` })}</div>
       {planet.moons > 0 && <div className="hint">{t("planet.moons", { count: planet.moons })}</div>}
+      <button onClick={() => setCloseUp({ kind: "planet", id: planet.id })}>{t("close.open")}</button>
 
       {!planetsReachable(state, rules) ? (
         <p className="hint">{t("planet.locked")}</p>

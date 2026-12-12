@@ -3,6 +3,7 @@ import { claudeBoost, formatNumber, generateSystem, rates, unreadCount } from ".
 import { rules } from "../content/rules";
 import { formatDuration, t } from "../content/i18n";
 import { BuildPanel } from "./BuildPanel";
+import { CloseView } from "./close/CloseView";
 import { FieldInfo } from "./FieldInfo";
 import { LogPanel } from "./LogPanel";
 import { MapView } from "./map/MapView";
@@ -21,6 +22,7 @@ export function App() {
   const offline = useGame((s) => s.offline);
   const restoredBackup = useGame((s) => s.restoredBackup);
   const dismissOffline = useGame((s) => s.dismissOffline);
+  const closeUp = useGame((s) => s.closeUp);
   const [panel, setPanel] = useState<Panel>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -43,6 +45,7 @@ export function App() {
   return (
     <main className="app">
       <MapView system={system} selectedId={selected} onSelect={setSelected} />
+      {closeUp && <CloseView target={closeUp} system={system} />}
 
       <header className="hud">
         <div className="hud-block">

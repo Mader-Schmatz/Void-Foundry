@@ -1,0 +1,448 @@
+import {
+  AmbientLight, AdditiveBlending, BoxGeometry, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, Line, LineBasicMaterial,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, SphereGeometry, Vector3,
+  TorusGeometry, WebGLRenderer,
+} from "three";
+import { createRng, type GameState, type StructureDef, type SystemDef } from "../../core";
+import type { CloseTarget } from "../map/SolarSystemMap";
+import {
+  asteroidGeometry, buildAccessGate, buildAurexShip, buildDrone, buildTradeStation, cityLights, disposeTree, glowSprite, planetTexture,
+  type AurexShip,
+} from "./models";
+
+const MAX_DRONES = 16;
+/** One drone cycle in seconds: fly in, mine, fly home. */
+const CYCLE_S = 26;
+const EXIT_WHEEL = 240;
+
+interface DroneView {
+  obj: Group;
+  pod: Group | Mesh | undefined;
+  rock: Vector3;
+  laser: Line;
+  offset: number;
+}
+
+export interface CloseSceneOptions {
+  system: SystemDef;
+  structures: readonly StructureDef[];
+  getState: () => GameState | null;
+  onExit: () => void;
+  maxFps: number;
+}
+
+/**
+ * The 3D close-up. Lives only while it is open: everything (GPU buffers, textures, the WebGL context)
+ * is released on dispose, so the map alone stays within the RAM budget.
+ */
+export class CloseScene {
+  private renderer: WebGLRenderer;
+  private scene = new Scene();
+  private camera = new PerspectiveCamera(45, 1, 0.1, 4000);
+  private orbit = { az: 0.8, el: 0.35, dist: 30, min: 10, max: 60 };
+  private focus = new Vector3();
+  private ship: AurexShip | null = null;
+  private spin: { obj: Group | Mesh; speed: number; axis: "x" | "y" | "z" }[] = [];
+  private drones: DroneView[] = [];
+  private droneKey = "";
+  private droneHome = new Vector3(-60, 6, -20);
+  private rocks: Vector3[] = [];
+  private shuttles: Group[] = [];
+  private shuttleRoute: [Vector3, Vector3] | null = null;
+  private gateField: Mesh | null = null;
+  private probe: Mesh | null = null;
+  private frameId = 0;
+  private last = 0;
+  private wheelPast = 0;
+  private drag: { x: number; y: number; az: number; el: number } | null = null;
+  private cleanups: (() => void)[] = [];
+
+  constructor(
+    private host: HTMLElement,
+    private target: CloseTarget,
+    private opts: CloseSceneOptions,
+  ) {
+    this.renderer = new WebGLRenderer({ antialias: true, powerPreference: "low-power" });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    this.renderer.setClearColor(0x04060b);
+    host.appendChild(this.renderer.domElement);
+    this.buildCommon();
+    this.buildTarget();
+    this.setupInput();
+    this.resize();
+    const loop = (t: number) => {
+      this.frameId = requestAnimationFrame(loop);
+      if (document.hidden) return;
+      if (t - this.last < 1000 / this.opts.maxFps - 1) return;
+      this.last = t;
+      this.frame(Date.now());
+    };
+    this.frameId = requestAnimationFrame(loop);
+  }
+
+  setFps(fps: number): void {
+    this.opts.maxFps = fps;
+  }
+
+  dispose(): void {
+    cancelAnimationFrame(this.frameId);
+    for (const c of this.cleanups) c();
+    disposeTree(this.scene);
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
+  }
+
+  // ---------- scene ----------
+
+  private buildCommon(): void {
+    // Star background on a far sphere.
+    const rng = createRng(this.opts.system.seed ^ 0x3d3d);
+    const pts: number[] = [];
+    const colors: number[] = [];
+    for (let i = 0; i < 2500; i++) {
+      const u = rng() * 2 - 1;
+      const a = rng() * Math.PI * 2;
+      const r = Math.sqrt(1 - u * u) * 1800;
+      pts.push(Math.cos(a) * r, u * 1800, Math.sin(a) * r);
+      const c = new Color().setHSL(0.6 - rng() * 0.5, 0.3, 0.6 + rng() * 0.4);
+      colors.push(c.r, c.g, c.b);
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new Float32BufferAttribute(pts, 3));
+    geo.setAttribute("color", new Float32BufferAttribute(colors, 3));
+    this.scene.add(new Points(geo, new PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true })));
+
+    // The star as a distant glow and the main light.
+    const { star } = this.opts.system;
+    const sunDir = new Vector3(-1, 0.25, 0.4).normalize();
+    const sun = new DirectionalLight(new Color(star.color), 2.6);
+    sun.position.copy(sunDir.clone().multiplyScalar(100));
+    this.scene.add(sun, new AmbientLight(0x8090c0, 0.6), new HemisphereLight(0xbfd0ff, 0x201810, 0.5));
+    const glow = glowSprite(star.glow, 260, 0.9);
+    glow.position.copy(sunDir.clone().multiplyScalar(1500));
+    const core = glowSprite(star.color, 80, 1);
+    core.position.copy(glow.position);
+    this.scene.add(glow, core);
+    // Drones and shuttles come from the ship, which sits away from the sun.
+    this.droneHome.copy(sunDir.clone().multiplyScalar(-70).add(new Vector3(0, 8, -15)));
+  }
+
+  private addShip(at: Vector3, scale: number, rotY: number): void {
+    const ship = buildAurexShip();
+    ship.root.position.copy(at);
+    ship.root.scale.setScalar(scale);
+    ship.root.rotation.y = rotY;
+    this.scene.add(ship.root);
+    this.ship = ship;
+  }
+
+  private buildTarget(): void {
+    const state = this.opts.getState();
+    switch (this.target.kind) {
+      case "ship": {
+        this.addShip(new Vector3(), 1.4, 0.4);
+        this.orbit = { az: 2.2, el: 0.35, dist: 24, min: 10, max: 50 };
+        const nexus = state?.structures.nexus ?? 0;
+        for (let l = 0; l < nexus; l++) {
+          const ring = new Group();
+          const r = 16 + l * 4;
+          const mat = new MeshStandardMaterial({ color: l % 2 ? 0xece8df : 0xc9a24a, metalness: 0.8, roughness: 0.3 });
+          const torus = new Mesh(new TorusGeometry(r, 0.2, 8, 96), mat);
+          ring.add(torus);
+          for (let k = 0; k < 3 + l; k++) {
+            const a = (k / (3 + l)) * Math.PI * 2;
+            const mod = new Mesh(new BoxGeometry(1.2, 1.2, 1.2), new MeshStandardMaterial({ color: 0x15203a, metalness: 0.4, roughness: 0.5 }));
+            mod.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+            ring.add(mod);
+          }
+          ring.rotation.x = Math.PI / 2 + 0.12 * (l - 1);
+          this.scene.add(ring);
+          this.spin.push({ obj: ring, speed: 0.05 + l * 0.02, axis: "z" });
+        }
+        this.orbit.max += nexus * 8;
+        this.addStationsInBackground(state);
+        // Drones leave towards the active field and come back.
+        this.rocks = [new Vector3(80, -5, 60)];
+        this.droneHome.set(0, -1.5, 0);
+        break;
+      }
+      case "field": {
+        const rng = createRng(this.opts.system.seed ^ hash(this.target.id));
+        for (let i = 0; i < 70; i++) {
+          const a = rng() * Math.PI * 2;
+          const d = 4 + Math.sqrt(rng()) * 40;
+          const size = rng() < 0.08 ? 2.5 + rng() * 3 : 0.4 + rng() * 1.4;
+          const m = new Mesh(asteroidGeometry(i + 1, size), new MeshStandardMaterial({ color: new Color().setHSL(0.07, 0.15, 0.25 + rng() * 0.2), roughness: 0.95, metalness: 0.05, flatShading: true }));
+          m.position.set(Math.cos(a) * d, (rng() - 0.5) * 8, Math.sin(a) * d);
+          m.rotation.set(rng() * 3, rng() * 3, rng() * 3);
+          this.scene.add(m);
+          this.spin.push({ obj: m, speed: (rng() - 0.5) * 0.15, axis: "y" });
+          if (size > 0.9 && d < 30) this.rocks.push(m.position.clone().add(new Vector3(0, size + 0.4, 0)));
+        }
+        this.addShip(this.droneHome.clone().multiplyScalar(1.4), 1, 0.9);
+        this.orbit = { az: 0.6, el: 0.4, dist: 40, min: 12, max: 80 };
+        break;
+      }
+      case "station": {
+        const def = this.opts.structures.find((s) => s.id === (this.target as { id: string }).id);
+        const crystal = def?.effect.kind === "trade" && def.effect.resource === "crystals";
+        const station = buildTradeStation(crystal);
+        this.scene.add(station);
+        this.spin.push({ obj: station, speed: 0.08, axis: "y" });
+        this.addShip(this.droneHome.clone(), 1, 0.6);
+        this.shuttleRoute = [this.droneHome.clone(), new Vector3(0, 0, 0)];
+        const level = state?.structures[def?.id ?? ""] ?? 1;
+        for (let i = 0; i < Math.min(4, Math.max(1, level)); i++) {
+          const s = new Group();
+          s.add(new Mesh(new BoxGeometry(1.4, 0.6, 0.7), new MeshStandardMaterial({ color: 0xece8df, metalness: 0.3, roughness: 0.4 })));
+          const l = glowSprite(0x7fc4ff, 0.8, 0.9);
+          l.position.x = -0.6;
+          s.add(l);
+          this.scene.add(s);
+          this.shuttles.push(s);
+        }
+        this.orbit = { az: 0.7, el: 0.35, dist: 20, min: 8, max: 50 };
+        break;
+      }
+      case "planet": {
+        const def = this.opts.system.planets.find((p) => p.id === (this.target as { id: string }).id);
+        if (!def) break;
+        const R = 14;
+        const planet = new Mesh(new SphereGeometry(R, 64, 32), new MeshStandardMaterial({ map: planetTexture(def.kind, def.color, this.opts.system.seed + def.orbitRadius), roughness: 0.85, metalness: 0 }));
+        this.scene.add(planet);
+        this.spin.push({ obj: planet, speed: 0.02, axis: "y" });
+        const atmo = glowSprite(def.kind === "lava" ? 0xff8040 : def.kind === "gas" ? def.color : 0x8fc0ff, R * 2.9, 0.35);
+        this.scene.add(atmo);
+        const colony = state?.planets[def.id];
+        if (colony && colony.outpost > 0) planet.add(cityLights(R, colony.outpost, def.orbitRadius));
+        if (colony?.tradePost) {
+          const post = buildTradeStation(false);
+          post.scale.setScalar(0.35);
+          const holder = new Group();
+          post.position.set(R + 6, 1, 0);
+          holder.add(post);
+          this.scene.add(holder);
+          this.spin.push({ obj: holder, speed: 0.12, axis: "y" });
+        }
+        for (let m = 0; m < def.moons; m++) {
+          const holder = new Group();
+          const moon = new Mesh(new SphereGeometry(1 + m * 0.4, 24, 12), new MeshStandardMaterial({ color: 0x9a978f, roughness: 1 }));
+          moon.position.set(R + 9 + m * 5, (m - 1) * 1.5, 0);
+          holder.add(moon);
+          holder.rotation.y = m * 2;
+          this.scene.add(holder);
+          this.spin.push({ obj: holder, speed: 0.06 / (m + 1), axis: "y" });
+        }
+        this.orbit = { az: 0.4, el: 0.2, dist: 48, min: 22, max: 110 };
+        break;
+      }
+      case "access": {
+        const gate = buildAccessGate();
+        this.scene.add(gate.root);
+        this.gateField = gate.field;
+        this.spin.push({ obj: gate.root, speed: 0.04, axis: "z" });
+        const probe = new Mesh(new SphereGeometry(0.35, 12, 8), new MeshBasicMaterial({ color: 0xffffff }));
+        probe.add(glowSprite(0xf0d58a, 2, 0.9));
+        probe.visible = false;
+        this.scene.add(probe);
+        this.probe = probe;
+        this.orbit = { az: 0.5, el: 0.2, dist: 22, min: 10, max: 50 };
+        break;
+      }
+    }
+  }
+
+  private addStationsInBackground(state: GameState | null): void {
+    let i = 0;
+    for (const def of this.opts.structures) {
+      if (def.site !== "space" || (state?.structures[def.id] ?? 0) === 0) continue;
+      const crystal = def.effect.kind === "trade" && def.effect.resource === "crystals";
+      const s = buildTradeStation(crystal);
+      s.position.set(-30 - i * 18, 4 + i * 3, -40 + i * 25);
+      s.scale.setScalar(0.8);
+      this.scene.add(s);
+      this.spin.push({ obj: s, speed: 0.06, axis: "y" });
+      i++;
+    }
+  }
+
+  // ---------- per frame ----------
+
+  private frame(now: number): void {
+    const t = now / 1000;
+    const state = this.opts.getState();
+    for (const s of this.spin) s.obj.rotation[s.axis] = t * s.speed + (s.obj.userData.base ?? (s.obj.userData.base = s.obj.rotation[s.axis]));
+    if (this.ship) {
+      this.ship.ring.rotation.x = t * 0.3;
+      const blink = Math.floor(t * 1.5) % 2 === 0;
+      this.ship.navLights.forEach((l, i) => (l.visible = i === 2 ? Math.floor(t * 2) % 3 === 0 : blink));
+    }
+    this.updateDrones(state, t);
+    this.updateShuttles(t);
+    if (this.gateField) (this.gateField.material as MeshBasicMaterial).opacity = 0.14 + Math.sin(t * 2) * 0.06;
+    if (this.probe && state) this.updateProbe(state, now);
+
+    const { az, el, dist } = this.orbit;
+    this.camera.position.set(this.focus.x + Math.cos(el) * Math.cos(az) * dist, this.focus.y + Math.sin(el) * dist, this.focus.z + Math.cos(el) * Math.sin(az) * dist);
+    this.camera.lookAt(this.focus);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private updateDrones(state: GameState | null, t: number): void {
+    if (!state || this.rocks.length === 0) return;
+    if (this.target.kind === "field" && state.fields.active !== (this.target as { id: string }).id) {
+      if (this.drones.length) this.setDrones(0, 0);
+      return;
+    }
+    const light = state.generators.miningDrone ?? 0;
+    const heavy = state.generators.heavyDrone ?? 0;
+    const total = Math.min(light + heavy, MAX_DRONES);
+    const nHeavy = Math.min(heavy, Math.round((total * heavy) / Math.max(1, light + heavy)));
+    const key = `${total}:${nHeavy}`;
+    if (key !== this.droneKey) {
+      this.droneKey = key;
+      this.setDrones(total, nHeavy);
+    }
+    const home = this.droneHome;
+    for (const d of this.drones) {
+      const p = (t / CYCLE_S + d.offset) % 1;
+      const work = d.rock;
+      if (p < 0.3) {
+        const k = smooth(p / 0.3);
+        d.obj.position.lerpVectors(home, work, k);
+        d.obj.position.y += Math.sin(k * Math.PI) * 3;
+        d.obj.lookAt(work);
+        d.laser.visible = false;
+        if (d.pod) d.pod.visible = false;
+      } else if (p < 0.72) {
+        // Hover and mine: the laser flickers.
+        d.obj.position.copy(work).add(new Vector3(Math.sin(t * 1.3 + d.offset * 9) * 0.3, 1.2, Math.cos(t + d.offset * 5) * 0.3));
+        d.obj.lookAt(work);
+        d.laser.visible = Math.sin(t * 25 + d.offset * 40) > -0.6;
+        const pos = d.laser.geometry.attributes.position!;
+        pos.setXYZ(0, d.obj.position.x, d.obj.position.y - 0.2, d.obj.position.z);
+        pos.setXYZ(1, work.x, work.y - 0.3, work.z);
+        pos.needsUpdate = true;
+        if (d.pod) d.pod.visible = p > 0.5;
+      } else {
+        const k = smooth((p - 0.72) / 0.28);
+        d.obj.position.lerpVectors(work, home, k);
+        d.obj.position.y += Math.sin(k * Math.PI) * 3;
+        d.obj.lookAt(home);
+        d.laser.visible = false;
+        if (d.pod) d.pod.visible = true;
+      }
+      // Inside the ship's hangar the drone is hidden.
+      d.obj.visible = !(this.target.kind === "ship" && d.obj.position.distanceTo(home) < 1.5);
+    }
+  }
+
+  private setDrones(total: number, heavy: number): void {
+    for (const d of this.drones) {
+      this.scene.remove(d.obj, d.laser);
+      disposeTree(d.obj);
+      disposeTree(d.laser);
+    }
+    this.drones = [];
+    const rng = createRng(total * 31 + heavy);
+    for (let i = 0; i < total; i++) {
+      const obj = buildDrone(i < heavy);
+      obj.scale.setScalar(this.target.kind === "ship" ? 1 : 1.3);
+      const geo = new BufferGeometry();
+      geo.setAttribute("position", new Float32BufferAttribute([0, 0, 0, 0, 0, 0], 3));
+      const laser = new Line(geo, new LineBasicMaterial({ color: 0xff9a4d, transparent: true, opacity: 0.9, blending: AdditiveBlending }));
+      laser.visible = false;
+      const rock = this.rocks[Math.floor(rng() * this.rocks.length)]!.clone();
+      if (this.target.kind === "ship") rock.add(new Vector3((rng() - 0.5) * 30, (rng() - 0.5) * 10, (rng() - 0.5) * 30));
+      this.scene.add(obj, laser);
+      this.drones.push({ obj, pod: obj.getObjectByName("pod") as Mesh | undefined, rock, laser, offset: i / Math.max(1, total) });
+    }
+  }
+
+  private updateShuttles(t: number): void {
+    if (!this.shuttleRoute) return;
+    const [a, b] = this.shuttleRoute;
+    this.shuttles.forEach((s, i) => {
+      const p = (t / 30 + i / this.shuttles.length) % 1;
+      const k = smooth(p < 0.5 ? p * 2 : (1 - p) * 2);
+      s.position.lerpVectors(a, b, k);
+      s.position.y += Math.sin(k * Math.PI) * 4 + i;
+      s.lookAt(p < 0.5 ? b : a);
+    });
+  }
+
+  private updateProbe(state: GameState, now: number): void {
+    const probe = state.tech.probe;
+    const p = this.probe!;
+    if (!probe) {
+      p.visible = false;
+      return;
+    }
+    const k = Math.min(1, Math.max(0, (now - probe.departAt) / (probe.returnAt - probe.departAt)));
+    const toGate = k < 0.5 ? k * 2 : (1 - k) * 2;
+    // Visible on the last part of the way in and the first part of the way back.
+    const far = new Vector3(-90, -10, 60);
+    p.visible = toGate > 0.6;
+    p.position.lerpVectors(far, new Vector3(0, 0, 0), smooth((toGate - 0.6) / 0.4));
+  }
+
+  // ---------- input ----------
+
+  private setupInput(): void {
+    const el = this.renderer.domElement;
+    const down = (e: PointerEvent) => {
+      this.drag = { x: e.clientX, y: e.clientY, az: this.orbit.az, el: this.orbit.el };
+      el.setPointerCapture(e.pointerId);
+    };
+    const move = (e: PointerEvent) => {
+      if (!this.drag) return;
+      this.orbit.az = this.drag.az + (e.clientX - this.drag.x) * 0.006;
+      this.orbit.el = Math.max(-1.2, Math.min(1.2, this.drag.el + (e.clientY - this.drag.y) * 0.006));
+    };
+    const up = () => (this.drag = null);
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const o = this.orbit;
+      if (o.dist >= o.max - 1e-6 && e.deltaY > 0) {
+        this.wheelPast += e.deltaY;
+        if (this.wheelPast >= EXIT_WHEEL) this.opts.onExit();
+        return;
+      }
+      this.wheelPast = 0;
+      o.dist = Math.max(o.min, Math.min(o.max, o.dist * Math.exp(e.deltaY * 0.0012)));
+    };
+    const resize = () => this.resize();
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("wheel", wheel, { passive: false });
+    window.addEventListener("resize", resize);
+    this.cleanups.push(() => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("wheel", wheel);
+      window.removeEventListener("resize", resize);
+    });
+  }
+
+  private resize(): void {
+    const w = this.host.clientWidth || window.innerWidth;
+    const h = this.host.clientHeight || window.innerHeight;
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+}
+
+const smooth = (x: number) => {
+  const k = Math.min(1, Math.max(0, x));
+  return k * k * (3 - 2 * k);
+};
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}

@@ -22,7 +22,7 @@ export function MapView({ system, selectedId, onSelect }: Props) {
 
   useEffect(() => {
     if (!host.current) return;
-    const m = new SolarSystemMap(system, rules.fields, rules.structures, () => useGame.getState().state, { onSelect: (id) => onSelectRef.current(id) });
+    const m = new SolarSystemMap(system, rules.fields, rules.structures, () => useGame.getState().state, { onSelect: (id) => onSelectRef.current(id), onCloseUp: (target) => useGame.getState().setCloseUp(target) });
     map.current = m;
     m.setMode(useGame.getState().windowMode);
     const settings = useGame.getState().state?.settings;
@@ -42,6 +42,7 @@ export function MapView({ system, selectedId, onSelect }: Props) {
     () =>
       useGame.subscribe((s, prev) => {
         if (s.windowMode !== prev.windowMode) map.current?.setMode(s.windowMode);
+        if (s.closeUp !== prev.closeUp) map.current?.setSuspended(s.closeUp !== null);
         const a = s.state?.settings;
         const b = prev.state?.settings;
         if (a && (a.maxFps !== b?.maxFps || a.throttleBackground !== b?.throttleBackground)) map.current?.setFps(a.maxFps, a.throttleBackground);

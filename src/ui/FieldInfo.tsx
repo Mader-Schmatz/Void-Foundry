@@ -5,6 +5,7 @@ import { useGame } from "./store";
 export function FieldInfo({ field, state, onClose }: { field: FieldDef; state: GameState; onClose: () => void }) {
   const survey = useGame((s) => s.survey);
   const selectField = useGame((s) => s.selectField);
+  const setCloseUp = useGame((s) => s.setCloseUp);
   const scouted = state.fields.scouted.includes(field.id);
   const scouting = state.fields.scouting?.id === field.id ? state.fields.scouting : null;
   const active = state.fields.active === field.id;
@@ -22,6 +23,7 @@ export function FieldInfo({ field, state, onClose }: { field: FieldDef; state: G
           <div>{t("field.yield", { value: field.oreMultiplier.toLocaleString("de-DE") })}</div>
           {field.crystalRate > 0 && <div className="hint">{t("field.crystals")}</div>}
           {active ? <div className="hint">{t("field.active")}</div> : <button onClick={() => selectField(field.id)}>{t("field.use")}</button>}
+          <button onClick={() => setCloseUp({ kind: "field", id: field.id })}>{t("close.open")}</button>
         </>
       ) : scouting ? (
         <div className="hint">{t("field.surveying", { minutes: Math.max(1, Math.ceil((scouting.doneAt - state.lastTickAt) / 60_000)) })}</div>

@@ -3,9 +3,21 @@ import { beltRotation, createRng, planetPosition, probeProgress, type FieldDef, 
 import { t } from "../../content/i18n";
 import { hex, radialTexture, shade } from "./textures";
 
+export type CloseTarget =
+  | { kind: "ship" }
+  | { kind: "field"; id: string }
+  | { kind: "station"; id: string }
+  | { kind: "planet"; id: string }
+  | { kind: "access" };
+
 export interface MapCallbacks {
   onSelect: (planetId: string | null) => void;
+  /** Zooming in past the closest 2D zoom over an object opens the 3D close-up. */
+  onCloseUp?: (target: CloseTarget) => void;
 }
+
+/** Extra wheel travel past the closest zoom before the close-up opens (avoids accidental switches). */
+const CLOSE_UP_WHEEL = 240;
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 3;
@@ -66,6 +78,8 @@ export class SolarSystemMap {
   private cam = { x: 0, y: 0, zoom: 0.8 };
   private drag: { x: number; y: number; camX: number; camY: number; moved: boolean } | null = null;
   private disposed = false;
+  private suspended = false;
+  private wheelPastMax = 0;
   private cleanups: (() => void)[] = [];
 
   constructor(
@@ -129,9 +143,16 @@ export class SolarSystemMap {
     this.applyMode();
   }
 
+  /** Stops rendering while the 3D close-up covers the map. */
+  setSuspended(suspended: boolean): void {
+    this.suspended = suspended;
+    this.wheelPastMax = 0;
+    this.applyMode();
+  }
+
   private applyMode(): void {
     if (!this.app.renderer) return;
-    const hidden = this.mode === "hidden" || document.hidden;
+    const hidden = this.mode === "hidden" || document.hidden || this.suspended;
     if (hidden) {
       this.app.ticker.stop();
       return;
@@ -581,7 +602,7 @@ export class SolarSystemMap {
     glow.anchor.set(0.5);
     glow.width = glow.height = 46;
     glow.blendMode = "add";
-    const hull = new Graphics().poly([10, 0, -7, -6, -4, 0, -7, 6]).fill(0xdfe8f5).stroke({ width: 1, color: 0x7fa4d6 });
+    const hull = new Graphics().poly([10, 0, -7, -6, -4, 0, -7, 6]).fill(0xece8df).stroke({ width: 1.2, color: 0xc9a24a }).rect(-3, -0.8, 9, 1.6).fill(0x15203a);
     ship.addChild(glow, hull);
     ship.position.set(this.system.start.x, this.system.start.y);
     ship.rotation = Math.atan2(-this.system.start.y, -this.system.start.x) + Math.PI / 2;
@@ -665,6 +686,16 @@ export class SolarSystemMap {
       const sx = e.clientX - rect.left - rect.width / 2;
       const sy = e.clientY - rect.top - rect.height / 2;
       const before = { x: this.cam.x + sx / this.cam.zoom, y: this.cam.y + sy / this.cam.zoom };
+      if (this.cam.zoom >= MAX_ZOOM - 1e-6 && e.deltaY < 0) {
+        this.wheelPastMax -= e.deltaY;
+        if (this.wheelPastMax >= CLOSE_UP_WHEEL) {
+          this.wheelPastMax = 0;
+          const target = this.closeTargetAt(before.x, before.y);
+          if (target) this.callbacks.onCloseUp?.(target);
+        }
+        return;
+      }
+      this.wheelPastMax = 0;
       this.cam.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.cam.zoom * Math.exp(-e.deltaY * 0.0015)));
       // Zoom around the cursor.
       this.cam.x = before.x - sx / this.cam.zoom;
@@ -673,6 +704,34 @@ export class SolarSystemMap {
     };
     canvas.addEventListener("wheel", onWheel, { passive: false });
     this.cleanups.push(() => canvas.removeEventListener("wheel", onWheel));
+  }
+
+  /** Nearest object under the cursor (world coordinates), or the ship if the cursor is near nothing. */
+  private closeTargetAt(x: number, y: number): CloseTarget | null {
+    const now = Date.now();
+    const state = this.getState();
+    const candidates: { target: CloseTarget; x: number; y: number; r: number }[] = [
+      { target: { kind: "ship" }, ...this.system.start, r: 40 },
+      { target: { kind: "access" }, ...this.system.accessPoint, r: 40 },
+    ];
+    for (const f of this.fields) {
+      if (state?.fields.scouted.includes(f.id)) candidates.push({ target: { kind: "field", id: f.id }, ...this.fieldPosition(f, now), r: 45 });
+    }
+    for (const d of this.structures) {
+      const site = this.stationSite(d);
+      if (site && (state?.structures[d.id] ?? 0) > 0) candidates.push({ target: { kind: "station", id: d.id }, ...site, r: 30 });
+    }
+    for (const p of this.system.planets) candidates.push({ target: { kind: "planet", id: p.id }, ...planetPosition(p, now), r: p.radius + 30 });
+    let best: CloseTarget | null = null;
+    let bestD = Infinity;
+    for (const c of candidates) {
+      const d = Math.hypot(c.x - x, c.y - y) - c.r;
+      if (d < bestD) {
+        bestD = d;
+        best = c.target;
+      }
+    }
+    return bestD <= 60 ? best : null;
   }
 
   private clampCamera(): void {

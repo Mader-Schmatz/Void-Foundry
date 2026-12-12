@@ -22,7 +22,7 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 |---|---|
 | A. Logbuch-Popups, Einstellungsfenster (Leistung 15–120 fps, Benachrichtigungen), Claude-Status pro Projekt | ✓ |
 | B. Skill Tree unten links, fester Pfad, Tooltips; jede Freischaltung per Sonde zum Aurex Access Point (Stufe 1: 10 s hin und zurück, bis 240 s), erste Einheit kommt aus dem Tree, Save v9 | ✓ (alte Spielstände behalten ihre Freischaltungen) |
-| C. Aurex-Schiff + 3D-Nahansicht | offen |
+| C. Aurex-Schiff + 3D-Nahansicht | ✓ three.js, nur beim Öffnen geladen und beim Schließen freigegeben. Ganz nah heranzoomen (oder Button „Nahansicht“) öffnet Schiff, Asteroidenfeld mit abbauenden Drohnen, Handelsstationen mit Shuttles, Planeten mit Stadtlichtern und Handelsposten, Access Point mit Sonde |
 
 ## Offene Punkte
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).
