@@ -16,4 +16,8 @@ export const story: readonly StoryEntry[] = [
   { id: "firstOutpost", from: "ship", titleKey: "story.firstOutpost.title", bodyKey: "story.firstOutpost.body", trigger: { kind: "outposts", count: 1 } },
   { id: "helionScout", from: "helion", titleKey: "story.helionScout.title", bodyKey: "story.helionScout.body", trigger: { kind: "outposts", count: 3 } },
   { id: "helionPrices", from: "helion", titleKey: "story.helionPrices.title", bodyKey: "story.helionPrices.body", trigger: { kind: "resource", resource: "credits", amount: 2000 } },
+  { id: "firstVisitor", from: "ship", titleKey: "story.firstVisitor.title", bodyKey: "story.firstVisitor.body", trigger: { kind: "visits", count: 1 } },
+  { id: "helionDock", from: "helion", titleKey: "story.helionDock.title", bodyKey: "story.helionDock.body", trigger: { kind: "visits", count: 15 } },
+  { id: "helionSpy", from: "ship", titleKey: "story.helionSpy.title", bodyKey: "story.helionSpy.body", trigger: { kind: "visits", count: 60 } },
+  { id: "helionOffer", from: "helion", titleKey: "story.helionOffer.title", bodyKey: "story.helionOffer.body", trigger: { kind: "visits", count: 200 } },
 ];

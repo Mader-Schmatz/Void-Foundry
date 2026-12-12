@@ -35,15 +35,17 @@ describe("stations", () => {
     const s: GameState = { ...base, resources: { ...base.resources, metal: D(10) }, structures: { nexus: 1, tradeMetal: 4 } };
     const after = step(s, 100_000, rules);
     // 4 levels x 0.5/s = 2/s for 100 s would be 200, but only 10 are in stock.
-    expect(after.resources.metal.toNumber()).toBe(0);
-    expect(after.resources.credits.toNumber()).toBeCloseTo(10 * 4);
+    expect(after.resources.metal.toNumber()).toBeCloseTo(0);
+    // Plus docking fees of the Nexus visitors (6 per hour, 50 credits each at the default fee).
+    expect(after.resources.credits.toNumber()).toBeCloseTo(10 * 4 + (100 / 3600) * 6 * 50);
   });
 
   it("a refinery chain feeds trade offline", () => {
     const s: GameState = { ...newGame(0, 0, 1), generators: { miningDrone: 6, solarArray: 1, refinery: 1 }, structures: { nexus: 1, tradeMetal: 1 } };
     const { state } = catchUp(s, HOUR, 24 * HOUR, rules);
     // ~1.15 metal/s produced (Nexus bonus), 0.5/s sold.
-    expect(state.resources.credits.toNumber()).toBeCloseTo(3600 * 0.5 * 4, -2);
+    // Plus one hour of Nexus visitors: 6 x 50 fees and 6 x 40 for repairs.
+    expect(state.resources.credits.toNumber()).toBeCloseTo(3600 * 0.5 * 4 + 6 * 50 + 6 * 40, -2);
     expect(rates(state, rules).trade[0]?.rate).toBe(0.5);
   });
 

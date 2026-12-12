@@ -1,3 +1,4 @@
+import { recallShipDrones } from "./bays";
 import type { GameRules, GameState, ShipLocation } from "./types";
 
 export const fieldLocation = (id: string): ShipLocation => `field:${id}`;
@@ -43,7 +44,8 @@ export function travelFuel(state: GameState, rules: GameRules, distance: number)
 
 /** Fuel and time of a flight: with too little ore in the hold the emergency drive is free but slower. */
 export function flightPlan(state: GameState, rules: GameRules, distance: number): { fuel: number; durationMs: number; emergency: boolean } {
-  const fuel = travelFuel(state, rules, distance);
+  // At the Nexus the own ship refuels for free.
+  const fuel = state.ship.at === "station:nexus" ? 0 : travelFuel(state, rules, distance);
   const durationMs = travelMs(rules, distance);
   if (state.resources.ore.gte(fuel)) return { fuel, durationMs, emergency: false };
   return { fuel: 0, durationMs: durationMs * rules.storage.fuel.emergencySlowdown, emergency: true };
@@ -53,7 +55,7 @@ export function flightPlan(state: GameState, rules: GameRules, distance: number)
 export function startTravel(state: GameState, to: ShipLocation, durationMs: number, nowMs: number, fuel = 0): GameState {
   if (!canTravel(state, to) || !state.ship.at || state.resources.ore.lt(fuel)) return state;
   return {
-    ...state,
+    ...recallShipDrones(state),
     resources: fuel > 0 ? { ...state.resources, ore: state.resources.ore.sub(fuel) } : state.resources,
     ship: { at: null, travel: { from: state.ship.at, to, departAt: nowMs, arriveAt: nowMs + Math.max(0, durationMs) } },
   };

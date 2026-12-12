@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 type RawSave = Record<string, unknown>;
 
@@ -38,6 +38,8 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   },
   // v12: build platform; syncPlatform() puts the owned generators onto it after loading.
   11: (save) => ({ ...save, platform: { modules: {} } }),
+  // v13: solar and hangar slots, Nexus containers and services; syncPlatform() fills the slots after loading.
+  12: (save) => ({ ...save, bays: {}, nexusStorage: [], station: null }),
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

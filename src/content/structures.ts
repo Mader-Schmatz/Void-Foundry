@@ -30,6 +30,15 @@ export const structures: readonly StructureDef[] = [
     effect: { kind: "trade", resource: "crystals", ratePerLevel: 0.02, price: 400 },
   },
   {
+    id: "solarRing",
+    nameKey: "structure.solarRing",
+    descKey: "structure.solarRing.desc",
+    site: "platform",
+    maxLevel: 3,
+    cost: { resource: "metal", base: 120, growth: 2.5 },
+    effect: { kind: "solarSlots" },
+  },
+  {
     id: "segment",
     nameKey: "structure.segment",
     descKey: "structure.segment.desc",

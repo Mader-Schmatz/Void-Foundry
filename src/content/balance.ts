@@ -1,4 +1,4 @@
-import type { Difficulty, DifficultyDef, StorageBalance, LayoutBalance } from "../core/types";
+import type { Difficulty, DifficultyDef, StorageBalance, LayoutBalance, BayBalance, StationBalance } from "../core/types";
 import type { ActivityBalance } from "../core/activity";
 import type { ClaudeBalance } from "../core/claude";
 
@@ -50,12 +50,33 @@ export const layout: LayoutBalance = {
   startPlots: 5,
   plotsPerNexusLevel: 2,
   plotsPerSegment: 4,
-  perSolarNeighbour: 0.1,
-  perMineNeighbour: 0.1,
-  sunward: 0.25,
+  distributor: 0.15,
+  distributorSunward: 0.2,
   capPerModule: 0.5,
   sunwardShare: 0.22,
   crystalShare: 0.1,
+};
+
+/** Solar and hangar slots, drone range, planet yields (Julian approved 2026-12-12). TODO(balance). */
+export const bays: BayBalance = {
+  ship: { solar: 4, hangar: 2 },
+  nexus: { solar: 4, hangar: 2, perLevel: { solar: 1, hangar: 1 } },
+  solarPerRing: 2,
+  rangeSeconds: 8,
+  planets: { rocky: { ore: 1.2, crystals: 0 }, lava: { ore: 2, crystals: 0 }, ice: { ore: 0.3, crystals: 0.006 } },
+};
+
+/** Nexus services and containers (Julian approved 2026-12-12). TODO(balance). */
+export const station: StationBalance = {
+  containerBays: 4,
+  containerSize: { simple: 1, complex: 2 },
+  visitorsPerHour: 6,
+  fees: { low: { credits: 25, traffic: 1.5 }, mid: { credits: 50, traffic: 1 }, high: { credits: 110, traffic: 0.5 } },
+  fuel: { amount: 20, price: 3 },
+  repair: { metal: 5, credits: 40 },
+  rentPerSlotSecond: 0.01,
+  market: { metal: 5, crystals: 450, swing: 0.35 },
+  contracts: { offers: 3, hours: 2 },
 };
 
 /** Storage stations and ship travel. Slot counts as Julian specified; costs are first estimates. */

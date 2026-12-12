@@ -91,6 +91,8 @@ function owns(state: GameState, u: TechUnlock): boolean {
       return Object.values(state.planets).some((c) => c.tradePost);
     case "storage":
       return Object.values(state.storages).some((f) => (f[u.id]?.level ?? 0) > 0);
+    case "planetMining":
+      return Object.values(state.bays).some((b) => b.target?.startsWith("planet:"));
   }
 }
 

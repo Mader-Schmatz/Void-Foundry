@@ -2,7 +2,8 @@ import { claudeBoost } from "./claude";
 import { tradePostMultiplier } from "./colonies";
 import { D, type Decimal } from "./decimal";
 import { layoutExtra } from "./platform";
-import type { FieldDef, GameRules, GameState, GeneratorDef, Requirement, UpgradeTarget } from "./types";
+import { baysInSync, deliveryOf, syncBays, targetYield } from "./bays";
+import type { GameRules, GameState, GeneratorDef, Requirement, UpgradeTarget } from "./types";
 
 /** Global production multiplier: 1 + today's Claude boost + station bonuses. */
 export function productionMultiplier(state: GameState, rules: GameRules): number {
@@ -33,9 +34,6 @@ export function meetsRequirement(state: GameState, req: Requirement | undefined)
   }
 }
 
-export function activeField(state: GameState, rules: GameRules): FieldDef | undefined {
-  return rules.fields.find((f) => f.id === state.fields.active);
-}
 
 export interface EnergyBalance {
   supply: number;
@@ -71,17 +69,22 @@ export interface Rates {
   credits: number;
   /** Ore that converters would like to use per second (at current efficiency). */
   oreUse: number;
-  /** Part of ore and crystals that comes from the drones in the active field (included in ore/crystals). */
+  /** Part of ore and crystals the drones bring into the hold (included in ore/crystals). */
   mined: { ore: number; crystals: number };
+  /** Drone output that goes elsewhere: a field's storage or the Nexus containers (not in ore/crystals). */
+  away: { dest: "nexus" | { field: string }; ore: number; crystals: number }[];
+  /** Drones deployed somewhere, by target (for the map and the close-up). */
+  deployed: Record<string, number>;
   energy: EnergyBalance;
 }
 
 /** Rates per second at the current state (assuming inputs are available). */
-export function rates(state: GameState, rules: GameRules): Rates {
+export function rates(input: GameState, rules: GameRules): Rates {
+  // Generator counts are the truth; slots follow them (older saves, purchases from elsewhere).
+  const state = baysInSync(input, rules) ? input : syncBays(input, rules);
   const mult = productionMultiplier(state, rules);
-  const field = activeField(state, rules);
   const energy = energyBalance(state, rules);
-  const r: Rates = { ore: 0, metal: 0, crystals: 0, credits: 0, oreUse: 0, energy, trade: [], mined: { ore: 0, crystals: 0 } };
+  const r: Rates = { ore: 0, metal: 0, crystals: 0, credits: 0, oreUse: 0, energy, trade: [], mined: { ore: 0, crystals: 0 }, away: [], deployed: {} };
   const oreM = mult * upgradeMultiplier(state, rules, "ore");
   const metalM = mult * upgradeMultiplier(state, rules, "metal");
   const crystalM = mult * upgradeMultiplier(state, rules, "crystals");
@@ -91,12 +94,24 @@ export function rates(state: GameState, rules: GameRules): Rates {
     if (owned === 0) continue;
     const eff = def.energy && def.energy < 0 ? energy.efficiency : 1;
     if (def.mining) {
-      const ore = (def.produces?.rate ?? 0) * owned * oreM * (field?.oreMultiplier ?? 1);
-      const crystals = owned * (field?.crystalRate ?? 0) * crystalM;
-      r.ore += ore;
-      r.crystals += crystals;
-      r.mined.ore += ore;
-      r.mined.crystals += crystals;
+      // Drones mine only where a hangar deployed them.
+      for (const [key, bay] of Object.entries(state.bays)) {
+        if (bay.kind !== def.id || !bay.target) continue;
+        const y = targetYield(state, rules, bay.target);
+        const dest = deliveryOf(state, key, bay);
+        if (!y || !dest) continue;
+        const ore = (def.produces?.rate ?? 0) * bay.level * oreM * y.ore;
+        const crystals = bay.level * y.crystals * crystalM;
+        r.deployed[bay.target] = (r.deployed[bay.target] ?? 0) + bay.level;
+        if (dest === "hold") {
+          r.ore += ore;
+          r.crystals += crystals;
+          r.mined.ore += ore;
+          r.mined.crystals += crystals;
+        } else {
+          r.away.push({ dest, ore, crystals });
+        }
+      }
     } else if (def.consumes && def.produces) {
       // Placement (solar and drones next door) adds throughput on top, outside the multipliers.
       const extra = layoutExtra(state, rules, def.id);

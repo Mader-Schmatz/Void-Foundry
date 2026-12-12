@@ -16,6 +16,8 @@ function triggered(state: GameState, t: StoryTrigger): boolean {
       return (state.structures[t.structure] ?? 0) >= t.level;
     case "outposts":
       return Object.values(state.planets).filter((c) => c.outpost > 0).length >= t.count;
+    case "visits":
+      return state.station.visits >= t.count;
   }
 }
 

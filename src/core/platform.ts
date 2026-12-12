@@ -3,6 +3,7 @@
  * moving is free, and the bonus is added on top of the base output, not multiplied with upgrades.
  */
 import { createRng } from "./rng";
+import { bayType, syncBays } from "./bays";
 import type { GameRules, GameState, GeneratorId, PlatformModule, PlatformState, PlotTerrain } from "./types";
 
 export interface Hex {
@@ -59,7 +60,7 @@ export function terrainAt(seed: number, key: string, rules: GameRules): PlotTerr
   return null;
 }
 
-const isMine = (kind: GeneratorId, rules: GameRules) => rules.generators.find((g) => g.id === kind)?.mining === true;
+const isSupport = (kind: GeneratorId, rules: GameRules) => rules.generators.find((g) => g.id === kind)?.support === true;
 
 /** Bonus of the module on a plot (0..cap), before layout strength. Moving it elsewhere changes it. */
 export function plotBonus(state: GameState, rules: GameRules, key: string, module: PlatformModule | undefined = state.platform.modules[key]): number {
@@ -67,14 +68,12 @@ export function plotBonus(state: GameState, rules: GameRules, key: string, modul
   const l = rules.layout;
   let b = 0;
   if (module.kind === "refinery") {
+    // Power distributors next door feed the refinery; on a sunward plot they deliver more.
     for (const n of neighbours(key)) {
       const other = state.platform.modules[n];
-      if (!other) continue;
-      if (other.kind === "solarArray") b += l.perSolarNeighbour;
-      else if (isMine(other.kind, rules)) b += l.perMineNeighbour;
+      if (other && isSupport(other.kind, rules)) b += terrainAt(state.systemSeed, n, rules) === "sunward" ? l.distributorSunward : l.distributor;
     }
   }
-  if (module.kind === "solarArray" && terrainAt(state.systemSeed, key, rules) === "sunward") b += l.sunward;
   return Math.min(l.capPerModule, b);
 }
 
@@ -102,7 +101,7 @@ export function freePlots(state: GameState, rules: GameRules): string[] {
   return plots(state, rules).filter((k) => !state.platform.modules[k]);
 }
 
-/** Room to buy one more: an existing module of the kind grows, or a free plot takes a new one. */
+/** Room to buy one more on the platform: an existing module of the kind grows, or a free plot takes a new one. */
 export function hasRoom(state: GameState, rules: GameRules, kind: GeneratorId): boolean {
   return Object.values(state.platform.modules).some((m) => m.kind === kind) || freePlots(state, rules).length > 0;
 }
@@ -164,8 +163,10 @@ export function moveModule(state: GameState, rules: GameRules, from: string, to:
  * Missing units go to the kind's module or a free plot; surplus is taken from the smallest modules.
  */
 export function syncPlatform(state: GameState, rules: GameRules): GameState {
-  let s = state;
+  // Solar panels and drones live on their own slots, not on the platform.
+  let s = syncBays(state, rules);
   for (const def of rules.generators) {
+    if (bayType(def)) continue;
     const owned = s.generators[def.id] ?? 0;
     let placed = Object.values(s.platform.modules).filter((m) => m.kind === def.id).reduce((a, m) => a + m.level, 0);
     while (placed < owned) {

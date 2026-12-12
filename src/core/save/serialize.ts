@@ -1,12 +1,13 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type PlatformState } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type PlatformState, type Bay, type NexusContainer, type StationState, type Contract } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 import { parseSettings } from "../settings";
+import { newStation } from "../nexus";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV12 {
-  version: 12;
+interface SaveV13 {
+  version: 13;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -26,11 +27,14 @@ interface SaveV12 {
   ship: ShipState;
   storages: Record<string, FieldStorage>;
   platform: PlatformState;
+  bays: Record<string, Bay>;
+  nexusStorage: NexusContainer[];
+  station: StationState;
 }
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV12 = {
+  const save: SaveV13 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -50,6 +54,9 @@ export function serialize(state: GameState, savedAt: number): string {
     ship: state.ship,
     storages: state.storages,
     platform: state.platform,
+    bays: state.bays,
+    nexusStorage: state.nexusStorage,
+    station: state.station,
   };
   return JSON.stringify(save);
 }
@@ -103,6 +110,9 @@ export function deserialize(json: string): GameState {
     ship: parseShip(save.ship, parseFields(save.fields).active),
     storages: parseStorages(save.storages),
     platform: parsePlatform(save.platform),
+    bays: parseBays(save.bays),
+    nexusStorage: parseContainers(save.nexusStorage),
+    station: parseStationState(save.station),
   };
 }
 
@@ -176,6 +186,49 @@ function parseStation(value: unknown): StorageStation | undefined {
     isRecord(s) && (s.item === "ore" || s.item === "crystals") && typeof s.amount === "number" && s.amount > 0 ? { item: s.item, amount: s.amount } : null,
   );
   return { level: Math.floor(value.level), slots };
+}
+
+function parseBays(value: unknown): Record<string, Bay> {
+  const out: Record<string, Bay> = {};
+  if (!isRecord(value)) return out;
+  for (const [key, b] of Object.entries(value)) {
+    if (!/^(ship|nexus):(solar|hangar):\d+$/.test(key) || !isRecord(b) || typeof b.kind !== "string" || typeof b.level !== "number" || b.level < 1) continue;
+    const target = typeof b.target === "string" && /^(field|planet):/.test(b.target) ? b.target : null;
+    out[key] = { kind: b.kind, level: Math.floor(b.level), target, stay: target !== null && b.stay === true };
+  }
+  return out;
+}
+
+function parseContainers(value: unknown): NexusContainer[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((c: unknown) => {
+    const st = parseStation(c);
+    if (!st || !isRecord(c)) return [];
+    return [{ ...st, kind: c.kind === "complex" ? ("complex" as const) : ("simple" as const) }];
+  });
+}
+
+function parseStationState(value: unknown): StationState {
+  const d = newStation();
+  if (!isRecord(value)) return d;
+  const fee = value.fee === "low" || value.fee === "high" ? value.fee : "mid";
+  const contracts = Array.isArray(value.contracts)
+    ? value.contracts.flatMap((c: unknown) => {
+        if (!isRecord(c) || typeof c.id !== "number" || typeof c.amount !== "number" || typeof c.expiresAt !== "number" || !isRecord(c.reward)) return [];
+        const resource = c.resource === "metal" || c.resource === "crystals" ? c.resource : "ore";
+        const reward = { resource: c.reward.resource === "computeCores" ? ("computeCores" as const) : ("credits" as const), amount: num(c.reward.amount) };
+        return [{ id: c.id, from: c.from === "aurex" ? ("aurex" as const) : ("trader" as const), resource, amount: c.amount, reward, expiresAt: c.expiresAt } as Contract];
+      })
+    : [];
+  return {
+    fee,
+    fuelSales: typeof value.fuelSales === "boolean" ? value.fuelSales : d.fuelSales,
+    repairs: typeof value.repairs === "boolean" ? value.repairs : d.repairs,
+    rent: typeof value.rent === "boolean" ? value.rent : d.rent,
+    visits: num(value.visits),
+    contracts,
+    nextContract: typeof value.nextContract === "number" && value.nextContract >= 1 ? Math.floor(value.nextContract) : d.nextContract,
+  };
 }
 
 function parsePlatform(value: unknown): PlatformState {

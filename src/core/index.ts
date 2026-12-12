@@ -22,3 +22,5 @@ export * from "./tech";
 export * from "./ship";
 export * from "./storage";
 export * from "./platform";
+export * from "./bays";
+export * from "./nexus";

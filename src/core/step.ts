@@ -3,42 +3,46 @@ import { D } from "./decimal";
 import { generatorCost, isUnlocked, rates } from "./production";
 import { hashSeed } from "./rng";
 import { finishProbe, techAllows } from "./tech";
-import { finishTravel, shipAtActiveField } from "./ship";
+import { finishTravel } from "./ship";
 import { depositInto, storageStacks } from "./storage";
-import { hasRoom, placeOne } from "./platform";
+import { hasRoom, placeOne, syncPlatform } from "./platform";
+import { bayType, baysInSync, hasBayRoom, parseBayKey, placeInBay } from "./bays";
+import { applyServices, depositNexus, newStation, refreshContracts, syncNexusStorage } from "./nexus";
 import { DEFAULT_SETTINGS } from "./settings";
-import type { Difficulty, GameRules, GameState, GeneratorDef } from "./types";
+import type { BaseId, Difficulty, GameRules, GameState, GeneratorDef } from "./types";
 
 
 /** Longest span simulated in one piece; offline time is simulated in chunks of this size. */
 export const MAX_CHUNK_MS = 60_000;
 
-function stepChunk(state: GameState, dt: number, rules: GameRules): GameState {
+function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
+  const state = baysInSync(input, rules) ? input : syncPlatform(input, rules);
   const seconds = dt / 1000;
   const r = rates(state, rules);
-  // Away from the active field, the drones fill the storage stations there; what does not fit stays in the rock.
+  // Drones deployed elsewhere fill the storage there (a field's storage or the Nexus containers);
+  // what does not fit stays in the rock.
   let storages = state.storages;
-  let minedOreAway = 0;
-  let minedCrystalsAway = 0;
-  if (!shipAtActiveField(state)) {
-    minedOreAway = r.mined.ore * seconds;
-    minedCrystalsAway = r.mined.crystals * seconds;
-    const field = state.fields.active;
-    const here = storages[field];
-    if (here) {
-      const a = depositInto(here, storageStacks(rules), "ore", minedOreAway);
-      const b = depositInto(a.storage, storageStacks(rules), "crystals", minedCrystalsAway);
-      storages = { ...storages, [field]: b.storage };
+  let nexusStorage = state.nexusStorage;
+  const stacks = storageStacks(rules);
+  for (const a of r.away) {
+    if (a.dest === "nexus") {
+      nexusStorage = depositNexus(depositNexus(nexusStorage, stacks, "ore", a.ore * seconds).list, stacks, "crystals", a.crystals * seconds).list;
+    } else {
+      const here = storages[a.dest.field];
+      if (!here) continue;
+      const x = depositInto(here, stacks, "ore", a.ore * seconds);
+      const y = depositInto(x.storage, stacks, "crystals", a.crystals * seconds);
+      storages = { ...storages, [a.dest.field]: y.storage };
     }
   }
-  const oreGain = r.ore * seconds - minedOreAway;
+  const oreGain = r.ore * seconds;
   // Converters can only use ore that is actually there.
   const available = state.resources.ore.toNumber() + oreGain;
   const want = r.oreUse * seconds;
   const share = want > 0 ? Math.min(1, available / want) : 1;
   const oreUsed = want * share;
   const metalGain = r.metal * seconds * share;
-  const crystalGain = r.crystals * seconds - minedCrystalsAway;
+  const crystalGain = r.crystals * seconds;
 
   // Trade stations sell what is in stock after production; never more than there is.
   const stock: Record<string, number> = {
@@ -73,13 +77,15 @@ function stepChunk(state: GameState, dt: number, rules: GameRules): GameState {
       credits: state.resources.credits.add(creditGain),
     },
     storages,
+    nexusStorage,
     stats: {
       producedOre: state.stats.producedOre.add(oreGain),
       producedMetal: state.stats.producedMetal.add(metalGain),
     },
     fields,
   };
-  return finishTravel(finishProbe(next, rules, end), end);
+  const served = refreshContracts(applyServices(syncNexusStorage(next, rules), rules, seconds), rules, end);
+  return finishTravel(finishProbe(served, rules, end), end);
 }
 
 /**
@@ -98,9 +104,17 @@ export function step(state: GameState, dtMs: number, rules: GameRules): GameStat
   return s;
 }
 
-export function canBuy(state: GameState, def: GeneratorDef, rules?: GameRules): boolean {
+/** Where solar panels and drones go by default: the Nexus while docked there (if it has room), else the ship. */
+export function defaultBase(state: GameState, rules: GameRules, kind: string): BaseId {
+  return state.ship.at === "station:nexus" && hasBayRoom(state, rules, kind, "nexus") ? "nexus" : "ship";
+}
+
+export function canBuy(state: GameState, def: GeneratorDef, rules?: GameRules, base?: BaseId): boolean {
   if (rules ? !generatorAvailable(state, rules, def) : !isUnlocked(state, def)) return false;
-  if (rules && !hasRoom(state, rules, def.id)) return false;
+  if (rules) {
+    const room = bayType(def) ? hasBayRoom(state, rules, def.id, base ?? defaultBase(state, rules, def.id)) : hasRoom(state, rules, def.id);
+    if (!room) return false;
+  }
   const cost = generatorCost(def, state.generators[def.id] ?? 0);
   return state.resources[def.cost.resource].gte(cost);
 }
@@ -114,15 +128,26 @@ export function generatorAvailable(state: GameState, rules: GameRules, def: Gene
  * Buys one generator. With rules it also goes onto the platform: a new module on `at`,
  * else one level more on the kind's module. Returns the same state object if not possible.
  */
-export function buyGenerator(state: GameState, def: GeneratorDef, rules?: GameRules, at?: string): GameState {
-  if (!canBuy(state, def, rules)) return state;
+export function buyGenerator(state: GameState, def: GeneratorDef, rules?: GameRules, at?: string, base?: BaseId): GameState {
+  const b: BaseId = rules ? (base ?? (at ? parseBayKey(at)?.base : undefined) ?? defaultBase(state, rules, def.id)) : "ship";
+  if (!canBuy(state, def, rules, b)) return state;
   const owned = state.generators[def.id] ?? 0;
   const cost = generatorCost(def, owned);
-  const platform = rules ? placeOne(state, rules, def.id, at) : state.platform;
-  if (!platform) return state;
+  let platform = state.platform;
+  let bays = state.bays;
+  if (rules && bayType(def)) {
+    const next = placeInBay(state, rules, def.id, b, at);
+    if (!next) return state;
+    bays = next;
+  } else if (rules) {
+    const next = placeOne(state, rules, def.id, at);
+    if (!next) return state;
+    platform = next;
+  }
   return {
     ...state,
     platform,
+    bays,
     resources: { ...state.resources, [def.cost.resource]: state.resources[def.cost.resource].sub(cost) },
     generators: { ...state.generators, [def.id]: owned + 1 },
   };
@@ -148,5 +173,8 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     ship: { at: firstField ? `field:${firstField}` : "access:aurex", travel: null },
     storages: {},
     platform: { modules: {} },
+    bays: {},
+    nexusStorage: [],
+    station: newStation(),
   };
 }

@@ -35,4 +35,11 @@ export const generators: readonly GeneratorDef[] = [
     mining: true,
     energy: -1,
   },
+  {
+    id: "powerNode",
+    nameKey: "generator.powerNode",
+    descKey: "generator.powerNode.desc",
+    cost: { resource: "ore", base: 120, growth: 1.6 },
+    support: true,
+  },
 ];
