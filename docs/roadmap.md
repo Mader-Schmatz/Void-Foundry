@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Abschnitt 1 fertig, als Nächstes Abschnitt 2 (Spielfluss-Analyse).
+> **Status:** Abschnitte 1–2 fertig, als Nächstes Abschnitt 3 (Priorisierte Roadmap).
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
 
@@ -120,3 +120,142 @@ Sortiert nach Bedeutung. „Regel“ meint die Regeln aus CLAUDE.md.
 15. Die Bauplan-Kosten in Credits (Stufe 6–8) sind fest, die Einnahmen schwanken je nach Ort und Börse stark. Das führt zu Sprüngen im Spieltempo (siehe Abschnitt 2).
 16. `canTravel` verbietet `station:`-Ziele nur noch für alte Saves. Die Handelsstation ist kein eigenes Reiseziel, sondern hängt an einem Feld. Das ist in Ordnung, aber in der UI nicht immer klar.
 17. Der Hook ruft die Spiel-EXE mit `--void-foundry-hook` auf. Nach einem Umzug der EXE ist der Hook still kaputt. Eine Prüfung beim Start (Hook zeigt auf andere EXE → Hinweis) fehlt.
+
+---
+
+## 2. Spielfluss-Analyse
+
+### 2.0 Methode
+
+Ich habe den Ablauf nicht nur im Kopf durchgespielt, sondern mit dem echten Core simuliert: ein gieriger Bot (`newGame` → `step` → dieselben Core-Aktionen wie die UI, Distanzen aus `SystemGeometry`), Schwierigkeit Normal, Seed 12345. Der Bot handelt in festen Abständen und kauft dann alles Sinnvolle: Sonde mit dem billigsten erreichbaren Knoten, Drohnen, Solar bei Energiemangel, Raffinerien bei Erzüberschuss, Handelsstation, Lizenzen, Frachtraum, Stationen an neuen Feldern, Verkauf an der Börse, Aufträge. Drei Spielertypen:
+
+| Spielertyp | handelt alle | entspricht |
+|---|---|---|
+| sehr aktiv | 10 s | jemand, der nur spielt |
+| aktiv | 60 s | Spielen in jeder Claude-Pause |
+| gelegentlich | 5 min | ab und zu ein Blick auf den Zweitmonitor |
+
+Zusätzlich habe ich für 500 Seeds den Start durchgerechnet und an drei Zeitpunkten 8 h Offline-Zeit simuliert. Das Skript war nur lokal und ist nicht im Repo. Die Werte sind Größenordnungen, keine exakten Zeiten: ein Mensch spielt weniger optimal, nutzt aber auch Abkürzungen (z. B. Feld Delta früher).
+
+**Gemessene Eckpunkte (Normal):**
+
+| Ereignis | sehr aktiv (10 s) | aktiv (60 s) | gelegentlich (5 min) |
+|---|---|---|---|
+| erste Drohne | 1,3 min | 4 min | 20 min |
+| erste Raffinerie / erstes Metall | 3,7 min | 9 min | 40 min |
+| erste Raumstation | 8 min | 14 min | 55 min |
+| Handelsstation (erste Credits) | 12 min | 17 min | 70 min |
+| Produktion erreicht Plateau | ~45 min | ~60 min | ~2,5 h |
+| letzter Knoten im Baum | 2,6 h | 2,7 h | 3,75 h |
+| danach | nichts Neues mehr | nichts Neues mehr | nichts Neues mehr |
+
+### 2.1 Die ersten 5 Minuten
+
+**Kritischer Bug: Der Start kann sich festfahren (Softlock).** Startkapital 85 Erz. Vermessung Alpha kostet 20, Beta 35. Der Flug vom Access Point zum Gürtel kostet Treibstoff (`Entfernung / 50`), je nach Seed 25–50 Erz. Danach braucht man 10 Erz für die Sonde und 10 Erz für die erste Drohne. Über 500 Seeds:
+
+| erstes Feld | Rest-Erz nach Flug (min / Median / max) | Seeds mit < 20 Erz (= festgefahren) |
+|---|---|---|
+| Alpha | 15 / 33 / 52 | **6 %** |
+| Beta | 0 / 18 / 38 | **56 %** |
+
+Wer das ertragreichere Feld Beta wählt (die Ankunftsnachricht nennt beide gleichwertig), sitzt in mehr als der Hälfte der Welten ohne Einkommen fest. Es gibt keinen Weg heraus: kein Erz, keine Drohne, kein Erz. Der Notantrieb greift nur, wenn das Erz für den Flug *nicht* reicht, nicht wenn es danach fehlt. Der Test „a new game can afford the drone blueprint and then the first drone“ prüft den Flug nicht mit.
+
+**Wenn der Start klappt,** ist er gut: Nach dem Flug kommt die Sonde nach 10 s mit dem Bauplan zurück, die erste Drohne bringt sofort Erz, und der Baum zeigt den nächsten Schritt. Die erste Belohnung kommt bei einem aktiven Spieler nach ~4 min. Das ist etwas lang für ein Idle-Spiel, weil davor drei Wartezeiten liegen (Vermessung 10 s, Flug ~45 s, Sonde 10 s) und zwischen ihnen jeweils eine Aktion nötig ist.
+
+**Unklar für Neulinge:**
+- Die Ankunftsnachricht erklärt in ~90 Wörtern fünf Schritte (vermessen, fliegen, Sonde, bauen, einsetzen). Ein „Nächster Schritt“-Hinweis im HUD fehlt.
+- Dass die gekaufte Drohne erst *eingesetzt* werden muss, steht nur im Logbuch. Ohne Einsatz produziert sie nichts.
+- Dass der Flug Erz kostet, sieht man erst im Flug-Dialog.
+
+### 2.2 Die erste Stunde
+
+**Ablauf (aktiver Spieler):** Minute 4–15 ist dicht und gut: fast jede Minute kommt ein neuer Bauplan (Solar, Raffinerie, Energieverteiler, schwere Drohne, Frachtraum, Solarring, Raumstation), dazu der Kauf von Drohnen und Raffinerien. Ab Minute 15 gibt es Credits über die Handelsstation, ab Minute 20 Lizenzen. Bis Minute 45–60 ist die Produktion von 0 auf ~590 Erz/s gestiegen.
+
+**Dann ist Schluss mit Wachstum.** Nach 45–60 Minuten sind alle Slots voll: Schiff 8 Slots × 10, jede Station 5 Slots × 10. Danach steigt die Produktion nur noch sprunghaft, wenn eine neue Station dazukommt (+15 % global und 50 Drohnenplätze), sonst gar nicht. Das ist das Gegenteil des Idle-Grundgefühls „Zahlen wachsen immer weiter“. Die exponentiellen Kosten `base × growth^n` spielen keine Rolle mehr, weil nicht die Kosten begrenzen, sondern die Plätze.
+
+**Echte Entscheidungen in Stunde 1:**
+- Welches Feld zuerst (Alpha sicher, Beta riskant, siehe Softlock).
+- Wo die Handelsstation steht (innen: Metall −20 %, außen: Metall +20 %, Kristalle +30 %). Das ist eine gute, einmalige Entscheidung.
+- Reihenfolge im Baum: Weil immer nur eine Sonde fliegt, ist die Reihenfolge eine echte Wahl. Sie fühlt sich aber wie eine Checkliste an, weil am Ende ohnehin alles erforscht wird.
+- Innenraum-Layout (Energieverteiler neben Raffinerien): eine kleine Optimierung, die man einmal macht.
+
+**Keine echten Entscheidungen:** Solar (kaufen, bis die Energie reicht), Drohnen (kaufen, bis der Slot voll ist), Frachtraum (kaufen, wenn voll), Module (Abbau +1,5 % für 2.000 Cr ist praktisch wirkungslos).
+
+### 2.3 Bis zum „ersten Prestige“
+
+**Es gibt kein Prestige.** Das Ziel aus CLAUDE.md (erster Reset nach 2–4 h aktiver Spielzeit) passt aber zufällig genau zu dem Punkt, an dem der Baum leer ist: 2,6–3,75 h. Das ist eine gute Nachricht: Der Inhalt bis zum Sprungtor ist im Prinzip schon da. Es fehlen nur das Ziel und der Reset.
+
+**Was in Stunde 1–4 passiert:**
+- Der Takt wird nicht von der Wirtschaft bestimmt, sondern **von der Sonde**: 26 Knoten, eine Sonde zur Zeit. Wer alle 5 Minuten schaut, schickt etwa eine Sonde pro Blick. Die Credits reichen fast immer.
+- Credits kommen fast nur aus dem automatischen Handel (max. 5 Metall/s × 4 Cr) und dem Kristallverkauf. Die Handelsrate hängt **nicht** an der Produktion, sondern an der Stufe der Handelsstation.
+- Erz stapelt sich nutzlos: Am Ende fördert der Bot 674 Erz/s, die Raffinerien brauchen 90 Erz/s. **85 % des Erzes haben keinen Zweck.** Der Laderaum wächst durch Frachtraum-Stufen auf Millionen.
+
+**Leerlauf (Zeiten ohne sinnvolle Entscheidung, aktiver Spieler):**
+
+| Spielzeit | längste Pause ohne Aktion |
+|---|---|
+| 0–80 min | < 2 min (gut) |
+| 80–180 min | 5–15 min (Warten auf Credits für Knoten der Stufe 7–8) |
+| 180–480 min | 30–90 min (nur noch Frachtraum und Aufträge) |
+| nach ~4 h | keine Ziele mehr, Credits wachsen auf 470.000 ohne Verwendung |
+
+### 2.4 Nach dem ersten Prestige
+
+Nicht bewertbar, weil es kein Prestige gibt. Es gibt nur „neues Spiel in einem anderen Slot“, ohne Übertrag und ohne Unterschied außer Seed und Schwierigkeit. Ein zweiter Durchlauf wäre heute identisch, nur auswendig gelernt.
+
+### 2.5 Offline-Fortschritt (Regel 1)
+
+8 h Abwesenheit, gestartet zu drei Zeitpunkten (aktiver Spieler). „Ideal“ ist die Rate beim Weggehen × 8 h:
+
+| Zeitpunkt | Erz offline | Erz ideal | Metall offline | Metall ideal | Credits offline |
+|---|---|---|---|---|---|
+| nach 20 min (Laderaum 5.000) | +782 | 1,8 Mio | +3.991 | 430.000 | +106.560 |
+| nach 45 min (57.000) | +33.308 | 11 Mio | +54.258 | 1,3 Mio | +372.960 |
+| nach 90 min (288.000) | +235.254 | 15 Mio | +256.849 | 1,7 Mio | +717.120 |
+
+**Ergebnis:** Offline kommt nur 0,1–15 % der Förderung an. Laderaum und Stationscontainer (4.000 Plätze, bei 30 Drohnen in ~2 min voll) laufen voll, danach pausiert alles außer dem Handel. Abwesenheit wird damit nur über Credits belohnt. Das „Während du weg warst…“-Popup zeigt bei Erz und Metall lächerlich kleine Zahlen im Vergleich zur laufenden Rate. Für ein Spiel, das man während langer Claude-Sessions *nicht* anschaut, ist das der größte Einzelfehler im Spielfluss.
+
+Dazu kommt: In der Trümmerzone Epsilon sinkt die Hülle bei Mindestabwehr um netto 1 %/min. Nach ~50 min ist der Bonus weg. Wer weggeht, verliert also den Bonus. Das ist kein Verlust im strengen Sinn, aber eine Strafe für Abwesenheit.
+
+### 2.6 Claude als Booster (Regel 4)
+
+Der Tagesboost (+12 % bei einer Session, ~+30 % bei einem vollen Arbeitstag) wirkt auf die Produktion. Weil die Produktion aber durch Plätze und Laderaum gedeckelt ist und die Credits durch die feste Handelsrate, **kommt der Boost ab etwa Minute 45 kaum noch an**: Mehr Erz in einen vollen Laderaum bringt nichts. Die Rechenkerne selbst haben keine Verwendung. Claude-Aktivität ist damit heute fast wirkungslos. Gut ist: Es gibt auch keinen Anreiz, Tokens zu verschwenden.
+
+### 2.7 Systeme ohne echten Zweck
+
+| System | Problem | Vorschlag (Details in Abschnitt 3) |
+|---|---|---|
+| Rechenkerne | keine Verwendung | Forschung beschleunigen, Expeditionen ausrüsten |
+| Erz nach dem Plateau | 85 % Überschuss | Erz als Rohstoff für Forschung/Prestige, Raffinerie-Grenze heben |
+| Module „Abbau“ | +1,5 % für 2.000 Cr | Werte ×3–5 oder streichen, Module an Expeditionen koppeln |
+| Hülle und Abwehr | nur für ein Feld (Epsilon) | Basis für Expeditionen |
+| Besucher-Dienste | Gebühren ~0,8 Cr/s bei Stufe 10, vier Schalter mit kaum spürbarer Wirkung | auf 1–2 Entscheidungen eindampfen |
+| Lagermiete | 0,01 Cr/s je freiem Platz, also fast nichts | streichen |
+| Kristalle | nur Verkauf | Forschungswährung (wie in CLAUDE.md vorgesehen) |
+| Außenposten auf Planeten | 8.000 Cr × 2,2^n, Ertrag landet im ohnehin vollen Laderaum | an Ziele koppeln (Sprungtor-Bauteile) |
+| Drohnenreichweite I/II | spart nur das Hinfliegen | ok, aber erst sinnvoll, wenn Stationen mehr tragen |
+| Treibstoff | wächst mit Forschung, ab der ersten Station meist gratis | vereinfachen: fester Preis, gratis ab eigener Station |
+
+### 2.8 Passen die Interaktionen in 30–60 s?
+
+| Interaktion | Dauer | passt? |
+|---|---|---|
+| Sonde schicken (Baum öffnen, Knoten, schließen) | 5–10 s | ✅ |
+| Drohnen/Solar/Raffinerie kaufen und einsetzen | 10–30 s | ✅, aber viele Einzelklicks (kein „Max kaufen“, kein Auto-Kauf) |
+| Station an neuem Ort bauen | Flug 15–45 s + Bau + Rückflug | 🟡 knapp, zwei Pausen nötig |
+| Stationslager einsammeln | Flug hin und zurück | 🟡 eine Pause pro Station, wiederkehrend und lästig |
+| Börse und Aufträge | 10–20 s | ✅ |
+| Module beim Händler | 20–40 s (vergleichen, kaufen, einbauen) | ✅ |
+| Innenraum umsortieren | 20–60 s | ✅ |
+| Ankunftsnachricht lesen | ~30 s | 🟡 zu lang |
+
+### 2.9 Zusammenfassung der Probleme (nach Schwere)
+
+1. **Softlock am Start** bei 56 % der Seeds (Beta) bzw. 6 % (Alpha).
+2. **Kein Ziel, kein Ende, kein Prestige.** Nach 2,5–4 h ist der Baum leer, danach gibt es nichts mehr zu tun.
+3. **Offline-Fortschritt verpufft** an Laderaum- und Containergrenzen (0,1–15 % kommen an).
+4. **Wachstum endet nach ~45–60 min** an den Slotgrenzen. Ab dann fehlt das Idle-Gefühl.
+5. **Claude-Boost und Rechenkerne sind wirkungslos**, sobald die Grenzen greifen.
+6. **Leere Phasen** von 30–90 min ab Stunde 3, weil nur Frachtraum und Aufträge bleiben.
+7. **Viele Systeme ohne Zweck** (Erzüberschuss, Module, Lagermiete, Kristalle nur zum Verkauf).
+8. **Logistik als Pflicht:** Stationslager einsammeln heißt wiederholt hin- und herfliegen. Das ist kein Idle-Mechanismus, sondern Fleißarbeit.
