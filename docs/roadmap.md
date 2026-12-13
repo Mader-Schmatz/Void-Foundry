@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Abschnitte 1–5 fertig, als Nächstes Abschnitt 6 (Balancing-Review).
+> **Status:** Abschnitte 1–6 fertig, als Nächstes Abschnitt 7 (Detail-Specs für die Top 3).
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
 
@@ -636,3 +636,111 @@ Die Coding-Achievements zählen Tage und Sessions, nicht Tokens. „Gute Pause�
 | Trümmerfeld | 2 gefährliche Felder, Module 30 % billiger | Schiff und Expeditionen |
 | Kristallnebel | Kristalle ×2, Erz −20 % | Forschung schnell |
 | Signalquelle (Story) | Fragment-Expeditionen ×2 | Story-Finale (Variante A) |
+
+---
+
+## 6. Balancing-Review
+
+### 6.1 Formeln im Einzelnen
+
+**Kostenwachstum der Generatoren** (`base × growth^Besitz`, Besitz zählt global über Schiff und Stationen):
+
+| Generator | Einheit 10 | Einheit 30 | Einheit 50 | Einheit 80 |
+|---|---|---|---|---|
+| Minen-Drohne (10 × 1,15) | 40 Erz | 662 | 10.837 | 717.509 |
+| Schwere Drohne (40 × 1,18) | 209 Metall | 5.735 | 157.094 | 22,5 Mio |
+| Raffinerie (150 × 1,25) | 1.397 Erz | 121.169 (Nr. 30) | 1,1 Mio (Nr. 40) | – |
+| Solarpaneele (60 × 1,2) | 372 Erz | 14.243 | – | 3,4 Mio (Nr. 60) |
+
+Bewertung: Die Kurven selbst sind gesund. Das Problem ist, dass **Slots früher begrenzen als Kosten** (Abschnitt 2.2). Und: Die Minen-Drohne ist nach der schweren Drohne nutzlos (1 vs. 8 Erz/s pro Platz), sie blockiert nur Slots. Spieler müssen sie von Hand ins Depot räumen.
+
+**Produktion:** Linear mit Multiplikatoren, wie in CLAUDE.md. Multiplikatoren heute: Schwierigkeit × (1 + Claude-Boost + 0,15 × Stationen) × Lizenz (1,5) × Feld (1–5,85) × Module (bis 1,25). Die Feldfaktoren dominieren alles: Delta (× 3,12) ist doppelt so gut wie Beta. Weil Abbau nur vor Ort geht und das Schiff dort parkt, ist „wo parke ich“ die größte Einzelentscheidung, aber nirgends erklärt.
+
+**Nachbarschaftsboni:** Ein Energieverteiler-Slot gibt +15 % an die beiden Nachbar-Raffinerieslots, also bei vollen Slots +3 Raffinerie-Äquivalente. Derselbe Slot mit 10 Raffinerien bringt +10. **Der Verteiler ist eine Falle**: Er kostet einen ganzen Slot und lohnt sich nie. Nur mit dem Layout-Optimierer (+50 %) ist er knapp über 4 Äquivalente.
+
+**Token-Umrechnung** (gewichtete Tokens pro Session ~20.000):
+
+| Tag | Kerne roh | nach Softcap | Boost |
+|---|---|---|---|
+| 1 Session, 100 Tool-Calls | 63 | 63 | +15,5 % |
+| 3 Sessions | 159 | 159 | +24,5 % |
+| 8 Sessions | 374 | 287 | +29,7 % |
+| 1 Session mit doppelten Tokens | 66 | 66 | +15,9 % |
+| 10 Mini-Sessions à 1.000 | 310 | 259 | +28,9 % |
+
+Bewertung: Ziel (+20–40 %) und „doppelte Tokens bringen nicht doppelt so viel“ sind erfüllt. Eine Schwäche: Weil der Logarithmus **pro Session** wirkt, bringen viele kurze Sessions fast so viel wie ein voller Arbeitstag. Das ist kein Anreiz, Tokens zu verschwenden (eher das Gegenteil), aber ein Anreiz, Sessions künstlich zu teilen. Unkritisch, solange der Softcap greift. Der eigentliche Fehler ist, dass der Boost durch Lagergrenzen nicht ankommt (2.6).
+
+**Prestige-Formel:** gibt es nicht. Vorschlag siehe 6.3 und Abschnitt 7.
+
+**Lagergrößen:**
+
+| Lager | Kapazität | gefüllt in … bei typischer Förderung |
+|---|---|---|
+| Laderaum Stufe 0 | 5.000 je Ressource | ~2 min bei 40 Erz/s (Minute 15) |
+| Laderaum Stufe 10 (33.000 Metall) | 288.325 | ~8 min bei 600 Erz/s |
+| Einfacher Container Stufe 1 | 4 × 1.000 | ~6 s bei 50 schweren Drohnen an Delta |
+| Komplexer Container max. | 96 × 5.000 = 480.000 | ~12 min bei derselben Station |
+
+Bewertung: Container und Laderaum sind um Größenordnungen zu klein für die Förderraten, die das Spiel nach 30 Minuten erreicht. Lager sind damit kein Puffer, sondern eine Bremse. Mit Überlauf-Export (R2) dürfen sie klein bleiben und bekommen eine klare Rolle: „Was ins Lager passt, kannst du zum vollen Preis verkaufen oder verbauen.“
+
+**Stationen:** 4.000 Metall + 1.000 Cr × 3. Bei 60 Metall/s ist die zweite Station nach ~1 min bezahlt. Stationen sind nur durch Baupläne begrenzt. Der flache Bonus +15 % je Station ist dagegen stark.
+
+**Handel:** Metallhandel verkauft höchstens 5 Metall/s (Stufe 10), die Raffinerien machen ~65 Metall/s. 92 % des Metalls sind unverkäuflich, außer per Hand an der Börse. Offline zählt nur der automatische Handel.
+
+**Treibstoff:** `Entfernung / 50 × (1 + 0,3 × Knoten)`. Vom Access Point bis zum Gürtel 25–50 Erz (Softlock, 2.1), mit 26 Knoten das 8,8-Fache. Ab der ersten Station meist gratis.
+
+### 6.2 Zahlenexplosionen und tote Phasen
+
+| Risiko | Wo | Folge |
+|---|---|---|
+| Explosion | Frachtraum ohne Grenze (× 1,5 pro Stufe) | harmlos, Laderaum in Millionen ist nur eine Zahl |
+| Explosion | geplante Mk-Generationen (R6) × Sternenstaub × Achievements | ohne Softcap nach 3–4 Prestiges astronomisch → Mk-Faktor 3 statt 10, Sternenstaub-Bonus additiv |
+| Explosion | Kristallpreis 400–450 Cr bei äußeren Feldern | Kristalle sind pro Einheit 90× so viel wert wie Metall. Mit 100 Drohnen an Delta (0,4 Kr/s) ≈ 180 Cr/s, mehr als der ganze Metallhandel |
+| tote Phase | Minute 0–4 | drei Wartezeiten mit je einer Pflichtaktion vor der ersten Produktion |
+| tote Phase | Stunde 1,5–3 | 5–15 min Warten auf Credits für Knoten der Stufe 7–8 |
+| tote Phase | ab Stunde 3–4 | keine Ziele, 30–90 min ohne Entscheidung |
+| tote Phase | offline | Lager voll nach Minuten |
+
+### 6.3 Konkrete Anpassungen (alt → neu)
+
+| # | Wert | alt | neu | Begründung |
+|---|---|---|---|---|
+| B1 | Treibstoff des ersten Flugs vom Access Point | 25–50 Erz | 0 | Softlock (R1) |
+| B2 | `storage.fuel.perTech` | 0,3 | 0 | Fortschritt soll Fliegen nicht verteuern (R15) |
+| B3 | Starthilfe bei 0 Drohnen und < 20 Erz | – | +20 Erz von Aurex | Sicherheitsnetz (R1) |
+| B4 | Überlauf-Exportpreis | Überschuss verfällt | 40 % des Börsen-Grundpreises (Erz 0,4 · Metall 2 · Kristalle 180 Cr) | Offline wieder belohnen (R2) |
+| B5 | Stationsdrohnen bei vollem Lager | pausieren | fördern weiter, Überschuss geht in den Export | Regel 1 |
+| B6 | Energieverteiler | +15 % je Nachbarslot | +3 % je Verteiler-Einheit im Nachbarslot (max. 10 Einheiten = +30 %), Deckel bleibt 50 % | Slot soll sich lohnen, Stufen sollen zählen |
+| B7 | Minen-Drohne nach schwerer Drohne | bleibt im Slot | „Umrüsten“: 8 Minen-Drohnen eines Slots → 1 schwere Drohne, gratis | toter Platz weg, oder später durch Mk-Generationen ersetzen |
+| B8 | Abbau-Module | +1,5 / 3 / 5 %, Deckel 25 % | +6 / 12 / 20 %, Deckel 50 % | sonst wirkungslos (R16) |
+| B9 | Lagermiete | 0,01 Cr/s je freiem Platz | streichen | ohne spürbare Wirkung |
+| B10 | Aufträge `expiresAt` | 1,5–2,5 h | kein Verfall, ersetzt nur bei „ablehnen“ | Regel 1 |
+| B11 | Bonus je Station | +15 % flach, additiv | bleibt bis Station 4, im Forschungsbaum Ausbau statt mehr Prozent | gut, so lassen |
+| B12 | Trümmerzone: Hüllenschaden | 2 %/min bei Mindestabwehr | Schaden nur bis 50 % Hülle (Untergrenze), der Bonus bleibt dann aktiv | Abwesenheit kostet sonst den Bonus |
+| B13 | Metallhandel-Rate | 0,5 Metall/s je Stufe | 2 Metall/s je Stufe | Handel soll mit der Produktion mithalten (ca. 30 % von 65/s) |
+| B14 | Claude-Kerne pro Session | Log pro Session | unverändert, aber Kerne aus Aufträgen gehen in eine eigene Zeile „Kerne (Aufträge)“, die nur Forschung beschleunigt, nicht den Tagesboost | Boost bleibt an echte Claude-Aktivität gebunden |
+| B15 | Ankunftstext | ~90 Wörter | ≤ 40 Wörter, Rest in die Zielleiste (R4) | 2.1 |
+| B16 | Standard-fps | 60 | 30 (Auswahl bleibt) | CPU-Budget (R17) |
+
+**Prestige-Formel (Vorschlag, Details in Abschnitt 7):**
+
+```
+wert        = Credits verdient + 5 × Metall produziert + 450 × Kristalle produziert + 0,4 × Export-Credits
+sternenstaub = floor( 25 + 10 × sqrt(wert / 100.000) )    // 25 als Sockel für das fertige Tor
+bonus        = +2 % Produktion je Sternenstaub (additiv), dazu Kauf permanenter Boni
+```
+
+Grob mit den Simulationswerten nach 3 h aktivem Spiel (Wert ≈ 3–4 Mio): ~85 Sternenstaub, also +170 % im zweiten Durchlauf. Das macht Durchlauf 2 etwa 2–2,5× schneller (Ziel: 60–90 min bis zum zweiten Tor). Die Quadratwurzel bremst lange Läufe: 4× so viel Wert gibt nur 2× so viel Sternenstaub.
+
+### 6.4 Fehlende Balancing-Tests
+
+1. **Start ohne Softlock:** für 500 Seeds × 3 Schwierigkeiten × beide Startfelder ist nach dem Flug Sonde + erste Drohne bezahlbar.
+2. **Spielfluss-Korridor** (Bot aus Abschnitt 2 als Test): erste Drohne < 5 min, erste Raffinerie < 15 min, erste Station < 25 min, Sprungtor fertig zwischen 2 und 4 h bei 60-s-Takt.
+3. **Offline-Anteil:** 8 h offline nach 20, 45 und 90 min liefern ≥ 80 % des Online-Werts (Lager + Export zusammen).
+4. **Claude-Boost kommt an:** Mit +25 % Boost steigt der Credit-Zufluss pro Stunde (inkl. Export) um mindestens 15 %.
+5. **Keine Token-Verschwendung:** doppelte Tokens in einer Session → < +10 % Kerne; Tages-Softcap hält bei 50 Sessions.
+6. **Prestige-Formel:** monoton, Quadratwurzel-Verlauf, Sockel 25, Bonus additiv; zweiter Durchlauf im Bot ≤ 60 % der Zeit des ersten.
+7. **Keine Zahlenexplosion:** nach 10 simulierten Prestiges bleibt die Produktion unter 1e15 pro Sekunde.
+8. **Nichts verfällt:** Kein Inhalt in `content/` hat ein Ablaufdatum (statischer Test über Aufträge, Events, Händler).
+9. **Jede Ressource hat eine Senke:** statischer Test, dass jede `ResourceId` in mindestens einer Kostenangabe vorkommt (hätte die Rechenkerne gefunden).
+10. **Verteiler lohnt sich:** ein Slot mit Verteilern zwischen zwei vollen Raffinerieslots bringt mehr als ein dritter Raffinerieslot.
