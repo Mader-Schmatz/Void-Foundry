@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Abschnitte 1–4 fertig, als Nächstes Abschnitt 5 (Content-Vorschläge).
+> **Status:** Abschnitte 1–5 fertig, als Nächstes Abschnitt 6 (Balancing-Review).
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
 
@@ -505,3 +505,134 @@ Die Welt steht schon: Der Spieler (im Text immer „du“, ohne Geschlecht) komm
 ### 4.2 Empfehlung
 
 **Variante A als Hauptbogen, mit dem Bordcomputer aus C als trockener Stimme.** Begründung: Das Signal gibt Expeditionen und Prestige einen Grund (jeder Sprung bringt ein Fragment) und erzeugt Neugier über viele Durchläufe. Der Bordcomputer bricht den Ernst gelegentlich und passt zur ruhigen Stimmung. B wäre die zweite Wahl, wenn Julian eher Atmosphäre als Mysterium möchte. Die Wahl steht unter „Offene Fragen an Julian“.
+
+---
+
+## 5. Content-Vorschläge
+
+Alle Listen sind als Datensätze für `src/content/` gedacht. Wo eine neue generische Mechanik nötig ist, steht sie dabei. Zahlen sind Startwerte für `balance.ts` und als TODO zu markieren.
+
+### 5.1 Forschungsbaum (Labor, R5)
+
+**Kostenstufen** (Kristalle + Zeit, läuft offline, Rechenkerne verkürzen bis zu 50 %):
+
+| Stufe | Kristalle | Dauer | ab ungefähr |
+|---|---|---|---|
+| I | 5 | 10 min | erste Kristalle (~40 min) |
+| II | 25 | 30 min | 1 h |
+| III | 100 | 1 h | 2 h |
+| IV | 400 | 3 h | System 2 |
+| V | 1.500 | 8 h | System 3+ |
+
+Effekte sind generisch: `multiplier` (Ressource/Generator), `cap` (Laderaum, Offline-Cap, Slots), `time` (Sonde, Vermessung, Flug, Expedition), `unlock` (Mechanik). Neu im Core ist nur der Effekt-Typ `research` mit diesen vier Arten.
+
+| Ast | Knoten (Stufe: Effekt) |
+|---|---|
+| **Abbau** | I: Bohrköpfe +10 % Drohnen-Erz · I: Erzsortierung +20 % Kristallchance · II: Schwarmsteuerung +15 % Erz je voller Drohnenslot · III: Tiefbohrung äußere Felder +25 % · III: Drohnen Mk II (R6) · IV: Kometeneis (Eisplaneten ×2 Kristalle) · V: Drohnen Mk III |
+| **Energie** | I: Paneelfaltung +10 % Solar · II: Sonnennachführung +1 Paneelstufe (max 11) · II: Verteilerbus +5 % Bonus je Energieverteiler · III: Kondensatoren (Überschuss → +5 % Raffinerie) · IV: Fusionszelle (neuer Generator, sonnenunabhängig) · V: Paneele Mk III |
+| **Logistik** | I: Frachtnetze Laderaum +25 % · I: Schnellanflug Flugzeit −15 % · II: Export-Verträge Überlaufpreis 40 → 50 % (R2) · II: Shuttle-Takt (R10) +25 % · III: Fernrelais II Offline-Cap +12 h · IV: Stationsverbund (Container teilen sich Raum) · V: Offline-Cap +24 h |
+| **Schiff** | I: Panzerplatten Hülle +100 · I: Reparaturdrohnen 1 → 2 %/min · II: Punktverteidigung Abwehr +10 · II: Zusatzmodul +1 Modulslot · III: Expeditionstriebwerk Expeditionen −20 % Zeit · IV: Zweitschiff (eigener Hangar für Expeditionen) |
+| **Stationen** | I: Andockarme +1 Containerbucht · II: Stationsdrohnen +1 Slot je Station · II: Stationsenergie +20 % Solar an Stationen · III: Produktionsnetz +5 % je Station (statt 15 % flach, s. Abschnitt 6) · IV: Stationsbau IV (+1 Station) · V: Orbitalwerft (Torbauteile 20 % billiger) |
+| **Handel** | I: Preisanalyse Börse zeigt Tendenz · I: Gebührenordnung +20 % Gebühren · II: Handelsrouten Metallhandel +0,5/s je Stufe · III: Kristallmakler +25 % Kristallpreis · III: Auftragsnetz +1 Auftrag gleichzeitig · IV: Helion-Kanal (Helion-Aufträge mit Sternenstaub-Splittern) |
+
+### 5.2 Schiffsmodule (14)
+
+Neue Kategorien `cargo`, `scanner`, `drive` sind Daten. Der Core braucht dafür nur die Kategorie als Schlüssel für Effekte, die schon generisch sind (Multiplikatoren, Zeiten).
+
+| Modul | Seltenheit | Kategorie | Effekt |
+|---|---|---|---|
+| Bohrkopf-Satz | gewöhnlich | Abbau | +6 % Erz |
+| Präzisionsbohrer | selten | Abbau | +12 % Erz |
+| Resonanzbohrer | episch | Abbau | +20 % Erz, +10 % Kristalle |
+| Kristallsieb | selten | Abbau | +25 % Kristalle |
+| Verstärkte Spanten | gewöhnlich | Hülle | +100 Hülle |
+| Verbundpanzer | selten | Hülle | +250 Hülle |
+| Selbstheilende Haut | episch | Hülle | +400 Hülle, Reparatur ×2 |
+| Ablenkschild | gewöhnlich | Abwehr | +5 Abwehr |
+| Punktverteidigung | selten | Abwehr | +12 Abwehr |
+| Phasenschild | episch | Abwehr | +25 Abwehr |
+| Frachtkassette | gewöhnlich | Fracht | Laderaum +20 % |
+| Fernscanner | selten | Scanner | Vermessung −30 % Zeit, Expeditionen +1 Fundwurf |
+| Ionentriebwerk | selten | Antrieb | Flug −25 % Zeit |
+| Sprungkalibrator | episch | Antrieb | Expeditionen −20 % Zeit |
+
+### 5.3 Expeditionen (10)
+
+Ergebnis immer „Erfolg“, die Anforderung bestimmt nur, ob man starten darf. Bessere Werte als nötig geben einen zusätzlichen Fundwurf. Belohnungen aus seeded RNG mit gespeichertem State.
+
+| Expedition | Dauer | Anforderung | Belohnungen |
+|---|---|---|---|
+| Gürtelrand-Patrouille | 5 min | – | Erz, kleine Chance auf Kristalle |
+| Kometenschweif | 20 min | Hülle 600 | Kristalle, Eis (Story) |
+| Wrack im Gürtel | 45 min | Abwehr 15 | Metall, gewöhnliches Modul |
+| Mondvermessung | 1 h | Scanner | Credits, Daten (Forschung −10 % Zeit einmalig) |
+| Gasriesen-Tauchgang | 2 h | Hülle 800 | Energie-Bonus 4 h (läuft auch offline), Kristalle |
+| Alte Relaisstation | 2 h | Abwehr 25 | Rechenkerne, Story-Fragment |
+| Helion-Grenzgebiet | 3 h | Abwehr 35, Hülle 900 | seltenes Modul, Helion-Kontakt |
+| Trümmerwolke Epsilon-Tief | 4 h | Abwehr 45 | Legierung, episches Modul (Chance) |
+| Signalquelle | 6 h | Abwehr 40, Scanner | Story-Fragment, Sternenstaub-Splitter |
+| Systemrand-Sprungtest | 8 h | Sprungtor ≥ 50 % | Torbauteil, großer Kristallfund |
+
+### 5.4 Events für die Inbox (14)
+
+Alle warten, keines verfällt, keines bestraft. Höchstens 5 offen, dann pausiert der Zufluss.
+
+| Event | Typ | Entscheidung (≤ 30 s) |
+|---|---|---|
+| Reisender Händler | Händler | 3 Module ansehen, kaufen oder ziehen lassen |
+| Erzaufkäufer | Händler | Erz zu +30 % verkaufen (Menge wählen) |
+| Kristallsammler | Händler | 1 Kristallposten gegen Modul tauschen |
+| Aurex-Sonderauftrag | Auftrag | Liefern gegen Rechenkerne oder Credits (ohne Frist) |
+| Helion-Angebot | Auftrag | Liefern gegen mehr Credits, Story-Weiche (nur Ton) |
+| Meteoritenschauer | Fund | Drohnen umleiten: einmalig Erz ×3 an einem Feld für 30 min Spielzeit (startet erst bei Annahme) |
+| Treibende Fracht | Fund | einsammeln (Flug nötig) oder per Shuttle |
+| Notruf eines Frachters | Notruf | Metall spenden → Dank + kleiner Dauerbonus Gebühren |
+| Verirrte Sonde | Notruf | Bergen → Bauplan-Rabatt einmalig |
+| Anomalie: Kristallresonanz | Anomalie | Untersuchen (Expedition freischalten) |
+| Anomalie: Funkecho | Anomalie | Speichern (Story-Fragment) |
+| Sonnenwind | Wetter | annehmen: Solar +50 % für 1 h ab Annahme |
+| Drohnen-Veteranen | Personal | Bonus +5 % auf einen gewählten Slot (dauerhaft) |
+| Inspektion Aurex | Bürokratie | Bericht abgeben (1 Klick) → Rechenkerne |
+
+### 5.5 Achievements (26)
+
+Jedes gibt einen kleinen permanenten Bonus (+1 % oder +2 %), über Prestige erhalten. Coding-Achievements belohnen Gewohnheit und Nutzung der Wartezeit, nie Tokenmengen.
+
+| Gruppe | Achievements (Bonus) |
+|---|---|
+| Abbau | Erster Brocken (1 Drohne, +1 % Erz) · Schwarm (50 Drohnen, +1 % Erz) · Volle Hangars (alle Drohnenslots voll, +2 % Erz) · Millionär in Tonnen (1 Mio Erz, +1 % Erz) |
+| Verarbeitung | Erste Schmelze (1 Metall, +1 % Metall) · Gießer (erste Legierung, +1 % Metall) · Saubere Bilanz (Energie 1 h ohne Mangel, +1 % Solar) |
+| Expansion | Netzwerk (3 Stationen, +2 % Produktion) · Ganzer Gürtel (alle Felder vermessen, +1 % Erz) · Bodenkontakt (erster Außenposten, +1 % Credits) · Gefahrenzone (Epsilon abgebaut, +1 % Abwehr) |
+| Handel | Erste Credits (+1 % Credits) · Börsenspekulant (bei Preis > +25 % verkauft, +1 % Credits) · Gastgeber (100 Besucher, +1 % Gebühren) · Zuverlässig (25 Aufträge, +2 % Credits) |
+| Expeditionen | Ausflug (1 Expedition, +1 % Expeditionszeit) · Weitgereist (25 Expeditionen, +2 %) · Signalspur (alle Fragmente eines Systems, +2 % Kristalle) |
+| Prestige | Torbauer (erstes Tor, +2 % alles) · Reisender (3 Sprünge, +2 % Sternenstaub) · Fremdes Licht (System mit Modifikator abgeschlossen, +2 % Sternenstaub) |
+| Coding | Schichtbeginn (erste Claude-Session erkannt, +1 % Rechenkerne-Wirkung) · Stammgast (an 7 verschiedenen Tagen gearbeitet, +1 %) · Langstrecke (30 Tage, +2 %) · Gute Pause (50-mal im Spiel gehandelt, während Claude arbeitete, +1 % Erz) · Hook gesetzt (Hook eingerichtet, +1 % Rechenkerne-Wirkung) |
+
+Die Coding-Achievements zählen Tage und Sessions, nicht Tokens. „Gute Pause“ belohnt genau den Sinn des Spiels: kurze Aktionen in der Wartezeit.
+
+### 5.6 Felder und Systeme für Prestige
+
+**Neue Feldtypen** (pro System 4–6 aus diesem Pool, per Seed):
+
+| Feld | Terrain-Modifikator |
+|---|---|
+| Eisbrocken | Erz × 0,8, Kristalle × 3, Solar dort −20 % |
+| Metallkern | Erz × 1,5, Raffinerie an der Station +20 % |
+| Staubwolke | Erz × 1,2, Flugzeit hin +50 % |
+| Resonanzfeld | Kristalle × 2, Expedition „Anomalie“ freigeschaltet |
+| Trümmerzone | gefährlich (Abwehr), Ertrag × 1,5 bei halber Hülle (wie Epsilon) |
+| Doppelasteroid | zwei Stationen an einem Ort erlaubt |
+| Sonnennahes Band | Solar × 1,5, Erz × 0,9 |
+
+**Systemmodifikatoren** (beim Sprung 2–3 zur Wahl):
+
+| System | Modifikator | Spielgefühl |
+|---|---|---|
+| Blasser Stern | Solar −30 %, Kristalle +50 % | Energie wird zum Engpass, Verteiler wichtig |
+| Doppelstern | Solar +40 %, Flugzeiten +25 % | Weite Wege, Stationen wichtiger |
+| Dichter Gürtel | 7 Felder, Erz +20 %, Vermessung −30 % | Mehr Ausbreitung |
+| Leerer Raum | 3 Felder, Planeten-Außenposten +100 % | Planetenspiel |
+| Helion-Revier | Helion-Besuche ×3, Börsenpreise +20 %, Aufträge +1 | Handelsspiel |
+| Trümmerfeld | 2 gefährliche Felder, Module 30 % billiger | Schiff und Expeditionen |
+| Kristallnebel | Kristalle ×2, Erz −20 % | Forschung schnell |
+| Signalquelle (Story) | Fragment-Expeditionen ×2 | Story-Finale (Variante A) |
