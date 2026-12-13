@@ -33,9 +33,9 @@ describe("space stations", () => {
     expect(canBuildStation(at(withStation(), "access:aurex"), rules)).toBe(false);
   });
 
-  it("a station has 4 solar slots and 5 drone slots; buying while docked puts drones there", () => {
+  it("a station has 8 solar slots and 5 drone slots; buying while docked puts drones there", () => {
     let s = withStation();
-    expect(baySlots(s, rules, "s1", "solar")).toBe(4);
+    expect(baySlots(s, rules, "s1", "solar")).toBe(8);
     expect(baySlots(s, rules, "s1", "slot")).toBe(5);
     s = buyGenerator(s, def("miningDrone"), rules);
     expect(Object.keys(s.bays)).toEqual(["s1:slot:0"]);

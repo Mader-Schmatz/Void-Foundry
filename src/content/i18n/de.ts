@@ -183,7 +183,7 @@ export const de = {
   "generator.powerNode.desc": "Innenraum-Modul: +15 % für eine Raffinerie im Slot direkt daneben (links oder rechts).",
   "tech.powerNode": "Bauplan: Energieverteiler auf der Bauplattform. Raffinerien daneben arbeiten schneller.",
   "structure.solarRing": "Solarring",
-  "structure.solarRing.desc": "+2 Solararme an deinem Schiff pro Stufe.",
+  "structure.solarRing.desc": "+2 Solarflügel an deinem Schiff (dann 6, je 3 pro Seite). Mehr Energie gibt es danach über Paneel-Stufen.",
   "tech.solarRing": "Bauplan: Solarring für mehr Solarpaneele um dein Schiff.",
   "tech.planetMining.name": "Aurex-Abbauzertifikat",
   "tech.planetMining": "Zertifikat von Aurex: Deine Drohnen dürfen auf Planeten abbauen (felsig: Erz, Lava: viel Erz, Eis: Kristalle).",

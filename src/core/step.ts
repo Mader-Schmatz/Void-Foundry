@@ -1,3 +1,4 @@
+import { enforceSolarLimits } from "./solarLimits";
 import { emptyClaudeState } from "./claude";
 import { D } from "./decimal";
 import { generatorCost, isUnlocked, rates } from "./production";
@@ -17,7 +18,7 @@ export const MAX_CHUNK_MS = 60_000;
 
 /** Older saves and fresh loads: stations from the Nexus, slots in sync, drones only on site. */
 export function syncWorld(input: GameState, rules: GameRules): GameState {
-  const adopted = adoptLegacy(input, rules);
+  const adopted = enforceSolarLimits(adoptLegacy(input, rules), rules);
   const synced = baysInSync(adopted, rules) ? adopted : syncBays(adopted, rules);
   return recallOutOfReach(synced, rules);
 }

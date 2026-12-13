@@ -61,7 +61,8 @@ export const bays: BayBalance = {
   sun: { min: 0.5, max: 2 },
   outerField: { ore: 1.3, crystals: 0.002 },
   // Space stations: 4 solar arms and 5 interior slots for drones (Julian approved 2026-12-13).
-  station: { solar: 4, slots: 5 },
+  // Solar: ship 4 + 2 from the solar ring = 6 (3 per side), station 8 (4 per side) (Julian, 2026-12-13).
+  station: { solar: 8, slots: 5 },
   solarPerRing: 2,
   planets: { rocky: { ore: 1.2, crystals: 0 }, lava: { ore: 2, crystals: 0 }, ice: { ore: 0.3, crystals: 0.006 } },
 };

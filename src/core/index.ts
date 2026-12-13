@@ -25,3 +25,4 @@ export * from "./sun";
 export * from "./vessel";
 export * from "./bays";
 export * from "./stations";
+export * from "./solarLimits";

@@ -25,7 +25,8 @@ export const structures: readonly StructureDef[] = [
     nameKey: "structure.solarRing",
     descKey: "structure.solarRing.desc",
     site: "interior",
-    maxLevel: 3,
+    // One level: 4 + 2 = 6 panels on the ship, 3 per side.
+    maxLevel: 1,
     cost: { resource: "metal", base: 120, growth: 2.5 },
     effect: { kind: "solarSlots" },
   },
