@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Abschnitte 1–6 fertig, als Nächstes Abschnitt 7 (Detail-Specs für die Top 3).
+> **Status:** Abschnitte 1–7 fertig, als Nächstes Abschnitt 8 (Später-Liste und offene Fragen).
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
 
@@ -744,3 +744,172 @@ Grob mit den Simulationswerten nach 3 h aktivem Spiel (Wert ≈ 3–4 Mio): ~85 
 8. **Nichts verfällt:** Kein Inhalt in `content/` hat ein Ablaufdatum (statischer Test über Aufträge, Events, Händler).
 9. **Jede Ressource hat eine Senke:** statischer Test, dass jede `ResourceId` in mindestens einer Kostenangabe vorkommt (hätte die Rechenkerne gefunden).
 10. **Verteiler lohnt sich:** Ein voller Verteilerslot zwischen zwei vollen Raffinerieslots bringt mindestens so viel wie ein dritter Raffinerieslot, mit Layout-Optimierer mehr.
+
+---
+
+## 7. Detail-Specs für die Top 3
+
+Die drei Punkte, die ich als Nächstes umsetzen würde: **Sicherer Start** (R1 + R15), **Überlauf-Export** (R2) und **Sprungtor v1** (R3). Alle drei zusammen ergeben eine Save-Version. Ich schlage vor, sie nacheinander als v17, v18 und v19 zu bauen, damit jede Migration ihren eigenen Test und ihre eigene Fixture bekommt.
+
+### 7.1 Sicherer Start (R1 + R15)
+
+**Ziel und Spielerlebnis:** Jeder Start führt in höchstens 5 Minuten zur ersten fördernden Drohne, egal welche Welt, welches Feld und welche Schwierigkeit. Der Spieler merkt von der Absicherung nichts, außer in dem seltenen Fall, dass er sich verkalkuliert. Dann meldet sich Aurex mit einem kurzen Funkspruch und hilft.
+
+**Regeln:**
+1. **Access Point tankt gratis:** In `flightPlan` gilt der Access Point als eigene Station. Abflüge von `access:aurex` kosten keinen Treibstoff. Begründung im Spiel: Aurex betankt dich dort.
+2. **Treibstoff ohne Forschungsfaktor:** `fuel.perTech` fällt weg, Treibstoff = `ceil(Entfernung / distancePerOre)`.
+3. **Starthilfe:** Im Simulationsschritt gilt: Wenn der Spieler **keine** Drohnen besitzt (Minen- und schwere Drohnen zusammen 0), keine Sonde unterwegs ist und Erz im Laderaum (plus Container der angedockten Station) < `Bedarf` ist, wird das Erz auf `Bedarf` aufgefüllt. `Bedarf` = Sondenkosten des Drohnen-Knotens (falls noch nicht erforscht) + Kosten der ersten Drohne. Das Auffüllen zählt `stats.aid` hoch. Beim ersten Mal erscheint der Logbucheintrag `story.aid` („Aurex hat eine Notration Erz an Bord gebeamt. Sie steht auf deiner Rechnung, sagt Aurex. Sie steht nirgends, sagt der Bordcomputer.“).
+4. **Kürzerer Ankunftstext:** `story.arrival.body` auf ≤ 40 Wörter. Die Schritte wandern in die Zielleiste (R4), bis dahin in einen zweiten Eintrag `story.firstSteps`, der nach der ersten Vermessung kommt.
+
+**Betroffene Dateien und Datenmodell:**
+
+| Datei | Änderung |
+|---|---|
+| `src/content/balance.ts` | `storage.fuel.perTech` entfernen; neu `start: { aidEnabled: true }` |
+| `src/core/types.ts` | `StorageBalance.fuel` ohne `perTech`; `GameState.stats.aid: number`; `StoryTrigger` neu `{ kind: "aid" }` |
+| `src/core/ship.ts` | `travelFuel` ohne Knotenfaktor; `flightPlan`: `access:aurex` als Gratis-Ort |
+| `src/core/start.ts` (neu) | `starterAidNeed(state, rules)`, `applyStarterAid(state, rules)` (rein, gibt dasselbe Objekt zurück, wenn nichts passiert) |
+| `src/core/step.ts` | `applyStarterAid` am Ende von `stepChunk` |
+| `src/core/story.ts` | Trigger `aid` (`stats.aid ≥ 1`) |
+| `src/content/story.ts`, `src/content/i18n/de.ts` | Eintrag `aid`, kürzerer Ankunftstext, `firstSteps` |
+| `src/core/save/serialize.ts`, `migrations.ts` | v17: `stats.aid = 0` |
+| `tests/fixtures/saves/v16.json` | echter v16-Save als Fixture (aus einem Testlauf erzeugt, anonym) |
+
+**Tests:**
+- `tests/start.test.ts`: Für 500 Seeds × 3 Schwierigkeiten × {Alpha, Beta}: Vermessung, Flug, Sonde, erste Drohne sind bezahlbar. Der Test braucht die Distanz aus `SystemGeometry`. Bis R13 importiert er sie aus `src/ui/map/geometry.ts` (rein, keine DOM-Abhängigkeit).
+- Starthilfe greift bei 0 Drohnen und 5 Erz und füllt genau auf den Bedarf auf. Sie greift nicht, sobald eine Drohne existiert, nicht während eine Sonde fliegt, nicht doppelt bei mehreren Chunks.
+- Abflug vom Access Point kostet 0 Erz, Abflug von einem Feld ohne Station kostet `ceil(d/50)`, unabhängig von der Zahl der Knoten.
+- Migration v16 → v17 mit Fixture. Ein festgefahrener alter Save (0 Drohnen, 9 Erz) bekommt beim ersten Schritt nach dem Laden die Starthilfe.
+- Ankunftstext ≤ 40 Wörter (Wortzähltest über `de.ts`).
+
+**Edge Cases:**
+- Spieler vermisst erst Beta *und* Alpha, bevor er fliegt: Starthilfe greift nach dem Flug, weil Bedarf > Erz.
+- Spieler parkt mit 0 Drohnen und verkauft alles: kann man nicht, Erz ist ohne Drohnen nicht verkaufbar. Trotzdem: Starthilfe gibt höchstens auf `Bedarf` auf, nie mehr.
+- Hilfe während des Flugs: wartet bis zur Ankunft (Bedingung „nicht unterwegs“ ist nicht nötig, weil Erz auch im Flug im Laderaum ist; die Hilfe darf also sofort kommen).
+- Alte Saves mit Drohnen im Depot: Depot zählt als Besitz, keine Hilfe.
+- Schwierigkeit Schwer mit `techCost` 1,4: Sondenkosten 14 statt 10, `Bedarf` rechnet mit `techCost()`.
+
+### 7.2 Überlauf-Export (R2)
+
+**Ziel und Spielerlebnis:** Nichts, was gefördert wird, verpufft mehr. Volle Lager sind kein Stillstand, sondern ein Hinweis: „Ab jetzt verkaufst du unter Wert. Bau mehr Lager, Handel oder Verarbeitung, wenn du mehr willst.“ Wer 8 Stunden weg war, sieht im Popup eine große Zahl Credits aus dem Export und weiß, warum.
+
+**Regeln:**
+1. **Wo Überlauf entsteht:**
+   - Laderaum: Erz, Metall, Kristalle über `cargoCap` (heute: „bleibt im Gestein“).
+   - Angedockte Station: Was nicht mehr in ihre Container passt.
+   - Station ohne Schiff: Was ihre Drohnen nicht mehr in die Container bekommen (heute: Drohnen pausieren).
+   - Raffinerien bei vollem Metall-Laderaum laufen weiter, das Metall geht in den Export.
+2. **Preis:** `exportPreis(res) = balance.export.share × balance.export.base[res]`, ohne Börsenschwankung, ohne Ortsfaktor, aber mit Lizenz-Multiplikator „Kontakte im Consortium“. Start: `share = 0,4`, `base = { ore: 1, metal: 5, crystals: 450 }`. Damit gilt immer: Export < automatischer Handel < Börse.
+3. **Reihenfolge pro Chunk:** Produktion → Verbrauch der Raffinerien → Handel → Laderaum bis Grenze → Container der angedockten Station → Rest in den Export. Bei Stationen ohne Schiff: Container → Export.
+4. **Freischaltung:** von Anfang an aktiv (Aurex holt Schüttgut ab). Kein eigener Knoten, damit Regel 1 ab Minute 1 gilt.
+5. **Anzeige:**
+   - HUD-Tooltip der Erz-Rate bekommt die Zeile „Export: x/s → y Cr/s“.
+   - Stationslager „Lager voll“ wird zu „Lager voll – Überschuss geht in den Export (40 %)“, amber statt rot.
+   - Offline-Popup: neue Zeile „Davon Export: +x Credits (Lager waren voll)“.
+6. **Kein neuer Klick nötig.** Export ist rein automatisch.
+
+**Betroffene Dateien und Datenmodell:**
+
+| Datei | Änderung |
+|---|---|
+| `src/content/balance.ts` | `export: { share: 0.4, base: { ore: 1, metal: 5, crystals: 450 } }` (TODO balance) |
+| `src/core/types.ts` | `ExportBalance`; `GameRules.export`; `GameState.stats.exported: { ore, metal, crystals, credits }` (Decimal) |
+| `src/core/export.ts` (neu) | `exportPrice(state, rules, res)`, `exportOverflow(state, rules, amounts)` → `{ state, credits }` |
+| `src/core/step.ts` | `capped()` und `intoStation()` geben den Rest zurück statt ihn zu verwerfen; Rest an `exportOverflow`. `metalShare` entfällt (Raffinerien pausieren nicht mehr) |
+| `src/core/production.ts` | `Rates.export` (geschätzte Export-Rate für das HUD) |
+| `src/core/offline.ts` | `OfflineReport.exportCredits` |
+| `src/core/stations.ts` | `storageFull` bleibt als Anzeige, die Drohnen pausieren nicht mehr |
+| `src/ui/App.tsx`, `StationWindow.tsx` | Popup-Zeile, Lager-Hinweis, HUD-Tooltip (nur Anzeige) |
+| `src/content/i18n/de.ts` | neue Keys `offline.export`, `storage.fullExport`, `rate.export` |
+| `serialize.ts`, `migrations.ts` | v18: `stats.exported` mit Nullen |
+| `tests/fixtures/saves/v17.json` | Fixture |
+
+**Tests:**
+- Voller Laderaum: 60 s mit 100 Erz/s Überschuss → +6.000 × 0,4 Credits, Erz bleibt auf der Grenze.
+- Volle Station ohne Schiff: Drohnen fördern weiter, Credits steigen um Menge × Preis, Container bleiben voll.
+- Raum frei: kein Export.
+- Invariante: `exportPrice < Handelspreis` für jede Ressource und jeden Ort (Test über alle Felder).
+- Chunk-Invarianz: ein 8-h-Schritt ergibt dieselben Credits wie 480 Schritte à 1 min (±0,1 %).
+- Offline-Korridor (6.4 Nr. 3): Wert nach 8 h offline ≥ 80 % des Online-Werts.
+- Claude-Boost: +25 % Boost → Export-Credits/h +25 % bei vollem Lager.
+- Altes Save mit Erz über der Grenze (aus Zeiten vor dem Frachtraum): Bestand wird nicht exportiert, nur neue Förderung.
+- Migration v17 → v18 mit Fixture.
+
+**Edge Cases:**
+- Schiff fliegt: Schiffsdrohnen sind eingezogen, kein Export vom Schiff. Stationen exportieren weiter.
+- Energiemangel: Raffinerien laufen gedrosselt, der Export rechnet mit der tatsächlichen Menge.
+- Handelsstation verkauft aus dem Laderaum, bevor exportiert wird. Der Laderaum ist also nie „voll mit Export“, sondern Export nimmt nur den Rest.
+- Börse und Aufträge brauchen weiterhin Ware im Laderaum. Export nimmt nur, was über der Grenze ist, also bleibt immer genug für Aufträge.
+- Sehr große Zahlen: `stats.exported` als `Decimal`.
+- Spieler will keinen Export (selten): kein Schalter in v1. Siehe offene Fragen.
+
+### 7.3 Sprungtor v1 (R3, M5)
+
+**Ziel und Spielerlebnis:** Ab etwa Stunde 1,5 gibt es ein sichtbares großes Ziel: das Sprungtor am Access Point. Man liefert Bauteile in beliebig vielen kleinen Fuhren (jede Lieferung eine Aktion < 30 s, Fortschritt geht nie verloren). Ist das Tor fertig, kann man springen, wann man will. Ein Dialog zeigt, was man mitnimmt (Sternenstaub, Boni, Statistiken, Claude-Daten) und was bleibt (Station und Schiff gehören jetzt Aurex). Der zweite Durchlauf startet mit spürbarem Bonus und ist deutlich schneller.
+
+**Regeln:**
+1. **Bauplan:** Neuer Knoten `jumpGate` (Stufe 9, Voraussetzung `stationBuild2` und `planetLanding`, Kosten 25.000 Cr, Sonde 240 s).
+2. **Bau:** 5 Segmente am Access Point. Das Schiff muss dort parken. Jedes Segment hat einen Bedarf. Lieferungen nehmen aus dem Laderaum, so viel da ist (Teilmengen erlaubt), und werden gespeichert. Segmente werden der Reihe nach gefüllt.
+
+   | Segment | Metall | Kristalle | Credits |
+   |---|---|---|---|
+   | 1 Fundament | 10.000 | – | 5.000 |
+   | 2 Ringsegment | 25.000 | 25 | – |
+   | 3 Ringsegment | 50.000 | – | 25.000 |
+   | 4 Feldspulen | 100.000 | 100 | – |
+   | 5 Kalibrierung | 200.000 | 200 | 50.000 |
+
+   Summe ~385.000 Metall: bei ~65 Metall/s und Lieferfahrten etwa 1,5–2 h nach dem Produktionsplateau, also Tor fertig nach ~2,5–3,5 h (Ziel 2–4 h). TODO balance, im Flow-Test absichern.
+3. **Sprung:** Nur wenn alle Segmente voll sind. Bestätigungsdialog (großes Fenster mit X). Kein Zeitfenster, das Tor bleibt offen, bis man springt.
+4. **Sternenstaub** (`src/core/prestige.ts`):
+   ```
+   runValue(state)  = stats.run.credits + 5 × stats.run.metal + 450 × stats.run.crystals + stats.exported.credits
+   stardustFor(v)   = floor(25 + 10 × sqrt(v / 100_000))
+   stardustBonus(m) = 1 + 0.02 × m.stardust        // additiv, auf die globale Produktion
+   ```
+5. **Was bleibt:** `meta = { stardust, jumps, systems: [{ seed, name, value, stardust, at }] }`, Claude-State (Coding-Stats), Einstellungen, Schwierigkeit. **Was neu beginnt:** alles andere, über `newGame(now, startingOre + perk, neuerSeed, null, difficulty)` plus `meta`.
+6. **Meilenstein-Boni nach Sternenstaub gesamt** (keine Ausgabe-Entscheidung in v1):
+   - 50: Start mit Drohnen-Bauplan und 2 Drohnen.
+   - 100: Sonden-Flugzeit −50 %.
+   - 200: Start mit Bauplänen der Stufen 1–3.
+   - 400: Erste Raumstation kommt mit 10 Drohnen.
+7. **Neues System:** v1 mit neuem Seed (aus altem Seed und Sprungzahl abgeleitet, also reproduzierbar). Modifikatoren erst mit R20.
+8. **Autosave:** sofort nach dem Sprung (CLAUDE.md), vorher ein Extra-Backup `pre-jump`.
+
+**Betroffene Dateien und Datenmodell:**
+
+| Datei | Änderung |
+|---|---|
+| `src/content/tech.ts` | Knoten `jumpGate` |
+| `src/content/gate.ts` (neu) | Segmente als Daten |
+| `src/content/balance.ts` | `prestige: { base: 25, perSqrt: 10, divisor: 100_000, bonusPer: 0.02, perks: [...] }` |
+| `src/core/types.ts` | `GameState.gate: { delivered: Record<ResourceId, number>[] } \| null`, `GameState.meta: MetaState`, `stats.run: { credits, metal, crystals }`, `TechUnlock { kind: "gate" }` |
+| `src/core/gate.ts` (neu) | `gateProgress`, `canDeliver`, `deliver(state, rules)`, `gateComplete` |
+| `src/core/prestige.ts` (neu) | `runValue`, `stardustFor`, `stardustBonus`, `jump(state, rules, now)` |
+| `src/core/production.ts` | `productionMultiplier` × `stardustBonus` |
+| `src/core/step.ts` | `stats.run.credits` zählt positive Credit-Gewinne mit |
+| `src/core/story.ts` | Trigger `gate` (Segmente) und `jumps` |
+| `src/ui/GatePanel.tsx` (neu) | Fortschritt, „Liefern“-Button, Sprungdialog (nur Anzeige und Aktionen) |
+| `src/ui/map/SolarSystemMap.ts` | Torbaustelle am Access Point, wächst mit Segmenten (Gameplay sichtbar machen) |
+| `src/ui/store.ts` | Aktionen `deliverGate`, `jumpGate` (mit `persist()` direkt danach) |
+| `src-tauri/src/save.rs` | Extra-Backup `pre-jump` (oder im TS-Teil über `SaveStore`) |
+| `serialize.ts`, `migrations.ts` | v19: `gate: null`, `meta: { stardust: 0, jumps: 0, systems: [] }`, `stats.run` aus `producedMetal` vorbelegen |
+| `src/content/i18n/de.ts`, `story.ts` | Texte für Tor, Sprung, Bonus-Meilensteine |
+
+**Tests:**
+- `prestige.test.ts`: `stardustFor(0) = 25`; monoton; `stardustFor(4v) − 25 ≈ 2 × (stardustFor(v) − 25)`; Bonus additiv.
+- Lieferung nimmt Teilmengen, füllt Segmente der Reihe nach, verliert nie etwas (Summe vorher = Summe nachher + geliefert).
+- Sprung nur bei vollem Tor; Zustand danach = `newGame` + `meta` + Claude + Einstellungen; Sternenstaub korrekt addiert; `jumps + 1`.
+- Meilenstein-Boni greifen beim Start des neuen Systems.
+- Neuer Seed ist reproduzierbar (gleicher alter Seed + gleiche Sprungzahl → gleiches System).
+- Serialisierung Round-Trip mit `gate` und `meta`; Migration v18 → v19 mit Fixture.
+- Flow-Test: Bot erreicht `gateComplete` in 2–4 h (60-s-Takt) und das zweite Tor in ≤ 60 % der Zeit.
+
+**Edge Cases:**
+- Sprung während eine Sonde fliegt, eine Vermessung läuft oder das Schiff fliegt: alles verfällt mit dem alten System. Das ist kein Verlust durch Abwesenheit, weil der Spieler aktiv springt. Der Dialog nennt es trotzdem („Die Sonde unterwegs kehrt nicht zurück“).
+- Ein Händler wartet in der Inbox: Er wandert ins neue System mit (Inbox gehört zu `meta`, sobald es R8 gibt).
+- Heute verdiente Rechenkerne und Tagesboost bleiben erhalten (Claude-State wird übernommen).
+- Spieler springt nie: kein Nachteil, das Tor bleibt fertig, Sternenstaub wird erst beim Sprung berechnet (Wert steigt weiter).
+- Offline-Popup beim Laden nach dem Sprung: bezieht sich auf das neue System.
+- Mehrere Slots: `meta` gehört zum Slot, nicht global.
+- Absturz während des Sprungs: Erst schreiben, dann State im Store ersetzen. Das `pre-jump`-Backup erlaubt die Wiederherstellung.
