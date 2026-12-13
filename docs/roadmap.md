@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Abschnitte 1–7 fertig, als Nächstes Abschnitt 8 (Später-Liste und offene Fragen).
+> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Nächster Schritt: Julians Antworten auf die offenen Fragen am Ende, dann Umsetzung von M7 beginnend mit Spec 7.1.
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
 
@@ -913,3 +913,51 @@ Die drei Punkte, die ich als Nächstes umsetzen würde: **Sicherer Start** (R1 +
 - Offline-Popup beim Laden nach dem Sprung: bezieht sich auf das neue System.
 - Mehrere Slots: `meta` gehört zum Slot, nicht global.
 - Absturz während des Sprungs: Erst schreiben, dann State im Store ersetzen. Das `pre-jump`-Backup erlaubt die Wiederherstellung.
+
+---
+
+## 8. „Später“-Liste
+
+Vorerst niedrige Priorität. Ausnahmen, die Gameplay sichtbar machen, stehen in Abschnitt 3: Torbaustelle auf der Karte (R3), Export-Hinweis am Lager (R2), Zielleiste (R4).
+
+**Optik und 3D**
+- Miner-Modell weiter verfeinern (Julian war mit v2 noch nicht ganz zufrieden).
+- Innenräume von Raumstation und Handelsstation passend zu den neuen Außenmodellen.
+- Besucherschiffe, die sichtbar an Stationen andocken (offener Punkt aus Runde 8).
+- Schiffsfarben per Forschung (Julian, Runde 9).
+- Animationen für Sondenstart, Torsprung und Expeditionsabflug.
+- Visuelle Stationsansicht mit PixiJS (CLAUDE.md „Danach“).
+- Weitere Effekte (Bloom, Atmosphären, Staub) und Texturen.
+- Eigene Modelle für Expeditionsziele (Komet, Wrack, Relais).
+
+**Technik ohne akuten Bedarf** (CLAUDE.md: erst messen, dann umbauen)
+- Core in einen Web Worker (erst wenn Offline-Berechnung > 200 ms).
+- SQLite für Statistik-Historie (erst wenn die Tagesbuckets im JSON stören).
+- Rust/WASM für heiße Pfade.
+- Cloud-Sync und mehr als 3 Slots.
+- Englische Übersetzung (Keys sind schon vorbereitet).
+
+**Ideen ohne klaren Nutzen fürs Spiel (bewusst geparkt)**
+- Helion-Spionage als eigene Mechanik (z. B. Gegenspionage). Gefahr von Strafen, passt schlecht zu Regel 1. Besser nur als Story.
+- Planeten-Atmosphären und Wetter mit Spielwirkung.
+- Frei platzierbare Module im 3D-Raum.
+- Sound und Musik (Regel 5). Wenn überhaupt, nur optional und standardmäßig aus.
+- Mehrere eigene Schiffe mit Flottensteuerung. Zu viel Mikromanagement für 30-s-Pausen. Ein Expeditionsschiff (R9) reicht.
+- Börsen-Charts mit Verlauf. Nett, aber verführt zu Timing-Spiel (Regel 2).
+
+---
+
+## Offene Fragen an Julian
+
+1. **Story:** Welche Variante soll es werden: A „Das Echo“ (geheimnisvoll), B „Schicht im Gürtel“ (Arbeiter-Alltag) oder C „Formular 7B“ (humorvoll)? Meine Empfehlung: A mit dem trockenen Bordcomputer aus C.
+2. **Reihenfolge:** Darf das Sprungtor (M5) vor den Expeditionen (M4) kommen? Ich empfehle das, weil dem Spiel heute vor allem ein Ziel und ein Ende fehlen. CLAUDE.md sieht M4 vor M5 vor.
+3. **Export:** Ist ein automatischer Überlauf-Export zu 40 % des Grundpreises in Ordnung? Oder soll Überschuss stattdessen in ein unbegrenztes, aber langsam abholbares Lager gehen? Soll es einen Schalter zum Abschalten geben?
+4. **Sternenstaub:** Boni nach Schwellen (einfach, keine Entscheidung) oder ein Laden, in dem man Sternenstaub ausgibt (mehr Entscheidungen, aber Ausgeben senkt den Produktionsbonus)?
+5. **Was überlebt einen Sprung?** Mein Vorschlag: Sternenstaub, Statistiken, Claude-Daten, Einstellungen. Sollen auch Schiffsmodule oder Schiffsfarben mitkommen?
+6. **Wachstum nach dem Plateau:** Drohnen-Generationen (Mk II/III pro Slot, mein Vorschlag) oder einfach mehr Slots und höhere Slotgrenzen?
+7. **Streichliste:** Darf ich Lagermiete streichen, die Besucher-Dienste auf einen Gebührenschalter reduzieren und den Energieverteiler umbauen (Bonus pro Einheit statt pro Slot)?
+8. **Expeditionen:** Mit dem Hauptschiff (dann ruht dessen Abbau) oder mit einem eigenen Expeditionsschiff aus dem Forschungsbaum?
+9. **Kristalle:** Weiter hauptsächlich Verkaufsware für 400–450 Cr oder hauptsächlich Forschungswährung mit niedrigerem Verkaufspreis?
+10. **Forschung:** Soll der heutige Bauplan-Baum bleiben und ein Labor mit Prozent-Forschung dazukommen (mein Vorschlag), oder soll beides ein gemeinsamer Baum werden?
+11. **Leistung:** Soll der Standard wieder auf 30 fps gehen (CLAUDE.md sagt 15)? Ist die 3D-Ansicht mit ~68 % eines Kerns für dich in Ordnung, oder soll sie stärker drosseln, wenn sich nichts bewegt?
+12. **Schwierigkeit und Prestige:** Bleibt die Schwierigkeit über Sprünge gleich, oder wählt man sie pro System neu?
