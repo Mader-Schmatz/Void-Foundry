@@ -2,7 +2,7 @@ import { Application, Container, Graphics, Sprite, Text, Texture, type Federated
 import type { TextureQuality } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceDisc } from "../gfx/surfaceClient";
 import { SystemGeometry } from "./geometry";
-import { beltRotation, createRng, deliveryOf, visitorsPerSecond, parseLocation, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
+import { beltRotation, createRng, deliveryOf, isHangar, visitorsPerSecond, parseLocation, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
 import { t } from "../../content/i18n";
 import { rules } from "../../content/rules";
 import { hex, radialTexture, shade } from "./textures";
@@ -493,7 +493,7 @@ export class SolarSystemMap {
     const routes: { from: { x: number; y: number }; to: { x: number; y: number }; n: number }[] = [];
     let total = 0;
     for (const [key, bay] of Object.entries(state.bays)) {
-      if (!bay.target || !key.includes(":hangar:")) continue;
+      if (!bay.target || !isHangar(rules, key, bay)) continue;
       const dest = deliveryOf(state, key, bay);
       const to = this.targetPosition(bay.target, now);
       if (!dest || !to) continue;

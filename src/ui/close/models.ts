@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, BoxGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial,
-  TorusGeometry, Vector3, type BufferGeometry, type Material, type Object3D,
+  TorusGeometry, Quaternion, Vector3, type BufferGeometry, type Material, type Object3D,
 } from "three";
 import { createRng, type PlanetKind } from "../../core";
 import { fbm, makeNoise3 } from "../gfx/noise";
@@ -333,34 +333,38 @@ export function buildAurexShip(): AurexShip {
     root.add(m);
   }
 
-  // Solar arm mounts on the truss sides: pairs along the truss, then angled pairs in between for extra slots.
+  // Solar wings like on the ISS: a long cross truss at the middle of the ship, the wings in a line along it,
+  // alternating left and right, further out with every slot.
   const mounts: AurexShip["mounts"] = [];
-  const level = [1.6, -1.6];
-  const raised = [0, -3.2, 3.0];
-  for (const x of level) for (const side of [1, -1]) mounts.push({ pos: new Vector3(x, 0, side * h), dir: new Vector3(0, 0, side) });
-  for (const x of raised) for (const side of [1, -1]) mounts.push({ pos: new Vector3(x, h, side * h), dir: new Vector3(0, 0.75, side).normalize() });
+  for (let i = 0; i < 10; i++) {
+    const side = i % 2 === 0 ? 1 : -1;
+    mounts.push({ pos: new Vector3(-0.8, 0, side * (2.6 + Math.floor(i / 2) * 3.6)), dir: new Vector3(0, 0, side) });
+  }
+  const joint = new Mesh(new BoxGeometry(1.2, 1.2, 1.9), steel);
+  joint.position.set(-0.8, 0, 0);
+  root.add(joint);
   return { root, navLights, ring, hangar: new Vector3(2.2, -2.3, 0), solar: null, mounts };
 }
 
-interface ArmView {
-  sleeve: Mesh;
-  boom: Mesh;
-  pivot: Group;
-  panel: Mesh;
+interface WingView {
+  root: Group;
+  blankets: Mesh[];
   mount: { pos: Vector3; dir: Vector3 };
-  reach: number;
   ext: number;
 }
 
 /**
- * The solar panels of a base on telescopic arms. Each panel turns to face the star every frame, also while
- * the ship moves. Arms extend after building and retract while travelling (purely visual).
+ * Solar wings like on the ISS: a cross truss telescopes out of the ship's sides, the wings stand in a line
+ * along it. Each wing is a mast with two long blankets up and two down; it turns about the truss so the
+ * blankets face the star, also while the ship moves. The truss comes in while travelling (purely visual).
  */
 export class SolarArms {
   readonly group = new Group();
-  private arms: ArmView[] = [];
+  private wings: WingView[] = [];
+  private beams: Mesh[] = [];
   private tex = solarTexture();
-  private tmp = new Vector3();
+  private local = new Vector3();
+  private inv = new Quaternion();
 
   constructor(
     private mounts: readonly { pos: Vector3; dir: Vector3 }[],
@@ -369,54 +373,82 @@ export class SolarArms {
     this.set(panels);
   }
 
-  /** Rebuilds the panels; new ones start retracted and extend. */
+  /** Rebuilds the wings; new ones start folded and deploy. */
   set(panels: readonly { slot: number; level: number }[]): void {
-    const old = new Map(this.arms.map((a) => [a.mount, a.ext]));
-    for (const a of this.arms) this.group.remove(a.sleeve, a.boom, a.pivot);
-    disposeTree(this.group);
-    this.arms = [];
+    const old = new Map(this.wings.map((w) => [w.mount, w.ext]));
+    for (const c of [...this.group.children]) {
+      this.group.remove(c);
+      disposeTree(c);
+    }
+    this.wings = [];
     const steel = std(0xa9adb6, { metalness: 0.7, roughness: 0.35 });
-    const ivory = std(AUREX.ivory, { metalness: 0.3, roughness: 0.4 });
     const cells = new MeshStandardMaterial({ map: this.tex, metalness: 0.5, roughness: 0.3, emissive: 0x0a1a38, emissiveIntensity: 0.6, side: DoubleSide });
+    // One truss per side, as long as its outermost wing.
+    this.beams = [1, -1].map((side) => {
+      const beam = new Mesh(new BoxGeometry(0.5, 0.5, 1), steel);
+      beam.userData.side = side;
+      this.group.add(beam);
+      return beam;
+    });
     for (const p of panels) {
       const mount = this.mounts[p.slot];
       if (!mount) continue;
-      // The panel grows with its level: the ship's lifeline should look like it.
-      const len = 3.2 + p.level * 0.32;
-      const wid = 2.4 + p.level * 0.08;
-      const reach = 1.2 + Math.hypot(len, wid) / 2;
-      const sleeve = new Mesh(new BoxGeometry(0.22, 0.22, 1), ivory);
-      const boom = new Mesh(new BoxGeometry(0.12, 0.12, 1), steel);
-      const pivot = new Group();
-      const panel = new Mesh(new BoxGeometry(wid, len, 0.05), cells);
-      const hub = new Mesh(new SphereGeometry(0.18, 8, 6), steel);
-      pivot.add(panel, hub);
-      this.group.add(sleeve, boom, pivot);
-      this.arms.push({ sleeve, boom, pivot, panel, mount, reach, ext: old.get(mount) ?? 0.02 });
+      // Long blankets: the ship's lifeline should look like it. They grow with the level.
+      const len = 5 + p.level * 0.75;
+      const root = new Group();
+      const mast = new Mesh(new BoxGeometry(0.12, len * 2 + 0.6, 0.12), steel);
+      root.add(mast);
+      const blankets: Mesh[] = [];
+      for (const up of [1, -1]) {
+        for (const off of [-0.85, 0.85]) {
+          const b = new Mesh(new BoxGeometry(0.04, len, 1.4), cells);
+          b.userData.up = up;
+          b.userData.len = len;
+          b.position.set(0, up * (len / 2 + 0.3), off);
+          root.add(b);
+          blankets.push(b);
+        }
+      }
+      const box = new Mesh(new BoxGeometry(0.5, 0.6, 3.4), std(AUREX.ivory, { metalness: 0.3, roughness: 0.4 }));
+      root.add(box);
+      this.group.add(root);
+      this.wings.push({ root, blankets, mount, ext: old.get(mount) ?? 0.02 });
     }
   }
 
-  /** dt in seconds; sun = direction to the star in world space; extended = target state of the arms. */
+  /** dt in seconds; sun = direction to the star in world space; extended = target state of the wings. */
   update(dt: number, sun: Vector3, extended: boolean): void {
-    const goal = extended ? 1 : 0.06;
-    for (const a of this.arms) {
+    // The star in ship coordinates: the wings turn about the truss (z) to face it.
+    this.group.updateMatrixWorld();
+    this.group.getWorldQuaternion(this.inv).invert();
+    this.local.copy(sun).applyQuaternion(this.inv);
+    const angle = Math.atan2(this.local.y, this.local.x);
+    const goal = extended ? 1 : 0.04;
+    const reach = [0, 0];
+    for (const w of this.wings) {
       // About two seconds for a full stroke.
-      a.ext += Math.sign(goal - a.ext) * Math.min(Math.abs(goal - a.ext), dt * 0.5);
-      const { pos, dir } = a.mount;
-      const sleeveLen = 0.9;
-      const boomLen = Math.max(0.05, (a.reach - sleeveLen) * a.ext);
-      a.sleeve.position.copy(pos).addScaledVector(dir, sleeveLen / 2);
-      a.sleeve.scale.set(1, 1, sleeveLen);
-      a.sleeve.lookAt(this.tmp.copy(a.sleeve.position).add(dir).applyMatrix4(this.group.matrixWorld));
-      a.boom.position.copy(pos).addScaledVector(dir, sleeveLen + boomLen / 2);
-      a.boom.scale.set(1, 1, boomLen);
-      a.boom.quaternion.copy(a.sleeve.quaternion);
-      a.pivot.position.copy(pos).addScaledVector(dir, sleeveLen + boomLen);
-      // Folded while retracted, full size when out.
-      a.panel.scale.set(1, Math.max(0.08, a.ext), 1);
-      a.pivot.updateMatrixWorld();
-      const world = new Vector3().setFromMatrixPosition(a.pivot.matrixWorld);
-      a.pivot.lookAt(world.add(sun));
+      w.ext += Math.sign(goal - w.ext) * Math.min(Math.abs(goal - w.ext), dt * 0.5);
+      const { pos, dir } = w.mount;
+      const out = Math.max(0, pos.z * dir.z - 1);
+      const z = dir.z * (1 + out * Math.min(1, w.ext * 1.6));
+      w.root.position.set(pos.x, pos.y, z);
+      w.root.rotation.set(0, 0, angle);
+      // Blankets unfold after the truss is out.
+      const unfold = Math.max(0.03, Math.min(1, (w.ext - 0.35) / 0.65));
+      for (const b of w.blankets) {
+        const len = b.userData.len as number;
+        b.scale.y = unfold;
+        b.position.y = (b.userData.up as number) * (len * unfold / 2 + 0.3);
+      }
+      const i = dir.z > 0 ? 0 : 1;
+      reach[i] = Math.max(reach[i]!, Math.abs(z) + 1.8);
+    }
+    for (const beam of this.beams) {
+      const side = beam.userData.side as number;
+      const len = Math.max(0.01, reach[side > 0 ? 0 : 1]! - 0.6);
+      beam.visible = len > 0.1;
+      beam.scale.z = len;
+      beam.position.set(-0.8, 0, side * (0.6 + len / 2));
     }
   }
 }
