@@ -12,8 +12,9 @@ import { QUALITY, pixelsToCanvas, planetSpec, surfaceMaps } from "../gfx/surface
 import type { CloseTarget } from "../map/SolarSystemMap";
 import { SystemGeometry } from "../map/geometry";
 import { MinerSwarm, minerMaterials, type MinerMaterials } from "./miner";
+import { buildSpaceStation, buildTradeHub, TRADE_HUB_SOLAR } from "./stations";
 import {
-  asteroidGeometry, buildAccessGate, buildAurexShip, buildNexus, SolarArms, buildTradeStation, TRADE_SOLAR, setCrateFill, type CrateView, cityLights, disposeTree, glowSprite, planetTexture,
+  asteroidGeometry, buildAccessGate, buildAurexShip, SolarArms, setCrateFill, type CrateView, cityLights, disposeTree, glowSprite, planetTexture,
   type AurexShip, type NexusModel,
 } from "./models";
 
@@ -178,7 +179,8 @@ export class CloseScene {
   private faceSun(): void {
     const away = Math.atan2(-this.sunDir.z, -this.sunDir.x);
     this.orbit.az = away + 0.38;
-    this.orbit.el = Math.min(this.orbit.el, 0.06);
+    // Stations are seen a little from above, so their layout reads; everything else from the orbital plane.
+    this.orbit.el = this.target.kind === "station" ? 0.28 : Math.min(this.orbit.el, 0.06);
     // In the ship's own view it shows its flank, nose a little towards the camera.
     if (this.target.kind === "ship" && this.ship) {
       // Seen from the front quarter, so the solar wings stretch out to both sides like on the ISS.
@@ -264,7 +266,7 @@ export class CloseScene {
   /** A space station: hub, one habitat ring, its containers hanging below, solar arms turning to the star. */
   private addSpaceStation(state: GameState, id: string, at: Vector3, scale: number): NexusModel {
     const st = stationById(state, id)!;
-    const model = buildNexus(1, { wings: false, containers: st.containers.map((c) => c.kind) });
+    const model = buildSpaceStation({ containers: st.containers.map((c) => c.kind) });
     model.root.position.copy(at);
     model.root.scale.setScalar(scale);
     this.scene.add(model.root);
@@ -381,8 +383,11 @@ export class CloseScene {
         const away = this.sunDir.clone().setY(0).normalize().negate();
         if (state && id !== "trade" && stationById(state, id)) {
           const model = this.addSpaceStation(state, id, new Vector3(), 1);
+          // Turned like the ship in its own view: seen from the front quarter, the truss and wings across the picture.
+          const turn = -(Math.atan2(-this.sunDir.z, -this.sunDir.x) + 0.38 + 0.55);
+          model.root.rotation.y = turn;
           const port = this.portOf(model);
-          if (!state.ship.travel && state.ship.at === place) this.addShip(port.clone().add(new Vector3(4, -1.6, 0)), 1, Math.PI / 2);
+          if (!state.ship.travel && state.ship.at === place) this.addShip(port.clone().add(new Vector3(4, -1.6, 0).applyAxisAngle(new Vector3(0, 1, 0), turn)), 1, Math.PI / 2 + turn);
           // Its field or planet beside it; the station's drones fly there from the docking port.
           this.droneHome.copy(port);
           // Beside the station, across the line of sight to the star: the camera looks from the dark side.
@@ -393,22 +398,23 @@ export class CloseScene {
             if (def) this.addPlanet(def, away.clone().multiplyScalar(90).add(new Vector3(0, -8, 0)), 30);
           }
           if (this.rocks.length === 0) this.rocks = [away.clone().multiplyScalar(120)];
-          this.orbit = { az: 0.9, el: 0.3, dist: 75, min: 20, max: 160 };
-          this.focus.set(0, -4, 0);
+          this.orbit = { az: 0.9, el: 0.3, dist: 62, min: 20, max: 160 };
+          this.focus.set(0, -1, 0);
           break;
         }
         // The trade station: visitor ships come in and leave again.
-        const station = buildTradeStation(false);
+        const station = buildTradeHub();
         this.scene.add(station);
         // Two full wings, aimed at the star like on every ship and station (the hub turns, the wings do not).
-        const tradeArms = new SolarArms(TRADE_SOLAR.mounts, [{ slot: 0, level: 4 }, { slot: 1, level: 4 }]);
-        tradeArms.group.position.copy(TRADE_SOLAR.anchor);
+        const tradeArms = new SolarArms(TRADE_HUB_SOLAR.mounts, [{ slot: 0, level: 4 }, { slot: 1, level: 4 }]);
+        tradeArms.group.position.copy(TRADE_HUB_SOLAR.anchor);
         station.add(tradeArms.group);
         this.stationViews.push({ id: "trade", arms: tradeArms, key: "fixed" });
-        this.spin.push({ obj: station, speed: 0.08, axis: "y" });
+        this.spin.push({ obj: station, speed: 0.03, axis: "y" });
         if (state && !state.ship.travel && state.ship.at === place) this.addShip(this.droneHome.clone().multiplyScalar(0.3), 1, 0.6);
         const vph = state ? visitorsPerSecond(state, this.opts.rules) * 3600 : 0;
-        this.shuttleRoute = [new Vector3(140, 20, -90), new Vector3(0, 0, 0)];
+        const firstPort = (station.userData.ports as Vector3[] | undefined)?.[0] ?? new Vector3();
+        this.shuttleRoute = [new Vector3(140, 20, -90), firstPort.clone()];
         const n = Math.min(4, Math.max(1, vph > 0 ? Math.round(vph / 4) : state ? tradeLevel(state) : 1));
         for (let i = 0; i < n; i++) {
           const v = new Group();
@@ -420,7 +426,7 @@ export class CloseScene {
           this.shuttles.push(v);
         }
         if (place?.startsWith("field:")) this.addAsteroids(place.slice(6), away.clone().multiplyScalar(60), new Vector3());
-        this.orbit = { az: 0.7, el: 0.35, dist: 24, min: 8, max: 90 };
+        this.orbit = { az: 0.7, el: 0.35, dist: 70, min: 20, max: 160 };
         break;
       }
       case "planet": {
@@ -490,8 +496,8 @@ export class CloseScene {
     if (colony && colony.outpost > 0) planet.add(cityLights(R, colony.outpost, def.orbitRadius));
     const k = R / 14;
     if (colony?.tradePost) {
-      const post = buildTradeStation(false);
-      post.scale.setScalar(0.35 * k);
+      const post = buildTradeHub();
+      post.scale.setScalar(0.18 * k);
       const holder = new Group();
       post.position.set(R + 6 * k, 1, 0);
       holder.add(post);
