@@ -169,7 +169,8 @@ describe("story", () => {
 
 describe("offline progress", () => {
   it("caps offline time and resets the reference point", () => {
-    const { state, report } = catchUp(withGens({ miningDrone: 1 }), 48 * HOUR, 24 * HOUR, rules);
+    // A big cargo hold, so the limit does not cut the 24 h short.
+    const { state, report } = catchUp({ ...withGens({ miningDrone: 1 }), structures: { cargoHold: 10 } }, 48 * HOUR, 24 * HOUR, rules);
     expect(report.elapsedMs).toBe(24 * HOUR);
     expect(report.oreGained.toNumber()).toBeCloseTo(24 * 3600);
     expect(state.lastTickAt).toBe(48 * HOUR);

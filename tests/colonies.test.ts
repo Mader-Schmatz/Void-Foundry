@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { D, buildOutpost as buildOutpostAnywhere, buildTradePost as buildTradePostAnywhere, canBuildOutpost as canBuildOutpostAnywhere, checkStory, deserialize, energyBalance, generateSystem, newGame, outpostCost, rates, serialize, step, type GameState, type PlanetRef } from "../src/core";
 import { rules } from "../src/content/rules";
 
-function rich(nexus = 3): GameState {
+function rich(stations = 2): GameState {
   const s = newGame(0, 0, 1);
   const unlocked = rules.tech.map((n) => n.id);
-  return { ...s, resources: { ...s.resources, credits: D(1e9) }, structures: { nexus }, tech: { unlocked, probe: null } };
+  const list = Array.from({ length: stations }, (_, i) => ({ id: `s${i + 1}`, at: `planet:p-st${i}`, containers: [] }));
+  return { ...s, resources: { ...s.resources, credits: D(1e9) }, stations: list, tech: { unlocked, probe: null } };
 }
 const planet = (kind: PlanetRef["kind"], index = 1): PlanetRef => ({ id: `p-${kind}`, kind, index });
 /** The ship has to be at the planet; the tests dock it there first. */
@@ -16,12 +17,12 @@ const canBuildOutpost = (s: GameState, r: typeof rules, p: PlanetRef) => canBuil
 
 describe("planetary outposts", () => {
   it("need the ship at the planet", () => {
-    expect(canBuildOutpostAnywhere(rich(3), rules, planet("rocky"))).toBe(false);
+    expect(canBuildOutpostAnywhere(rich(2), rules, planet("rocky"))).toBe(false);
   });
 
-  it("need Nexus level 3", () => {
-    expect(canBuildOutpost(rich(2), rules, planet("rocky"))).toBe(false);
-    expect(canBuildOutpost(rich(3), rules, planet("rocky"))).toBe(true);
+  it("need 2 space stations", () => {
+    expect(canBuildOutpost(rich(1), rules, planet("rocky"))).toBe(false);
+    expect(canBuildOutpost(rich(2), rules, planet("rocky"))).toBe(true);
   });
 
   it("farther planets cost more", () => {

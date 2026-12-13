@@ -4,6 +4,7 @@ import { D, type Decimal } from "./decimal";
 import { baysInSync, bayType, deliveryOf, layoutExtra, parseBayKey, placedCount, syncBays, targetYield } from "./bays";
 import { panelEnergy, sunFactor } from "./sun";
 import { miningBonus } from "./vessel";
+import { placePriceFactor } from "./stations";
 import type { GameRules, GameState, GeneratorDef, Requirement, UpgradeTarget } from "./types";
 
 /** Global production multiplier: 1 + today's Claude boost + station bonuses. */
@@ -13,6 +14,8 @@ export function productionMultiplier(state: GameState, rules: GameRules): number
     const level = state.structures[def.id] ?? 0;
     if (level > 0 && def.effect.kind === "productionBonus") bonus += def.effect.perLevel * level;
   }
+  // Every space station adds to production.
+  bonus += rules.station.productionPerStation * state.stations.length;
   return (1 + bonus) * (rules.difficulty[state.difficulty]?.production ?? 1);
 }
 
@@ -32,6 +35,8 @@ export function meetsRequirement(state: GameState, req: Requirement | undefined)
       return (req.resource === "ore" ? state.stats.producedOre : state.stats.producedMetal).gte(req.amount);
     case "generator":
       return (state.generators[req.generator] ?? 0) >= req.count;
+    case "stations":
+      return state.stations.length >= req.count;
   }
 }
 
@@ -79,8 +84,8 @@ export interface Rates {
   oreUse: number;
   /** Part of ore and crystals the drones bring into the hold (included in ore/crystals). */
   mined: { ore: number; crystals: number };
-  /** Drone output that goes elsewhere: a field's storage or the Nexus containers (not in ore/crystals). */
-  away: { dest: "nexus" | { field: string }; ore: number; crystals: number }[];
+  /** Drone output that goes into a station's containers (not in ore/crystals). */
+  away: { station: string; ore: number; crystals: number }[];
   /** Drones deployed somewhere, by target (for the map and the close-up). */
   deployed: Record<string, number>;
   energy: EnergyBalance;
@@ -118,7 +123,7 @@ export function rates(input: GameState, rules: GameRules): Rates {
           r.mined.ore += ore;
           r.mined.crystals += crystals;
         } else {
-          r.away.push({ dest, ore, crystals });
+          r.away.push({ station: dest.station, ore, crystals });
         }
       }
     } else if (def.consumes && def.produces) {
@@ -148,7 +153,8 @@ export function rates(input: GameState, rules: GameRules): Rates {
   for (const def of rules.structures) {
     const level = state.structures[def.id] ?? 0;
     if (level > 0 && def.effect.kind === "trade") {
-      r.trade.push({ resource: def.effect.resource, rate: def.effect.ratePerLevel * level, price: def.effect.price * tradeM });
+      if (!state.trade.at) continue;
+      r.trade.push({ resource: def.effect.resource, rate: def.effect.ratePerLevel * level, price: def.effect.price * tradeM * placePriceFactor(state, rules, def.effect.resource) });
     }
   }
   r.credits = colonyCredits * tradeM;

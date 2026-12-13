@@ -1,14 +1,14 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type NexusContainer, type StationState, type Contract } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 import { parseSettings } from "../settings";
-import { newStation } from "../nexus";
+import { newStation } from "../stations";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV15 {
-  version: 15;
+interface SaveV16 {
+  version: 16;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -30,13 +30,14 @@ interface SaveV15 {
   bays: Record<string, Bay>;
   depot: Record<string, number>;
   vessel: VesselState;
-  nexusStorage: NexusContainer[];
+  stations: SpaceStation[];
+  trade: { at: string | null };
   station: StationState;
 }
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV15 = {
+  const save: SaveV16 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -58,7 +59,8 @@ export function serialize(state: GameState, savedAt: number): string {
     bays: state.bays,
     depot: state.depot,
     vessel: state.vessel,
-    nexusStorage: state.nexusStorage,
+    stations: state.stations,
+    trade: state.trade,
     station: state.station,
   };
   return JSON.stringify(save);
@@ -114,7 +116,8 @@ export function deserialize(json: string): GameState {
     storages: parseStorages(save.storages),
     bays: parseBays(save.bays),
     depot: parseLevels(save.depot ?? {}),
-    nexusStorage: parseContainers(save.nexusStorage),
+    stations: parseStations(save.stations),
+    trade: { at: isRecord(save.trade) && typeof save.trade.at === "string" && /^(field|planet|station):/.test(save.trade.at) ? save.trade.at : null },
     station: parseStationState(save.station),
     vessel: parseVessel(save.vessel),
   };
@@ -196,14 +199,24 @@ function parseBays(value: unknown): Record<string, Bay> {
   const out: Record<string, Bay> = {};
   if (!isRecord(value)) return out;
   for (const [key, b] of Object.entries(value)) {
-    if (!/^(ship|nexus):(solar|hangar|slot):\d+$/.test(key) || !isRecord(b) || typeof b.kind !== "string" || typeof b.level !== "number" || b.level < 1) continue;
+    if (!/^(ship|s\d+):(solar|slot):\d+$/.test(key) || !isRecord(b) || typeof b.kind !== "string" || typeof b.level !== "number" || b.level < 1) continue;
     const target = typeof b.target === "string" && /^(field|planet):/.test(b.target) ? b.target : null;
-    out[key] = { kind: b.kind, level: Math.floor(b.level), target, stay: target !== null && b.stay === true };
+    out[key] = { kind: b.kind, level: Math.floor(b.level), target };
   }
   return out;
 }
 
-function parseContainers(value: unknown): NexusContainer[] {
+function parseStations(value: unknown): SpaceStation[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  return value.flatMap((v: unknown) => {
+    if (!isRecord(v) || typeof v.id !== "string" || !/^s\d+$/.test(v.id) || seen.has(v.id) || typeof v.at !== "string" || !/^(field|planet|station):/.test(v.at)) return [];
+    seen.add(v.id);
+    return [{ id: v.id, at: v.at, containers: parseContainers(v.containers) }];
+  });
+}
+
+function parseContainers(value: unknown): StationContainer[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((c: unknown) => {
     const st = parseStation(c);

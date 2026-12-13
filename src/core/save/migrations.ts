@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 
 type RawSave = Record<string, unknown>;
 
@@ -56,6 +56,38 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   },
   // v15: ship configuration (hull, modules, travelling traders); parseVessel() fills in a fresh ship.
   14: (save) => ({ ...save, vessel: null }),
+  // v16: the Nexus becomes space station "s1" (its place is resolved by adoptLegacy() after loading), its hangars
+  // interior slots of at most 10 drones, its containers the station's; the trade stations one trade station.
+  // Drones no longer stay behind on their own.
+  15: (save) => {
+    const { nexusStorage, ...rest } = save;
+    const structures = typeof save.structures === "object" && save.structures ? (save.structures as Record<string, unknown>) : {};
+    const nexus = typeof structures.nexus === "number" && structures.nexus > 0;
+    const old = typeof save.bays === "object" && save.bays ? (save.bays as Record<string, Record<string, unknown>>) : {};
+    const bays: Record<string, unknown> = {};
+    let slot = 0;
+    for (const [key, bay] of Object.entries(old)) {
+      const { stay: _stay, ...b } = typeof bay === "object" && bay ? bay : {};
+      void _stay;
+      if (key.startsWith("nexus:solar:")) bays[key.replace("nexus:", "s1:")] = b;
+      else if (key.startsWith("nexus:hangar:")) {
+        // Split big hangars into slots of 10; what is left over goes to the depot when the slots are synced.
+        let level = typeof b.level === "number" ? b.level : 0;
+        while (level > 0) {
+          const n = Math.min(10, level);
+          bays[`s1:slot:${slot++}`] = { ...b, level: n };
+          level -= n;
+        }
+      } else bays[key] = b;
+    }
+    const trade = typeof structures.tradeMetal === "number" && structures.tradeMetal > 0 ? "station:tradeMetal" : null;
+    return {
+      ...rest,
+      bays,
+      stations: nexus ? [{ id: "s1", at: "station:nexus", containers: Array.isArray(nexusStorage) ? nexusStorage : [] }] : [],
+      trade: { at: trade },
+    };
+  },
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

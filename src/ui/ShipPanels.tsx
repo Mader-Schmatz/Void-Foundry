@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  STORAGE_KINDS, canTravel, canUpgradeStorage, fieldLocation, formatNumber, parseLocation, sellAtStation, shipAt,
-  stationLocation, stationPrice, storageCost, storageFree, storageMaxLevel, storageSlots, storageStacks, storageUnlocked, takeAll, takeSlot, upgradeStorage,
-  type FieldDef, type GameState, type ShipLocation, type StorageKind, type StructureDef,
+  STORAGE_KINDS, canTravel, canUpgradeStorage, fieldLocation, formatNumber, parseBayKey, shipAt, stationById, storageCost, storageFull, storageMaxLevel,
+  storageSlots, storageStacks, takeAll, takeSlot, upgradeStorage, type FieldDef, type GameState, type ShipLocation, type StorageKind,
 } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -41,9 +40,11 @@ export function ShipStatus({ state }: { state: GameState }) {
       warn = true;
     } else {
       droneText = t("ship.dronesDeployed", { deployed, total: drones });
-      const full = Object.values(state.bays).some((b) => {
-        const p = b.stay && b.target ? parseLocation(b.target) : null;
-        return p?.kind === "field" && storageFree(state.storages[p.id], storageStacks(rules), "ore") <= 0;
+      // A station whose containers are full: its drones pause until the ship collects.
+      const full = Object.entries(state.bays).some(([k, b]) => {
+        const base = parseBayKey(k)?.base;
+        const st = b.target && base && base !== "ship" ? stationById(state, base) : undefined;
+        return !!st && storageFull(st, storageStacks(rules)) && !(state.ship.at === st.at && !state.ship.travel);
       });
       if (full) {
         droneText += ` · ${t("ship.storageFull")}`;
@@ -59,11 +60,11 @@ export function ShipStatus({ state }: { state: GameState }) {
   );
 }
 
-/** Storage stations of a field inside the field panel. */
+/** Old storage stations of a field (before space stations): can still be emptied and upgraded. */
 export function FieldStorages({ state, field }: { state: GameState; field: FieldDef }) {
   const [open, setOpen] = useState<StorageKind | null>(null);
   const docked = shipAt(state, fieldLocation(field.id));
-  const kinds = STORAGE_KINDS.filter((k) => storageUnlocked(state, rules, k) || state.storages[field.id]?.[k]);
+  const kinds = STORAGE_KINDS.filter((k) => state.storages[field.id]?.[k]);
   if (kinds.length === 0) return null;
   return (
     <div className="field-storages">
@@ -121,7 +122,7 @@ function StorageWindow({ state, field, kind, onClose }: { state: GameState; fiel
               className={`storage-slot ${s ? `item-${s.item}` : "empty"}`}
               disabled={!s || !docked || s.amount < 1}
               title={s ? `${t(`storage.item.${s.item}`)}: ${Math.floor(s.amount)} / ${rules.storage.kinds[kind].stack}` : t("storage.empty")}
-              onClick={() => update((g) => takeSlot(g, field.id, kind, i))}
+              onClick={() => update((g) => takeSlot(g, field.id, kind, i, rules))}
             >
               {s && (
                 <>
@@ -134,7 +135,7 @@ function StorageWindow({ state, field, kind, onClose }: { state: GameState; fiel
         </div>
         <footer className="world-footer storage-footer">
           <span className="hint">{docked ? t("storage.takeHint") : t("storage.dockToTake")}</span>
-          <button className="primary" disabled={!docked || !st.slots.some((s) => s && s.amount >= 1)} onClick={() => update((g) => takeAll(g, field.id, kind))}>
+          <button className="primary" disabled={!docked || !st.slots.some((s) => s && s.amount >= 1)} onClick={() => update((g) => takeAll(g, field.id, kind, rules))}>
             {t("storage.takeAll")}
           </button>
         </footer>
@@ -142,50 +143,4 @@ function StorageWindow({ state, field, kind, onClose }: { state: GameState; fiel
     </div>,
     document.querySelector(".app") ?? document.body,
   );
-}
-
-/** Panel for a trade station: fly there, then sell by hand. Automatic trade runs anyway. */
-export function StationInfo({ state, def, onClose }: { state: GameState; def: StructureDef; onClose: () => void }) {
-  const loc = stationLocation(def.id);
-  const docked = shipAt(state, loc);
-  const level = state.structures[def.id] ?? 0;
-  const res = def.effect.kind === "trade" ? def.effect.resource : null;
-  return (
-    <section className="planet-info">
-      <div className="planet-head">
-        <strong>{t(def.nameKey)}</strong>
-        <button className="link" onClick={onClose} aria-label={t("menu.close")}>
-          ×
-        </button>
-      </div>
-      <div className="hint">{t("structure.level", { level, max: def.maxLevel })}</div>
-      <FlyButton state={state} to={loc} />
-      <button onClick={() => useGame.getState().setCloseUp({ kind: "station", id: def.id })}>{t("close.open")}</button>
-      {res && (
-        <>
-          <div className="hint">{t("station.price", { price: formatNumber(stationPrice(state, rules, def)), resource: t(`resource.${res}`) })}</div>
-          {docked ? (
-            <div className="sell-row">
-              {[0.25, 0.5].map((share) => (
-                <button key={share} disabled={state.resources[res].lt(1)} onClick={() => update((s) => sellAtStation(s, rules, def, share))}>
-                  {t("station.sell", { share: `${share * 100} %` })}
-                </button>
-              ))}
-              <button className="primary" disabled={state.resources[res].lt(1)} onClick={() => update((s) => sellAtStation(s, rules, def, 1))}>
-                {t("station.all")}
-              </button>
-            </div>
-          ) : (
-            <div className="hint">{t("station.dock")}</div>
-          )}
-          <div className="hint">{t("station.visitors")}</div>
-        </>
-      )}
-    </section>
-  );
-}
-
-export function isStationSelection(id: string | null): StructureDef | undefined {
-  const p = id ? parseLocation(id) : null;
-  return p?.kind === "station" ? rules.structures.find((s) => s.id === p.id) : undefined;
 }

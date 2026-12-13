@@ -18,6 +18,8 @@ function triggered(state: GameState, t: StoryTrigger): boolean {
       return Object.values(state.planets).filter((c) => c.outpost > 0).length >= t.count;
     case "visits":
       return state.station.visits >= t.count;
+    case "stations":
+      return state.stations.length >= t.count;
   }
 }
 

@@ -15,7 +15,7 @@ import {
   projectStatuses,
   readNextStory,
   withSettings,
-  syncBays,
+  syncWorld,
   moveBay,
   parseSettings,
   serializeSettings,
@@ -60,8 +60,9 @@ interface GameStore {
   /** Open tab of the ship window, or null when closed. */
   shipWindow: ShipTab | null;
   setShipWindow: (tab: ShipTab | null) => void;
-  nexusOpen: boolean;
-  setNexusOpen: (open: boolean) => void;
+  /** Open station window: a space station id ("s1") or "trade" for the trade station. */
+  stationWindow: string | null;
+  setStationWindow: (id: string | null) => void;
   dismissOffline: () => void;
   survey: (field: FieldDef) => void;
   build: (def: StructureDef) => void;
@@ -111,8 +112,8 @@ export const useGame = create<GameStore>((set, get) => ({
     if (s) set({ state: buyGenerator(s, def, rules, at, base) });
   },
   shipWindow: null,
-  nexusOpen: false,
-  setNexusOpen: (nexusOpen) => set({ nexusOpen }),
+  stationWindow: null,
+  setStationWindow: (stationWindow) => set({ stationWindow }),
   setShipWindow: (shipWindow) => set({ shipWindow }),
   move: (from, to) => {
     const s = get().state;
@@ -221,7 +222,7 @@ export async function playSlot(slot: number): Promise<void> {
   const now = Date.now();
   const loaded = await readSlot(slot);
   if (!loaded.state) return;
-  let state = syncBays(reconcileTech(loaded.state, rules), rules);
+  let state = syncWorld(reconcileTech(loaded.state, rules), rules);
   const caught = catchUp(state, now, offlineCapMs(state, rules, balance.offlineCapMs), rules);
   state = caught.state;
   enter(slot, state, caught.report.elapsedMs >= balance.offlinePopupMinMs ? caught.report : null, loaded.usedIndex > 0);

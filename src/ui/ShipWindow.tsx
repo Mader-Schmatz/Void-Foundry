@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import {
-  buyModule, defense, dismissTrader, installModule, maxHull, miningBonus, moduleSlots, moduleValue, parseLocation, removeModule, stationOffers,
+  buyModule, defense, dismissTrader, installModule, maxHull, miningBonus, moduleSlots, moduleValue, removeModule, stationOffers,
   type ModuleOffer, type ShipModule,
   bayKeys, bayType, canBuy, depotCount, formatNumber, generatorAvailable, generatorCost, layoutStrength, maxLevel, moveBay, panelEnergy, parseBayKey, slotBonus,
-  slotFromDepot, slotTypeAt, sunFactor, unslot, type GameState, type GeneratorDef,
+  slotFromDepot, slotTypeAt, sunFactor, unslot, cargoCap, dockedAtTrade, type BaseId, type GameState, type GeneratorDef,
 } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
-import { HangarList } from "./Hangars";
+import { HangarControl } from "./Hangars";
+import { StationBuild } from "./StationWindow";
 import { locationName } from "./travel";
 import { useGame, type ShipTab } from "./store";
 
@@ -60,9 +61,9 @@ export function ShipWindow({ state }: { state: GameState }) {
           </nav>
           <div className="settings-content">
             {tab === "overview" && <Overview state={state} />}
-            {tab === "interior" && <Interior state={state} />}
-            {tab === "hangar" && <HangarList state={state} />}
-            {tab === "solar" && <Solar state={state} />}
+            {tab === "interior" && <Interior state={state} base="ship" />}
+            {tab === "hangar" && <HangarControl state={state} base="ship" />}
+            {tab === "solar" && <Solar state={state} base="ship" />}
             {tab === "modules" && <Modules state={state} />}
           </div>
         </div>
@@ -121,6 +122,26 @@ function Overview({ state }: { state: GameState }) {
         </div>
       </div>
       <p className="hint">{t("ship.sunHelp")}</p>
+      <h3>{t("cargo.title")}</h3>
+      <div className="ship-stats">
+        {(["ore", "metal", "crystals"] as const).map((r) => {
+          const cap = cargoCap(state, rules);
+          const have = state.resources[r].toNumber();
+          return (
+            <div key={r}>
+              <span className="hint">{t(`resource.${r}`)}</span>
+              <strong>
+                {formatNumber(have)} / {formatNumber(cap)}
+              </strong>
+              <div className="bar">
+                <span style={{ width: `${Math.min(100, Math.round((have / cap) * 100))}%` }} className={have >= cap ? "low" : ""} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <p className="hint">{t("cargo.help")}</p>
+      <StationBuild state={state} />
       {depot.length > 0 && (
         <>
           <h3>{t("depot.title")}</h3>
@@ -140,13 +161,14 @@ function Overview({ state }: { state: GameState }) {
  * Cut through the ship: the interior slots stand in a row along the truss, from the habitat at the front
  * to the drive section at the back. Click a slot, then another to move or swap it (free).
  */
-function Interior({ state }: { state: GameState }) {
+export function Interior({ state, base }: { state: GameState; base: BaseId }) {
   const [selected, setSelected] = useState<string | null>(null);
   const buy = useGame((s) => s.buy);
-  const keys = bayKeys(state, rules, "ship", "slot");
+  const keys = bayKeys(state, rules, base, "slot");
+  const ship = base === "ship";
   const strength = layoutStrength(state, rules);
   const sel = selected ? state.bays[selected] : undefined;
-  const placeable = rules.generators.filter((g) => slotTypeAt(rules, "ship", g.id) === "slot" && (generatorAvailable(state, rules, g) || depotCount(state, g.id) > 0));
+  const placeable = rules.generators.filter((g) => slotTypeAt(rules, base, g.id) === "slot" && (generatorAvailable(state, rules, g) || depotCount(state, g.id) > 0));
   const W = 128;
   const width = keys.length * W + 230;
   const H = 240;
@@ -162,17 +184,17 @@ function Interior({ state }: { state: GameState }) {
 
   return (
     <div className="interior">
-      <p className="hint">{t("interior.help")}</p>
+      <p className="hint">{t(ship ? "interior.help" : "interior.helpStation")}</p>
       <div className="interior-scroll">
         <svg viewBox={`0 0 ${width} ${H}`} width="100%" style={{ maxWidth: width * 1.2 }} className="interior-svg">
           {/* Hull outline in the proportions of the 3D model: drive at the back (left), truss, habitat at the front (right). */}
           <path d={`M24,78 L92,64 L112,36 L${width - 150},36 L${width - 62},52 L${width - 18},120 L${width - 62},188 L${width - 150},204 L112,204 L92,176 L24,162 Z`} className="hull" />
           <rect x={6} y={86} width={24} height={68} rx={6} className="engine" />
           <text x={62} y={124} className="hull-label">
-            {t("interior.drive")}
+            {t(ship ? "interior.drive" : "interior.dock")}
           </text>
           <text x={width - 72} y={124} className="hull-label">
-            {t("interior.habitat")}
+            {t(ship ? "interior.habitat" : "interior.core")}
           </text>
           {keys.map((key, i) => {
             const x = 116 + i * W;
@@ -293,10 +315,10 @@ function BuyButton({ def, at, state, onBuy }: { def: GeneratorDef; at: string; s
 }
 
 /** Solar panels on their arms: few places, so each panel grows by levels. */
-function Solar({ state }: { state: GameState }) {
+export function Solar({ state, base }: { state: GameState; base: BaseId }) {
   const buy = useGame((s) => s.buy);
-  const keys = bayKeys(state, rules, "ship", "solar");
-  const sun = sunFactor(state, rules, "ship");
+  const keys = bayKeys(state, rules, base, "solar");
+  const sun = sunFactor(state, rules, base);
   const def = rules.generators.find((g) => bayType(g) === "solar" && generatorAvailable(state, rules, g)) ?? rules.generators.find((g) => bayType(g) === "solar")!;
   return (
     <>
@@ -313,7 +335,7 @@ function Solar({ state }: { state: GameState }) {
               {bay && <div className="hint">{t("solar.energy", { value: formatNumber(energy) })}</div>}
             </div>
             {(!bay || bay.level < maxLevel(rules, key)) && generatorAvailable(state, rules, def) && (
-              <button disabled={!canBuy(state, def, rules, "ship")} onClick={() => buy(def, key, "ship")}>
+              <button disabled={!canBuy(state, def, rules, base)} onClick={() => buy(def, key, base)}>
                 {bay ? t("solar.upgrade") : t("solar.mount")} · {formatNumber(generatorCost(def, state.generators[def.id] ?? 0))} {t(`resource.${def.cost.resource}`)}
               </button>
             )}
@@ -356,9 +378,8 @@ function ModuleCard({ m, children }: { m: Pick<ShipModule, "category" | "rarity"
 function Modules({ state }: { state: GameState }) {
   const slots = moduleSlots(state, rules);
   const full = state.vessel.modules.length >= slots;
-  const at = state.ship.at ? parseLocation(state.ship.at) : null;
-  const shopStation = at?.kind === "station" && rules.structures.find((s) => s.id === at.id && s.site === "space");
-  const offers = shopStation ? stationOffers(state, rules, shopStation.id, state.lastTickAt).filter((o) => !state.vessel.bought.includes(o.key)) : [];
+  const shopStation = dockedAtTrade(state);
+  const offers = shopStation ? stationOffers(state, rules, "trade", state.lastTickAt).filter((o) => !state.vessel.bought.includes(o.key)) : [];
   const trader = state.vessel.trader;
   const offerButton = (o: ModuleOffer) => (
     <button disabled={state.resources.credits.lt(o.price)} onClick={() => update((s) => buyModule(s, o))}>

@@ -1,8 +1,8 @@
-import { BASES, bayKeys, baySlots, canBuildStructure, canBuy, canBuyUpgrade, formatNumber, generatorAvailable, generatorCost, hasBayRoom, layoutShare, slotTypeAt, structureCost, techAllows, type GameState } from "../core";
+import { basesOf, bayKeys, baySlots, canBuildStructure, canBuy, canBuyUpgrade, formatNumber, generatorAvailable, generatorCost, hasBayRoom, layoutShare, slotTypeAt, structureCost, techAllows, type GameState } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { useGame } from "./store";
-import { HangarList } from "./Hangars";
+import { HangarList, baseName } from "./Hangars";
 
 /** Only what the skill tree has unlocked shows up here; the first unit always comes from the tree. */
 export function BuildPanel({ state }: { state: GameState }) {
@@ -11,8 +11,9 @@ export function BuildPanel({ state }: { state: GameState }) {
   const license = useGame((s) => s.license);
   const licences = rules.upgrades.filter((u) => techAllows(state, rules, (x) => x.kind === "upgrade" && x.id === u.id) && rules.tech.some((n) => n.unlocks.kind === "upgrade" && n.unlocks.id === u.id && state.tech.unlocked.includes(n.id)));
   const generators = rules.generators.filter((def) => generatorAvailable(state, rules, def));
+  // Trade station parts are built in its window; here only the ship's extensions.
   const stations = rules.structures.filter(
-    (def) => techAllows(state, rules, (u) => u.kind === "structure" && u.id === def.id) || (state.structures[def.id] ?? 0) > 0,
+    (def) => def.site !== "trade" && (techAllows(state, rules, (u) => u.kind === "structure" && u.id === def.id) || (state.structures[def.id] ?? 0) > 0),
   );
 
   return (
@@ -27,8 +28,8 @@ export function BuildPanel({ state }: { state: GameState }) {
       )}
       {generators.map((def) => {
         const owned = state.generators[def.id] ?? 0;
-        // Solar panels and drones can also go to the Nexus; everything else lives in the ship's interior.
-        const bases = BASES.filter((b) => {
+        // Solar panels and drones can also go to a space station; everything else lives in the ship's interior.
+        const bases = basesOf(state).filter((b) => {
           const type = slotTypeAt(rules, b, def.id);
           return type !== null && baySlots(state, rules, b, type) > 0;
         });
@@ -52,7 +53,7 @@ export function BuildPanel({ state }: { state: GameState }) {
                   const used = bayKeys(state, rules, b, type).filter((k) => state.bays[k]).length;
                   return (
                     <button key={b} disabled={!canBuy(state, def, rules, b)} onClick={() => buy(def, undefined, b)} title={t(`bays.${type}.slots`, { used, total: baySlots(state, rules, b, type) })}>
-                      {t(`bays.base.${b}`)} · {formatNumber(generatorCost(def, owned))} {t(`resource.${def.cost.resource}`)}
+                      {baseName(state, b)} · {formatNumber(generatorCost(def, owned))} {t(`resource.${def.cost.resource}`)}
                     </button>
                   );
                 })}

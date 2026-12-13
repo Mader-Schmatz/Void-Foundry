@@ -13,5 +13,5 @@ export const colonies: ColonyBalance = {
   outpostMaxLevel: 5,
   tradePostCost: { resource: "credits", base: 20000, perIndex: 0.5 },
   tradePostBonus: 0.2,
-  requires: { kind: "structure", structure: "nexus", level: 3 },
+  requires: { kind: "stations", count: 2 },
 };

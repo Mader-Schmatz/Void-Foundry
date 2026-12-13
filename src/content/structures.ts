@@ -1,21 +1,12 @@
 import type { StructureDef, UpgradeDef } from "../core/types";
 
-/** Stations. TODO(balance): first estimates; Nexus should be reachable after ~30-45 min. */
+/** Trade station parts and ship extensions. TODO(balance): first estimates. */
 export const structures: readonly StructureDef[] = [
-  {
-    id: "nexus",
-    nameKey: "structure.nexus",
-    descKey: "structure.nexus.desc",
-    site: "ship",
-    maxLevel: 5,
-    cost: { resource: "metal", base: 150, growth: 3 },
-    effect: { kind: "productionBonus", perLevel: 0.15 },
-  },
   {
     id: "tradeMetal",
     nameKey: "structure.tradeMetal",
     descKey: "structure.tradeMetal.desc",
-    site: "space",
+    site: "trade",
     maxLevel: 10,
     cost: { resource: "metal", base: 300, growth: 1.6 },
     effect: { kind: "trade", resource: "metal", ratePerLevel: 0.5, price: 4 },
@@ -24,7 +15,7 @@ export const structures: readonly StructureDef[] = [
     id: "tradeCrystals",
     nameKey: "structure.tradeCrystals",
     descKey: "structure.tradeCrystals.desc",
-    site: "space",
+    site: "trade",
     maxLevel: 5,
     cost: { resource: "credits", base: 2500, growth: 2 },
     effect: { kind: "trade", resource: "crystals", ratePerLevel: 0.02, price: 400 },
@@ -46,6 +37,16 @@ export const structures: readonly StructureDef[] = [
     maxLevel: 3,
     cost: { resource: "metal", base: 400, growth: 3 },
     effect: { kind: "shipSlots" },
+  },
+  {
+    id: "cargoHold",
+    nameKey: "structure.cargoHold",
+    descKey: "structure.cargoHold.desc",
+    site: "interior",
+    // No real limit: the hold grows with the game (Julian, 2026-12-13).
+    maxLevel: 999,
+    cost: { resource: "metal", base: 300, growth: 1.6 },
+    effect: { kind: "cargo" },
   },
 ];
 

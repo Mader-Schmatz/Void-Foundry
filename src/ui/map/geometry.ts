@@ -28,16 +28,25 @@ export class SystemGeometry {
     return onBelt(this.system, { x: Math.cos(a) * d, y: Math.sin(a) * d }, now);
   }
 
-  /** Space sites in the order stations claim them; they turn with the belt as well. */
-  stationSite(def: StructureDef, now: number): Point | undefined {
-    // The Nexus stands where the ship arrived.
-    if (def.site === "ship") return onBelt(this.system, this.system.start, now);
-    const spaceDefs = this.structures.filter((s) => s.site === "space");
-    const site = this.system.spaceSites[spaceDefs.indexOf(def)];
-    return site && onBelt(this.system, site, now);
+  /**
+   * Where a station floats at its place: a space station a bit inwards of the field (or beside the planet),
+   * the trade station on the other side.
+   */
+  stationMark(loc: ShipLocation, kind: "station" | "trade", now: number): Point | undefined {
+    const c = this.anchorPosition(loc, now);
+    if (!c) return undefined;
+    const len = Math.hypot(c.x, c.y) || 1;
+    const ux = c.x / len;
+    const uy = c.y / len;
+    const p = parseLocation(loc);
+    const planet = p?.kind === "planet" ? this.system.planets.find((x) => x.id === p.id) : undefined;
+    const out = planet ? planet.radius + 26 : 46;
+    const side = kind === "station" ? 1 : -1;
+    // Inwards (towards the star) and a little to the side; the trade station mirrored.
+    return { x: c.x - ux * out * 0.8 * side + -uy * 22 * side, y: c.y - uy * out * 0.8 * side + ux * 22 * side };
   }
 
-  /** Where the Nexus is now. */
+  /** Where the system start (the old Nexus place) is now. */
   nexusPosition(now: number): Point {
     return onBelt(this.system, this.system.start, now);
   }
@@ -76,15 +85,8 @@ export class SystemGeometry {
       const off = def.radius + 14;
       return { x: c.x - (c.x / len) * off, y: c.y - (c.y / len) * off };
     }
-    const def = this.structures.find((s) => s.id === p.id);
-    const site = def && this.stationSite(def, now);
-    if (!site) return undefined;
-    // Docking port of the Nexus: at the end of its arm, towards the star.
-    if (def.site === "ship") {
-      const len = Math.hypot(site.x, site.y) || 1;
-      return { x: site.x - (site.x / len) * 34, y: site.y - (site.y / len) * 34 };
-    }
-    return { x: site.x + 16, y: site.y + 10 };
+    // "station:..." only in saves from before space stations, until they are adopted.
+    return undefined;
   }
 
   /** Current ship position, also during a trip. */
@@ -103,9 +105,16 @@ export class SystemGeometry {
     return { pos: { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }, heading: Math.atan2(b.y - a.y, b.x - a.x) };
   }
 
-  /** Position of a selectable object by its map id (planet id, field:x, station:x, ship), for the camera to follow. */
+  /** Position of a selectable object by its map id (planet id, field:x, station:s1/trade, ship), for the camera to follow. */
   objectPosition(id: string, state: GameState | null, now: number): Point | undefined {
     if (id === "ship") return state ? this.shipPosition(state, now).pos : undefined;
+    if (id.startsWith("station:")) {
+      const sid = id.slice(8);
+      if (!state) return undefined;
+      if (sid === "trade") return state.trade.at ? this.stationMark(state.trade.at, "trade", now) : undefined;
+      const st = state.stations.find((x) => x.id === sid);
+      return st && this.stationMark(st.at, "station", now);
+    }
     if (id.includes(":")) return this.anchorPosition(id as ShipLocation, now);
     const planet = this.system.planets.find((p) => p.id === id);
     return planet && planetPosition(planet, now);
@@ -124,8 +133,7 @@ export class SystemGeometry {
       const def = this.system.planets.find((x) => x.id === p.id);
       return def && planetPosition(def, now);
     }
-    const def = this.structures.find((s) => s.id === p.id);
-    return def && this.stationSite(def, now);
+    return undefined;
   }
 
   distance(state: GameState, to: ShipLocation, now: number): number {

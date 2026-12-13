@@ -3,7 +3,8 @@ import { FieldStorages, FlyButton } from "./ShipPanels";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { useGame } from "./store";
-import { DeployPanel } from "./Hangars";
+import { MiningOverview } from "./Hangars";
+import { StationBuild } from "./StationWindow";
 
 export function FieldInfo({ field, state, onClose }: { field: FieldDef; state: GameState; onClose: () => void }) {
   const survey = useGame((s) => s.survey);
@@ -30,7 +31,8 @@ export function FieldInfo({ field, state, onClose }: { field: FieldDef; state: G
           {field.crystalRate > 0 && <div className="hint">{t("field.crystals")}</div>}
           <FlyButton state={state} to={fieldLocation(field.id)} />
           <button onClick={() => setCloseUp({ kind: "field", id: field.id })}>{t("close.open")}</button>
-          <DeployPanel state={state} target={fieldLocation(field.id)} />
+          <StationBuild state={state} at={fieldLocation(field.id)} />
+          <MiningOverview state={state} target={fieldLocation(field.id)} />
           <FieldStorages state={state} field={field} />
         </>
       ) : scouting ? (

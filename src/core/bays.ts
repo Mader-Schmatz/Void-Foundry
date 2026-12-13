@@ -1,19 +1,22 @@
 /**
- * Slots of the ship and the Nexus. Every purchase raises the level of one slot.
+ * Slots of the ship and the space stations. Every purchase raises the level of one slot.
  * - Ship: solar panels on arms ("ship:solar:i") and interior slots in a row ("ship:slot:i"), one generator kind
  *   each (drones included, then the slot is their hangar), at most `maxLevel` units per slot.
- * - Nexus: solar panels around it ("nexus:solar:i") and drone hangars ("nexus:hangar:i").
+ * - Space station "sN": solar panels ("sN:solar:i") and interior slots for drones ("sN:slot:i"), same limits.
  * Units without a slot wait in the depot; nothing is ever lost.
  */
 import { generateSystem, type SystemDef } from "./system/generate";
 import { parseLocation } from "./ship";
 import { techAllows } from "./tech";
 import { dangerAllowed, dangerBonus } from "./vessel";
-import type { BaseId, Bay, BayType, GameRules, GameState, GeneratorDef, GeneratorId } from "./types";
+import type { BaseId, Bay, BayType, GameRules, GameState, GeneratorDef, GeneratorId, SpaceStation } from "./types";
 
-export const BASES: readonly BaseId[] = ["ship", "nexus"];
+/** The ship first, then the stations in the order they were built. */
+export const basesOf = (state: GameState): BaseId[] => ["ship", ...state.stations.map((s) => s.id)];
 
-/** Natural slot type of a generator: solar panels, drones (hangars at the Nexus), or null (interior only). */
+export const stationById = (state: GameState, id: string): SpaceStation | undefined => state.stations.find((s) => s.id === id);
+
+/** Natural slot type of a generator: solar panels, drones, or null (interior only). */
 export function bayType(def: GeneratorDef | undefined): "solar" | "hangar" | null {
   if (!def) return null;
   if (def.mining) return "hangar";
@@ -23,39 +26,38 @@ export function bayType(def: GeneratorDef | undefined): "solar" | "hangar" | nul
 
 export const bayTypeOf = (rules: GameRules, kind: GeneratorId) => bayType(rules.generators.find((g) => g.id === kind));
 
-/** Where a kind goes at a base: on the ship everything but solar is in the interior; the Nexus takes only solar and drones. */
+/** Where a kind goes at a base: on the ship everything but solar is in the interior; stations take only solar and drones. */
 export function slotTypeAt(rules: GameRules, base: BaseId, kind: GeneratorId): BayType | null {
   const natural = bayTypeOf(rules, kind);
   if (natural === "solar") return "solar";
   if (base === "ship") return rules.generators.some((g) => g.id === kind) ? "slot" : null;
-  return natural === "hangar" ? "hangar" : null;
+  return natural === "hangar" ? "slot" : null;
 }
 
 export const bayKey = (base: BaseId, type: BayType, index: number): string => `${base}:${type}:${index}`;
 
+const BASE_RE = /^(ship|s\d+)$/;
+
 export function parseBayKey(key: string): { base: BaseId; type: BayType; index: number } | null {
   const [base, type, i] = key.split(":");
-  if ((base !== "ship" && base !== "nexus") || (type !== "solar" && type !== "hangar" && type !== "slot")) return null;
+  if (!base || !BASE_RE.test(base) || (type !== "solar" && type !== "slot") || i === undefined || !/^\d+$/.test(i)) return null;
   return { base, type, index: Number(i) };
 }
 
-/** True for a slot that houses drones (a Nexus hangar or an interior slot with drones in it). */
+/** True for an interior slot with drones in it (their hangar). */
 export function isHangar(rules: GameRules, key: string, bay: Bay | undefined): boolean {
   const k = parseBayKey(key);
-  if (!k || !bay) return false;
-  return k.type === "hangar" || (k.type === "slot" && bayTypeOf(rules, bay.kind) === "hangar");
+  return !!k && !!bay && k.type === "slot" && bayTypeOf(rules, bay.kind) === "hangar";
 }
 
 export function baySlots(state: GameState, rules: GameRules, base: BaseId, type: BayType): number {
   const b = rules.bays;
   if (base === "ship") {
     if (type === "solar") return b.ship.solar + b.solarPerRing * (state.structures.solarRing ?? 0);
-    if (type === "slot") return b.ship.slots + b.slotsPerExpansion * (state.structures.segment ?? 0);
-    return 0;
+    return b.ship.slots + b.slotsPerExpansion * (state.structures.segment ?? 0);
   }
-  const n = state.structures.nexus ?? 0;
-  if (n === 0 || type === "slot") return 0;
-  return b.nexus[type] + b.nexus.perLevel[type] * (n - 1);
+  if (!stationById(state, base)) return 0;
+  return type === "solar" ? b.station.solar : b.station.slots;
 }
 
 export function bayKeys(state: GameState, rules: GameRules, base: BaseId, type: BayType): string[] {
@@ -66,10 +68,10 @@ export function baysOf(state: GameState, base: BaseId, type: BayType): [string, 
   return Object.entries(state.bays).filter(([k]) => k.startsWith(`${base}:${type}:`));
 }
 
-/** Highest level of a slot: ship slots and all solar panels hold `maxLevel` units, Nexus hangars have no limit. */
-export function maxLevel(rules: GameRules, key: string): number {
-  const k = parseBayKey(key);
-  return k && k.base === "nexus" && k.type === "hangar" ? Infinity : rules.bays.maxLevel;
+/** Highest level of a slot: every slot and solar panel holds `maxLevel` units (the key is kept for callers). */
+export function maxLevel(rules: GameRules, key?: string): number {
+  void key;
+  return rules.bays.maxLevel;
 }
 
 /** Units of a kind in slots (the ones that work). */
@@ -103,7 +105,7 @@ export function placeInBay(state: GameState, rules: GameRules, kind: GeneratorId
   const pick = at !== undefined ? (fits(at) ? at : undefined) : roomFor(state, rules, kind, base);
   if (!pick) return undefined;
   const prev = bays[pick];
-  bays[pick] = prev ? { ...prev, level: prev.level + 1 } : { kind, level: 1, target: null, stay: false };
+  bays[pick] = prev ? { ...prev, level: prev.level + 1 } : { kind, level: 1, target: null };
   return bays;
 }
 
@@ -127,7 +129,7 @@ export function slotFromDepot(state: GameState, rules: GameRules, kind: Generato
   if (n <= 0) return state;
   return {
     ...state,
-    bays: { ...state.bays, [key]: prev ? { ...prev, level: prev.level + n } : { kind, level: n, target: null, stay: false } },
+    bays: { ...state.bays, [key]: prev ? { ...prev, level: prev.level + n } : { kind, level: n, target: null } },
     depot: { ...state.depot, [kind]: have - n },
   };
 }
@@ -200,7 +202,7 @@ export function syncBays(state: GameState, rules: GameRules): GameState {
   for (const [k, b] of Object.entries(s.bays)) {
     const max = maxLevel(rules, k);
     const known = parseBayKey(k);
-    if (!known) {
+    if (!known || (known.base !== "ship" && !stationById(s, known.base)) || known.index >= baySlots(s, rules, known.base, known.type)) {
       delete s.bays[k];
       s.depot[b.kind] = (s.depot[b.kind] ?? 0) + b.level;
     } else if (b.level > max) {
@@ -212,7 +214,7 @@ export function syncBays(state: GameState, rules: GameRules): GameState {
     const owned = s.generators[def.id] ?? 0;
     let missing = owned - placedCount(s, def.id) - depotCount(s, def.id);
     while (missing > 0) {
-      const base = BASES.find((b) => roomFor(s, rules, def.id, b));
+      const base = basesOf(s).find((b) => roomFor(s, rules, def.id, b));
       if (!base) {
         s.depot[def.id] = depotCount(s, def.id) + missing;
         break;
@@ -220,7 +222,7 @@ export function syncBays(state: GameState, rules: GameRules): GameState {
       const key = roomFor(s, rules, def.id, base)!;
       const prev = s.bays[key];
       const n = Math.min(missing, maxLevel(rules, key) - (prev?.level ?? 0));
-      s.bays[key] = prev ? { ...prev, level: prev.level + n } : { kind: def.id, level: n, ...legacyDeployment(s, bayType(def)) };
+      s.bays[key] = prev ? { ...prev, level: prev.level + n } : { kind: def.id, level: n, target: legacyTarget(s, bayType(def), base) };
       missing -= n;
     }
     if (missing < 0) {
@@ -242,20 +244,22 @@ export function syncBays(state: GameState, rules: GameRules): GameState {
 
 /** True when slots plus depot hold exactly the owned units and no slot is over its limit. */
 export function baysInSync(state: GameState, rules: GameRules): boolean {
-  for (const [k, b] of Object.entries(state.bays)) if (!parseBayKey(k) || b.level > maxLevel(rules, k)) return false;
+  for (const [k, b] of Object.entries(state.bays)) {
+    const known = parseBayKey(k);
+    if (!known || (known.base !== "ship" && !stationById(state, known.base)) || known.index >= baySlots(state, rules, known.base, known.type) || b.level > maxLevel(rules, k)) return false;
+  }
   for (const def of rules.generators) {
     if (placedCount(state, def.id) + depotCount(state, def.id) !== (state.generators[def.id] ?? 0)) return false;
   }
   return true;
 }
 
-/** Older saves: drones keep mining the field they worked at (left there if the ship is away and a storage exists). */
-function legacyDeployment(state: GameState, type: "solar" | "hangar" | null): { target: string | null; stay: boolean } {
-  const active = state.fields.active;
-  if (type !== "hangar" || !active || !state.fields.scouted.includes(active)) return { target: null, stay: false };
-  const target = `field:${active}`;
-  if (state.ship.at === target && !state.ship.travel) return { target, stay: false };
-  return state.storages[active] ? { target, stay: true } : { target: null, stay: false };
+/** Older saves: ship drones keep mining the field the ship is parked at. */
+function legacyTarget(state: GameState, type: "solar" | "hangar" | null, base: BaseId): string | null {
+  if (type !== "hangar") return null;
+  if (base !== "ship") return stationById(state, base)?.at ?? null;
+  const at = state.ship.at;
+  return !state.ship.travel && at?.startsWith("field:") && state.fields.scouted.includes(at.slice(6)) ? at : null;
 }
 
 // ---------- drones: deploy, recall, yield ----------
@@ -294,52 +298,74 @@ export function planetMiningAllowed(state: GameState, rules: GameRules): boolean
   return rules.tech.some((n) => n.unlocks.kind === "planetMining") && techAllows(state, rules, (u) => u.kind === "planetMining");
 }
 
-/**
- * Can this hangar mine at the target? The distance check (range) is done by the UI with the map geometry,
- * which passes `inRange`. Ship hangars need the ship parked.
- */
-export function canDeploy(state: GameState, rules: GameRules, key: string, target: string, inRange: boolean): boolean {
+// ---------- mining only on site ----------
+
+/** Fields in a fixed ring along the belt (by their angle), so the neighbours never change while everything turns. */
+export function fieldRing(rules: GameRules): string[] {
+  return [...rules.fields].sort((a, b) => a.angleOffset - b.angleOffset).map((f) => f.id);
+}
+
+/** Steps between two fields along the ring (it is closed). */
+export function ringDistance(rules: GameRules, a: string, b: string): number {
+  const ring = fieldRing(rules);
+  const i = ring.indexOf(a);
+  const j = ring.indexOf(b);
+  if (i < 0 || j < 0) return Infinity;
+  const d = Math.abs(i - j);
+  return Math.min(d, ring.length - d);
+}
+
+/** Drone range in ring steps: 0 = only the own place; research adds 1 per level. */
+export function droneRange(state: GameState, rules: GameRules): number {
+  return rules.tech.filter((n) => n.unlocks.kind === "droneRange" && state.tech.unlocked.includes(n.id)).length;
+}
+
+/** Where a base is: the ship where it is parked (null while flying), a station at its place. */
+export function homeOf(state: GameState, base: BaseId): string | null {
+  if (base === "ship") return state.ship.travel ? null : state.ship.at;
+  return stationById(state, base)?.at ?? null;
+}
+
+/** Mining only on site: the own place, or (with range research) fields that many steps along the belt. */
+export function inReach(state: GameState, rules: GameRules, base: BaseId, target: string): boolean {
+  const home = homeOf(state, base);
+  if (!home) return false;
+  if (home === target) return true;
+  const a = parseLocation(home);
+  const b = parseLocation(target);
+  if (a?.kind !== "field" || b?.kind !== "field") return false;
+  return ringDistance(rules, a.id, b.id) <= droneRange(state, rules);
+}
+
+/** Can this drone slot mine at the target? Ship drones need the ship parked; everything must be in reach. */
+export function canDeploy(state: GameState, rules: GameRules, key: string, target: string): boolean {
   const bay = state.bays[key];
   const k = parseBayKey(key);
-  if (!bay || !k || !isHangar(rules, key, bay) || !inRange) return false;
-  if (k.base === "ship" && (state.ship.travel || !state.ship.at)) return false;
+  if (!bay || !k || !isHangar(rules, key, bay) || !inReach(state, rules, k.base, target)) return false;
   const y = targetYield(state, rules, target);
   if (!y) return false;
   if (parseLocation(target)?.kind === "planet" && !planetMiningAllowed(state, rules)) return false;
   return y.ore > 0 || y.crystals > 0;
 }
 
-export function deploy(state: GameState, rules: GameRules, key: string, target: string, inRange: boolean): GameState {
-  if (!canDeploy(state, rules, key, target, inRange)) return state;
+export function deploy(state: GameState, rules: GameRules, key: string, target: string): GameState {
+  if (!canDeploy(state, rules, key, target)) return state;
   const bay = state.bays[key]!;
-  return { ...state, bays: { ...state.bays, [key]: { ...bay, target, stay: false } } };
+  return { ...state, bays: { ...state.bays, [key]: { ...bay, target } } };
 }
 
 export function recall(state: GameState, key: string): GameState {
   const bay = state.bays[key];
   if (!bay?.target) return state;
-  return { ...state, bays: { ...state.bays, [key]: { ...bay, target: null, stay: false } } };
+  return { ...state, bays: { ...state.bays, [key]: { ...bay, target: null } } };
 }
 
-/** Leaving drones behind only works at a field with a storage station: they fill it while the ship is away. */
-export function canStay(state: GameState, key: string): boolean {
-  const bay = state.bays[key];
-  const p = bay?.target ? parseLocation(bay.target) : null;
-  return key.startsWith("ship:") && p?.kind === "field" && !!state.storages[p.id];
-}
-
-export function setStay(state: GameState, key: string, stay: boolean): GameState {
-  const bay = state.bays[key];
-  if (!bay || (stay && !canStay(state, key))) return state;
-  return { ...state, bays: { ...state.bays, [key]: { ...bay, stay } } };
-}
-
-/** Departure: ship drones come along unless they were left at a field with storage. */
+/** Departure: all ship drones come back on board. There is no mining without the ship. */
 export function recallShipDrones(state: GameState): GameState {
   let changed = false;
   const bays = { ...state.bays };
   for (const [k, b] of Object.entries(bays)) {
-    if (k.startsWith("ship:") && b.target && !b.stay) {
+    if (k.startsWith("ship:") && b.target) {
       bays[k] = { ...b, target: null };
       changed = true;
     }
@@ -347,15 +373,29 @@ export function recallShipDrones(state: GameState): GameState {
   return changed ? { ...state, bays } : state;
 }
 
-/** Where a deployed hangar delivers: the hold, a field's storage, or the Nexus containers. */
-export function deliveryOf(state: GameState, key: string, bay: Bay): "hold" | "nexus" | { field: string } | null {
-  if (!bay.target) return null;
-  if (key.startsWith("nexus:")) return "nexus";
-  const parked = !state.ship.travel && state.ship.at;
-  if (bay.stay) {
-    const p = parseLocation(bay.target);
-    if (parked && state.ship.at === bay.target) return "hold";
-    return p?.kind === "field" ? { field: p.id } : null;
+/** Drones working out of reach (older saves, a lost range) go home: recalled, never deleted. Same object if all is fine. */
+export function recallOutOfReach(state: GameState, rules: GameRules): GameState {
+  let bays: Record<string, Bay> | null = null;
+  for (const [k, b] of Object.entries(state.bays)) {
+    const base = parseBayKey(k)?.base;
+    if (!b.target || !base || inReach(state, rules, base, b.target)) continue;
+    bays ??= { ...state.bays };
+    bays[k] = { ...b, target: null };
   }
-  return parked ? "hold" : null;
+  return bays ? { ...state, bays } : state;
+}
+
+/**
+ * Where a deployed drone slot delivers: ship drones into the hold; station drones into the hold while the ship
+ * is parked at their station, else into the station's containers.
+ */
+export function deliveryOf(state: GameState, key: string, bay: Bay): "hold" | { station: string } | null {
+  if (!bay.target) return null;
+  const base = parseBayKey(key)?.base;
+  if (!base) return null;
+  const parked = !state.ship.travel ? state.ship.at : null;
+  if (base === "ship") return parked ? "hold" : null;
+  const st = stationById(state, base);
+  if (!st) return null;
+  return parked === st.at ? "hold" : { station: st.id };
 }

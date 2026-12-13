@@ -6,7 +6,8 @@ import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { useGame } from "./store";
 import { FlyButton } from "./ShipPanels";
-import { DeployPanel } from "./Hangars";
+import { MiningOverview } from "./Hangars";
+import { StationBuild } from "./StationWindow";
 
 export function PlanetInfo({ planet, index, state, onClose }: { planet: PlanetDef; index: number; state: GameState; onClose: () => void }) {
   const outpost = useGame((s) => s.outpost);
@@ -33,7 +34,8 @@ export function PlanetInfo({ planet, index, state, onClose }: { planet: PlanetDe
       {planet.moons > 0 && <div className="hint">{t("planet.moons", { count: planet.moons })}</div>}
       <FlyButton state={state} to={planetLocation(planet.id)} />
       <button onClick={() => setCloseUp({ kind: "planet", id: planet.id })}>{t("close.open")}</button>
-      {rules.bays.planets[planet.kind] && <DeployPanel state={state} target={planetLocation(planet.id)} />}
+      <StationBuild state={state} at={planetLocation(planet.id)} />
+      <MiningOverview state={state} target={planetLocation(planet.id)} />
 
       {!planetsReachable(state, rules) ? (
         <p className="hint">{t("planet.locked")}</p>

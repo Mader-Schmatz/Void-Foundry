@@ -569,13 +569,20 @@ export interface NexusModel {
   rings: Group[];
   /** End of the docking arm, in the station's own coordinates. */
   port: { x: number; y: number; z: number };
+  /** Solar arm mounts along the cross truss at the top of the spine (station coordinates of the SolarArms group). */
+  mounts: { pos: Vector3; dir: Vector3 }[];
+  /** Where the SolarArms group sits on the station. */
+  solarAnchor: Vector3;
 }
+
+/** Container kinds hanging at a space station: one crate per simple container, a double crate per complex one. */
+export type ContainerKind = "simple" | "complex";
 
 /**
  * The Nexus: the Consortium's base in the system. A tall navy spine with a gold-trimmed hub,
  * one habitat ring per level, solar wings and a long docking arm. Much bigger than the ship.
  */
-export function buildNexus(level: number): NexusModel {
+export function buildNexus(level: number, opts: { wings?: boolean; containers?: readonly ContainerKind[] } = {}): NexusModel {
   const root = new Group();
   const ivory = std(AUREX.ivory, { metalness: 0.25, roughness: 0.35 });
   const navy = std(AUREX.navy, { metalness: 0.5, roughness: 0.4 });
@@ -643,8 +650,8 @@ export function buildNexus(level: number): NexusModel {
     rings.push(ring);
   }
 
-  // Solar wings on the upper spine.
-  for (const side of [-1, 1]) {
+  // Solar wings on the upper spine (space stations get real solar arms instead).
+  for (const side of opts.wings === false ? [] : [-1, 1]) {
     const boom = new Mesh(new BoxGeometry(0.4, 0.4, 14), ivory);
     boom.position.set(0, 13, side * 8);
     root.add(boom);
@@ -672,7 +679,36 @@ export function buildNexus(level: number): NexusModel {
     marker.position.set(4 + i * 3.5, -0.9, 0);
     root.add(marker);
   }
-  return { root, rings, port: { x: armLength + 2, y: -1.4, z: 0 } };
+  // Containers hang in a ring on the lower spine: more storage, more crates.
+  const crateMat = std(AUREX.navy, { metalness: 0.45, roughness: 0.5 });
+  const frameMat = std(AUREX.gold, { metalness: 0.85, roughness: 0.3 });
+  (opts.containers ?? []).forEach((kind, i) => {
+    const a = (i / Math.max(4, opts.containers!.length)) * Math.PI * 2 + 0.4;
+    const big = kind === "complex";
+    const g = new Group();
+    const crate = new Mesh(new BoxGeometry(big ? 4.4 : 2.6, big ? 3.2 : 2.6, 2.6), crateMat);
+    g.add(crate);
+    const band = new Mesh(new BoxGeometry(big ? 4.5 : 2.7, 0.25, 2.7), frameMat);
+    g.add(band);
+    const strut = new Mesh(new CylinderGeometry(0.15, 0.15, 5.4, 6), frameMat);
+    strut.rotation.z = Math.PI / 2;
+    strut.position.x = -(big ? 2.2 : 1.3) - 2.6;
+    g.add(strut);
+    g.position.set(Math.cos(a) * (big ? 7.6 : 6.6), -11 - (i % 2) * 3.4, Math.sin(a) * (big ? 7.6 : 6.6));
+    g.rotation.y = -a;
+    root.add(g);
+  });
+  const mounts: NexusModel["mounts"] = [];
+  for (let i = 0; i < 10; i++) {
+    const side = i % 2 === 0 ? 1 : -1;
+    mounts.push({ pos: new Vector3(-0.8, 0, side * (5 + Math.floor(i / 2) * 4.6)), dir: new Vector3(0, 0, side) });
+  }
+  if (opts.wings === false) {
+    const joint = new Mesh(new BoxGeometry(1.2, 1.2, 2.4), ivory);
+    joint.position.set(-0.8, 15, 0);
+    root.add(joint);
+  }
+  return { root, rings, port: { x: armLength + 2, y: -1.4, z: 0 }, mounts, solarAnchor: new Vector3(0, 15, 0) };
 }
 
 /** One orbiting solar array: a small truss with two blue wings that grow with the level. */

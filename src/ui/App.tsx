@@ -8,11 +8,11 @@ import { FieldInfo } from "./FieldInfo";
 import { LogPanel } from "./LogPanel";
 import { MapView } from "./map/MapView";
 import { PlanetInfo } from "./PlanetInfo";
-import { ShipStatus, StationInfo, isStationSelection } from "./ShipPanels";
+import { ShipStatus } from "./ShipPanels";
 import { SettingsModal } from "./SettingsModal";
 import { SkillTree } from "./SkillTree";
 import { ShipWindow } from "./ShipWindow";
-import { NexusWindow } from "./NexusWindow";
+import { StationWindows } from "./StationWindow";
 import { StatusBar } from "./StatusBar";
 import { StoryPopup } from "./StoryPopup";
 import { SlotScreen } from "./SlotScreen";
@@ -39,12 +39,10 @@ export function App() {
   const seed = state?.systemSeed;
   const system = useMemo(() => (seed === undefined ? null : generateSystem(seed)), [seed]);
 
-  const nexusOpen = useGame((s) => s.nexusOpen);
   if (screen === "menu") return <SlotScreen />;
   if (!state || !system) return <main className="app" />;
   const planet = system.planets.find((p) => p.id === selected) ?? null;
   const field = selected?.startsWith("field:") ? rules.fields.find((f) => `field:${f.id}` === selected) : undefined;
-  const station = isStationSelection(selected);
   const r = rates(state, rules);
   const unread = unreadCount(state);
   const storyPending = state.story.read < state.story.log.length;
@@ -56,8 +54,8 @@ export function App() {
         system={system}
         selectedId={selected}
         onSelect={(id) => {
-          // A click on the Nexus opens its window instead of the small station panel.
-          if (id === "station:nexus") useGame.getState().setNexusOpen(true);
+          // A click on a station opens its window ("station:s1", "station:trade").
+          if (id?.startsWith("station:")) useGame.getState().setStationWindow(id.slice("station:".length));
           else if (id === "ship") useGame.getState().setShipWindow("overview");
           else setSelected(id);
         }}
@@ -129,8 +127,7 @@ export function App() {
 
       {planet && <PlanetInfo planet={planet} index={system.planets.indexOf(planet)} state={state} onClose={() => setSelected(null)} />}
       {field && <FieldInfo field={field} state={state} onClose={() => setSelected(null)} />}
-      {station && station.id !== "nexus" && <StationInfo def={station} state={state} onClose={() => setSelected(null)} />}
-      {nexusOpen && <NexusWindow state={state} onClose={() => useGame.getState().setNexusOpen(false)} />}
+      <StationWindows state={state} />
 
       <SkillTree state={state} />
       <ShipWindow state={state} />

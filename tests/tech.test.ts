@@ -66,8 +66,8 @@ describe("skill tree", () => {
     for (let guard = 0; guard < 50; guard++) {
       const n = rules.tech.find((t) => canLaunchProbe(s, rules, t));
       if (!n) {
-        // some nodes need Nexus levels: build them like a player would
-        s = { ...s, structures: { ...s.structures, nexus: 3 } };
+        // some nodes need space stations: build them like a player would
+        s = { ...s, stations: [{ id: "s1", at: "field:alpha", containers: [] }, { id: "s2", at: "field:beta", containers: [] }] };
         if (!rules.tech.some((t) => canLaunchProbe(s, rules, t))) break;
         continue;
       }

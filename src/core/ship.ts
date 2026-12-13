@@ -34,7 +34,8 @@ export function canTravel(state: GameState, to: ShipLocation, rules?: GameRules)
   if (!p) return false;
   // Dangerous fields need enough defence.
   if (p.kind === "field") return state.fields.scouted.includes(p.id) && (!rules || dangerAllowed(state, rules, rules.fields.find((f) => f.id === p.id)));
-  if (p.kind === "station") return (state.structures[p.id] ?? 0) > 0;
+  // Station places are only in saves from before space stations.
+  if (p.kind === "station") return false;
   return true;
 }
 
@@ -46,8 +47,10 @@ export function travelFuel(state: GameState, rules: GameRules, distance: number)
 
 /** Fuel and time of a flight: with too little ore in the hold the emergency drive is free but slower. */
 export function flightPlan(state: GameState, rules: GameRules, distance: number): { fuel: number; durationMs: number; emergency: boolean } {
-  // At the Nexus the own ship refuels for free.
-  const fuel = state.ship.at === "station:nexus" ? 0 : travelFuel(state, rules, distance);
+  // At an own space station or the trade station the ship refuels for free.
+  const at = state.ship.travel ? null : state.ship.at;
+  const own = !!at && (state.stations.some((s) => s.at === at) || state.trade.at === at);
+  const fuel = own ? 0 : travelFuel(state, rules, distance);
   const durationMs = travelMs(rules, distance);
   if (state.resources.ore.gte(fuel)) return { fuel, durationMs, emergency: false };
   return { fuel: 0, durationMs: durationMs * rules.storage.fuel.emergencySlowdown, emergency: true };

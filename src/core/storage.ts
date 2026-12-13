@@ -30,9 +30,12 @@ export function storageUnlocked(state: GameState, rules: GameRules, kind: Storag
   return rules.tech.some((n) => n.unlocks.kind === "storage" && n.unlocks.id === kind) && techAllows(state, rules, (u) => u.kind === "storage" && u.id === kind);
 }
 
-/** Build or upgrade: only at the field itself. */
+/**
+ * Old field storages (before space stations) are no longer built: containers at space stations replaced them.
+ * Existing ones can still be upgraded and emptied.
+ */
 export function canUpgradeStorage(state: GameState, rules: GameRules, fieldId: string, kind: StorageKind): boolean {
-  if (!storageUnlocked(state, rules, kind) || !shipAt(state, fieldLocation(fieldId))) return false;
+  if (!storageUnlocked(state, rules, kind) || !shipAt(state, fieldLocation(fieldId)) || !state.storages[fieldId]?.[kind]) return false;
   const level = state.storages[fieldId]?.[kind]?.level ?? 0;
   if (level >= storageMaxLevel(rules, kind)) return false;
   const cost = storageCost(rules, kind, level);
@@ -94,14 +97,15 @@ export function storageFree(storage: FieldStorage | undefined, stacks: StorageSt
   return free;
 }
 
-function take(state: GameState, fieldId: string, kind: StorageKind, pick: (i: number) => boolean): GameState {
+function take(state: GameState, fieldId: string, kind: StorageKind, pick: (i: number) => boolean, room?: Record<StorageItem, number>): GameState {
   const st: StorageStation | undefined = state.storages[fieldId]?.[kind];
   if (!st || !shipAt(state, fieldLocation(fieldId))) return state;
   const got: Record<StorageItem, number> = { ore: 0, crystals: 0 };
   const slots = st.slots.map((s, i) => {
     if (!s || !pick(i)) return s;
-    // Whole units only; the fraction stays.
-    const whole = Math.floor(s.amount);
+    // Whole units only, as far as the hold has room; the rest stays.
+    const whole = Math.min(Math.floor(s.amount), (room?.[s.item] ?? Infinity) - got[s.item]);
+    if (whole <= 0) return s;
     got[s.item] += whole;
     const rest = s.amount - whole;
     return rest > 1e-9 ? { item: s.item, amount: rest } : null;
@@ -114,11 +118,17 @@ function take(state: GameState, fieldId: string, kind: StorageKind, pick: (i: nu
   };
 }
 
-/** Takes one stack into the ship's hold. */
-export const takeSlot = (state: GameState, fieldId: string, kind: StorageKind, index: number): GameState => take(state, fieldId, kind, (i) => i === index);
+const roomOf = (state: GameState, rules?: GameRules): Record<StorageItem, number> | undefined => {
+  if (!rules) return undefined;
+  const cap = rules.cargo.base * Math.pow(rules.cargo.perLevel, state.structures.cargoHold ?? 0);
+  return { ore: Math.floor(Math.max(0, cap - state.resources.ore.toNumber())), crystals: Math.floor(Math.max(0, cap - state.resources.crystals.toNumber())) };
+};
 
-/** Empties a storage station into the hold. */
-export const takeAll = (state: GameState, fieldId: string, kind: StorageKind): GameState => take(state, fieldId, kind, () => true);
+/** Takes one stack into the ship's hold (as far as it has room, with rules). */
+export const takeSlot = (state: GameState, fieldId: string, kind: StorageKind, index: number, rules?: GameRules): GameState => take(state, fieldId, kind, (i) => i === index, roomOf(state, rules));
+
+/** Empties a storage station into the hold (as far as it has room, with rules). */
+export const takeAll = (state: GameState, fieldId: string, kind: StorageKind, rules?: GameRules): GameState => take(state, fieldId, kind, () => true, roomOf(state, rules));
 
 export function storedTotal(storage: FieldStorage | undefined, item: StorageItem): number {
   let sum = 0;

@@ -19,6 +19,8 @@ function requirementText(req: Requirement): string {
       return t("requires.produced", { amount: formatNumber(req.amount), resource: t(`resource.${req.resource}`) });
     case "generator":
       return t("requires.generator", { count: req.count, name: t(rules.generators.find((g) => g.id === req.generator)?.nameKey ?? req.generator) });
+    case "stations":
+      return t("requires.stations", { count: req.count });
   }
 }
 

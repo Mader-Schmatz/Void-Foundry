@@ -1,4 +1,4 @@
-import type { Difficulty, DifficultyDef, StorageBalance, LayoutBalance, BayBalance, StationBalance, VesselBalance } from "../core/types";
+import type { Difficulty, DifficultyDef, StorageBalance, LayoutBalance, BayBalance, StationBalance, VesselBalance, CargoBalance } from "../core/types";
 import type { ActivityBalance } from "../core/activity";
 import type { ClaudeBalance } from "../core/claude";
 
@@ -60,9 +60,9 @@ export const bays: BayBalance = {
   solarGrowth: 1.3,
   sun: { min: 0.5, max: 2 },
   outerField: { ore: 1.3, crystals: 0.002 },
-  nexus: { solar: 4, hangar: 2, perLevel: { solar: 1, hangar: 1 } },
+  // Space stations: 4 solar arms and 5 interior slots for drones (Julian approved 2026-12-13).
+  station: { solar: 4, slots: 5 },
   solarPerRing: 2,
-  rangeSeconds: 8,
   planets: { rocky: { ore: 1.2, crystals: 0 }, lava: { ore: 2, crystals: 0 }, ice: { ore: 0.3, crystals: 0.006 } },
 };
 
@@ -83,7 +83,7 @@ export const vessel: VesselBalance = {
   shopHours: 4,
 };
 
-/** Nexus services and containers (Julian approved 2026-12-12). TODO(balance). */
+/** Space stations, trade station services and containers (Julian approved 2026-12-12/13). TODO(balance). */
 export const station: StationBalance = {
   containerBays: 4,
   containerSize: { simple: 1, complex: 2 },
@@ -94,7 +94,15 @@ export const station: StationBalance = {
   rentPerSlotSecond: 0.01,
   market: { metal: 5, crystals: 450, swing: 0.35 },
   contracts: { offers: 3, hours: 2 },
+  // The first space station is free, then 4,000 metal + 1,000 credits, x3 for each further one.
+  build: { metal: 4000, credits: 1000, growth: 3 },
+  productionPerStation: 0.15,
+  relocate: 500,
+  placePrices: { metalInner: 0.8, metalOuter: 1.2, crystalsOuter: 1.3 },
 };
+
+/** Cargo hold of the ship: 5,000 per resource, +50 % per cargo hold level, no upper limit (Julian, 2026-12-13). */
+export const cargo: CargoBalance = { base: 5000, perLevel: 1.5 };
 
 /** Storage stations and ship travel. Slot counts as Julian specified; costs are first estimates. */
 export const storage: StorageBalance = {

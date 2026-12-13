@@ -6,7 +6,6 @@ import {
 import { rules } from "../src/content/rules";
 
 const STACKS = storageStacks(rules);
-const STACK = STACKS.simple;
 function game(extra: Partial<GameState> = {}): GameState {
   const s = newGame(0, 0, 1);
   return { ...s, generators: { miningDrone: 20 }, fields: { ...s.fields, scouted: ["alpha", "beta"] }, ...extra };
@@ -36,20 +35,11 @@ describe("ship", () => {
     expect(startTravel(later, "planet:p1", 5000, 0).ship.travel?.to).toBe("planet:p1");
   });
 
-  it("away from the field the drones fill the storage, and without storage the ore stays in the rock", () => {
-    const away = { ...game(), ship: { at: "planet:x", travel: null } };
-    const noStore = step(away, 60_000, rules);
-    expect(noStore.resources.ore.toNumber()).toBe(0);
-    const stored = step(withStorage(away), 60_000, rules);
-    expect(stored.resources.ore.toNumber()).toBe(0);
-    expect(storedTotal(stored.storages.alpha, "ore")).toBeGreaterThan(0);
-  });
-
-  it("storage never holds more than its slots allow", () => {
-    const away = withStorage({ ...game(), generators: { miningDrone: 500 }, ship: { at: "planet:x", travel: null } });
-    const full = step(away, 3_600_000, rules);
-    expect(storedTotal(full.storages.alpha, "ore")).toBeCloseTo(4 * STACK, 6);
-    expect(full.storages.alpha?.simple?.slots.every((s) => s && s.amount <= STACK)).toBe(true);
+  it("away from the field nothing is mined: no mining without the ship; old field storages are no longer filled", () => {
+    const away = withStorage({ ...game(), ship: { at: "planet:x", travel: null } });
+    const later = step(away, 60_000, rules);
+    expect(later.resources.ore.toNumber()).toBe(0);
+    expect(storedTotal(later.storages.alpha, "ore")).toBe(0);
   });
 });
 
@@ -94,7 +84,9 @@ describe("storage stations", () => {
     expect(canUpgradeStorage(rich, rules, "alpha", "simple")).toBe(false);
     const unlocked = { ...rich, tech: { unlocked: rules.tech.map((n) => n.id), probe: null } };
     expect(canUpgradeStorage(unlocked, rules, "beta", "simple")).toBe(false);
-    let s: GameState = unlocked;
+    // New field storages are no longer built (space stations replaced them); existing ones can be upgraded.
+    expect(canUpgradeStorage(unlocked, rules, "alpha", "simple")).toBe(false);
+    let s: GameState = withStorage(unlocked);
     for (let i = 0; i < 20; i++) s = upgradeStorage(s, rules, "alpha", "simple");
     expect(s.storages.alpha?.simple?.slots.length).toBe(24);
   });
@@ -122,9 +114,9 @@ describe("trading at stations", () => {
   it("sells by hand only while docked", async () => {
     const { sellAtStation } = await import("../src/core");
     const def = rules.structures.find((d) => d.id === "tradeMetal")!;
-    const s = { ...game(), structures: { tradeMetal: 1 }, resources: { ...game().resources, metal: D(100) } };
+    const s = { ...game(), structures: { tradeMetal: 1 }, trade: { at: "field:beta" }, resources: { ...game().resources, metal: D(100) } };
     expect(sellAtStation(s, rules, def, 1)).toBe(s);
-    const docked = { ...s, ship: { at: "station:tradeMetal", travel: null } };
+    const docked = { ...s, ship: { at: "field:beta", travel: null } };
     const sold = sellAtStation(docked, rules, def, 0.5);
     expect(sold.resources.metal.toNumber()).toBe(50);
     expect(sold.resources.credits.toNumber()).toBeGreaterThan(0);

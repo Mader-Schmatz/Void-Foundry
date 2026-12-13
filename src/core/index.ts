@@ -24,4 +24,4 @@ export * from "./storage";
 export * from "./sun";
 export * from "./vessel";
 export * from "./bays";
-export * from "./nexus";
+export * from "./stations";

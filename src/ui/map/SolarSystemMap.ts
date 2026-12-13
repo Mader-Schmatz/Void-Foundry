@@ -2,7 +2,7 @@ import { Application, Container, Graphics, Sprite, Text, Texture, type Federated
 import type { TextureQuality } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceDisc } from "../gfx/surfaceClient";
 import { SystemGeometry } from "./geometry";
-import { beltRotation, createRng, deliveryOf, isHangar, visitorsPerSecond, parseLocation, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
+import { beltRotation, createRng, deliveryOf, isHangar, storageFull, storageStacks, tradeLevel, visitorsPerSecond, parseLocation, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
 import { t } from "../../content/i18n";
 import { rules } from "../../content/rules";
 import { hex, radialTexture, shade } from "./textures";
@@ -68,7 +68,6 @@ export class SolarSystemMap {
   private selectionKey = "";
   private drones = new Container();
   private stations = new Container();
-  private nexus = new Container();
   private shuttles = new Container();
   private accessPoint = new Container();
   private accessLabel: Text | null = null;
@@ -98,7 +97,7 @@ export class SolarSystemMap {
   constructor(
     private system: SystemDef,
     private fields: readonly FieldDef[],
-    private structures: readonly StructureDef[],
+    structures: readonly StructureDef[],
     private getState: () => GameState | null,
     private callbacks: MapCallbacks,
   ) {
@@ -127,7 +126,6 @@ export class SolarSystemMap {
     this.world.addChild(this.stations, this.shuttles);
     this.buildAccessPoint();
     this.buildShip();
-    this.world.addChild(this.nexus);
     this.world.addChild(this.selection);
 
     // Start with the inner system and the belt in view, slightly towards the ship.
@@ -158,14 +156,6 @@ export class SolarSystemMap {
       if (!this.drag?.moved) {
         this.followObject("ship");
         this.callbacks.onSelect("ship");
-      }
-    });
-    this.nexus.eventMode = "none";
-    this.nexus.on("pointertap", (e: FederatedPointerEvent) => {
-      e.stopPropagation();
-      if (!this.drag?.moved) {
-        this.followObject("station:nexus");
-        this.callbacks.onSelect("station:nexus");
       }
     });
     this.setupInput();
@@ -486,7 +476,7 @@ export class SolarSystemMap {
     }
   }
 
-  /** Drones fly between their base (ship, field storage or Nexus) and where they are deployed. */
+  /** Drones fly between their base (ship or space station) and where they are deployed. */
   private updateDrones(state: GameState | null, now: number, z: number): void {
     for (const d of this.drones.children) d.visible = false;
     if (!state) return;
@@ -499,12 +489,9 @@ export class SolarSystemMap {
       if (!dest || !to) continue;
       let from: { x: number; y: number } | undefined;
       if (dest === "hold") from = this.geo.shipPosition(state, now).pos;
-      else if (dest === "nexus") {
-        const def = this.structures.find((d) => d.id === "nexus");
-        from = def && this.geo.stationSite(def, now);
-      } else {
-        const f = this.fields.find((x) => x.id === dest.field);
-        from = f && this.geo.storagePosition(f, now);
+      else {
+        const st = state.stations.find((x) => x.id === dest.station);
+        from = st && this.geo.stationMark(st.at, "station", now);
       }
       if (!from) continue;
       routes.push({ from, to, n: bay.level });
@@ -631,151 +618,104 @@ export class SolarSystemMap {
     this.probeRoute.moveTo(sx, sy).lineTo(ax, ay).stroke({ width: 1 / z, color: 0xc9a24a, alpha: 0.25 });
   }
 
-  /** Space sites in the order stations claim them. */
-  private stationSite(def: StructureDef, now = Date.now()): { x: number; y: number } | undefined {
-    return this.geo.stationSite(def, now);
+  /** Map position of a station mark: a space station by id, or "trade". */
+  private stationMarkAt(state: GameState, id: string, now: number): { x: number; y: number } | undefined {
+    if (id === "trade") return state.trade.at ? this.geo.stationMark(state.trade.at, "trade", now) : undefined;
+    const st = state.stations.find((x) => x.id === id);
+    return st && this.geo.stationMark(st.at, "station", now);
   }
 
   private updateStations(state: GameState | null, now: number, z: number): void {
     if (!state) return;
-    const key = this.structures.map((d) => `${d.id}:${state.structures[d.id] ?? 0}`).join("|");
+    const key = [
+      ...state.stations.map((st) => `${st.id}@${st.at}:${st.containers.map((c) => c.kind[0]).join("")}:${storageFull(st, storageStacks(rules)) ? 1 : 0}`),
+      `trade@${state.trade.at}:${tradeLevel(state)}`,
+    ].join("|");
     if (key !== this.stationKey) {
       this.stationKey = key;
       this.rebuildStations(state);
     }
-    // Stations turn with the belt: move them every frame.
-    const nexusAt = this.geo.nexusPosition(now);
-    this.nexus.position.set(nexusAt.x, nexusAt.y);
-    const arm = this.nexus.children[1];
-    if (arm) arm.rotation = Math.atan2(-nexusAt.y, -nexusAt.x);
+    // Stations turn with the belt and their planets: move them every frame.
     for (const c of this.stations.children) {
-      const def = this.structures.find((d) => d.id === c.label);
-      const site = def && this.stationSite(def, now);
-      if (site) c.position.set(site.x, site.y);
+      const p = this.stationMarkAt(state, c.label, now);
+      if (p) c.position.set(p.x, p.y);
+      const ring = c.children[1];
+      if (ring && c.label !== "trade") ring.rotation = (now / 60_000) * 0.6;
       const label = c.children[2];
       if (label) {
         label.scale.set(1 / z);
-        label.y = 13 / Math.max(z, 1);
+        label.y = 16 / Math.max(z, 1);
         label.visible = z > 0.35;
       }
     }
-    // The Nexus turns slowly; its docking arm keeps pointing at the star.
-    const ring = this.nexus.children[0];
-    if (ring) ring.rotation = (now / 60_000) * 0.6;
-    // Cargo shuttles between Nexus and each trade station.
     for (const c of this.shuttles.children) c.visible = false;
-    let i = 0;
-    const { x: sx, y: sy } = nexusAt;
-    for (const def of this.structures) {
-      const level = state.structures[def.id] ?? 0;
-      const site = this.stationSite(def, now);
-      if (level === 0 || !site || def.effect.kind !== "trade") continue;
-      const n = Math.min(level, 4);
-      for (let k = 0; k < n; k++) {
-        const phase = (now / 1000 / 30 + k / n) % 1;
-        const tt = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
-        const ease = tt * tt * (3 - 2 * tt);
-        let dot = this.shuttles.children[i] as Graphics | undefined;
-        if (!dot) {
-          dot = new Graphics().rect(-2.5, -1.5, 5, 3).fill(0xffffff);
-          this.shuttles.addChild(dot);
-        }
-        dot.visible = true;
-        dot.position.set(sx + (site.x - sx) * ease, sy + (site.y - sy) * ease);
-        dot.rotation = Math.atan2(site.y - sy, site.x - sx);
-        dot.scale.set(1 / Math.max(z, 0.6));
-        dot.tint = phase < 0.5 ? 0xd9c38a : 0x9fe3c0;
-        i++;
-      }
-    }
-    // Visitor ships: come in from the dark, dock at the Nexus for a while, leave again.
+    // Visitor ships: come in from the dark, dock at the trade station for a while, leave again.
+    const home = this.stationMarkAt(state, "trade", now);
     const vph = visitorsPerSecond(state, rules) * 3600;
-    if (vph > 0) {
-      const n = Math.min(6, Math.max(1, Math.round(vph / 4)));
-      for (let k = 0; k < n; k++) {
-        const angle = Math.atan2(sy, sx) + (k * 2.399) % (Math.PI * 2);
-        const far = { x: sx + Math.cos(angle) * 900, y: sy + Math.sin(angle) * 900 };
-        const phase = (now / 1000 / 90 + k / n) % 1;
-        // 0..0.4 approach, 0.4..0.6 docked, 0.6..1 leave.
-        const tt = phase < 0.4 ? phase / 0.4 : phase < 0.6 ? 1 : 1 - (phase - 0.6) / 0.4;
-        const ease = tt * tt * (3 - 2 * tt);
-        let dot = this.shuttles.children[i] as Graphics | undefined;
-        if (!dot) {
-          dot = new Graphics().rect(-2.5, -1.5, 5, 3).fill(0xffffff);
-          this.shuttles.addChild(dot);
-        }
-        dot.visible = true;
-        dot.position.set(far.x + (sx - far.x) * ease, far.y + (sy - far.y) * ease);
-        dot.rotation = Math.atan2(sy - far.y, sx - far.x);
-        dot.scale.set(1.3 / Math.max(z, 0.6));
-        dot.tint = k % 4 === 3 ? 0xd96a5a : 0xcfd6e3;
-        i++;
+    if (!home || vph <= 0) return;
+    const { x: sx, y: sy } = home;
+    const n = Math.min(6, Math.max(1, Math.round(vph / 4)));
+    for (let k = 0, i = 0; k < n; k++, i++) {
+      const angle = Math.atan2(sy, sx) + (k * 2.399) % (Math.PI * 2);
+      const far = { x: sx + Math.cos(angle) * 900, y: sy + Math.sin(angle) * 900 };
+      const phase = (now / 1000 / 90 + k / n) % 1;
+      // 0..0.4 approach, 0.4..0.6 docked, 0.6..1 leave.
+      const tt = phase < 0.4 ? phase / 0.4 : phase < 0.6 ? 1 : 1 - (phase - 0.6) / 0.4;
+      const ease = tt * tt * (3 - 2 * tt);
+      let dot = this.shuttles.children[i] as Graphics | undefined;
+      if (!dot) {
+        dot = new Graphics().rect(-2.5, -1.5, 5, 3).fill(0xffffff);
+        this.shuttles.addChild(dot);
       }
+      dot.visible = true;
+      dot.position.set(far.x + (sx - far.x) * ease, far.y + (sy - far.y) * ease);
+      dot.rotation = Math.atan2(sy - far.y, sx - far.x);
+      dot.scale.set(1.3 / Math.max(z, 0.6));
+      dot.tint = k % 4 === 3 ? 0xd96a5a : 0xcfd6e3;
     }
   }
 
   private rebuildStations(state: GameState): void {
-    this.nexus.removeChildren().forEach((c) => c.destroy());
     this.stations.removeChildren().forEach((c) => c.destroy());
-
-    const nexusDef = this.structures.find((d) => d.site === "ship");
-    const nexusLevel = nexusDef ? (state.structures[nexusDef.id] ?? 0) : 0;
-    if (nexusLevel > 0) {
-      // A station of its own, clearly bigger than the ship: hub, habitat rings per level,
-      // solar wings and a docking arm towards the star.
-      const g = new Graphics();
-      const toStar = 0; // set per frame in updateStations
-      for (let l = 0; l < nexusLevel; l++) {
-        const r = 16 + l * 6;
-        g.circle(0, 0, r).stroke({ width: 2.4, color: l % 2 ? 0xece8df : 0xc9a24a, alpha: 0.85 - l * 0.08 });
-        const spokes = 3 + l;
-        for (let k = 0; k < spokes; k++) {
-          const a = (k / spokes) * Math.PI * 2 + l * 0.4;
-          g.rect(Math.cos(a) * r - 2.5, Math.sin(a) * r - 2.5, 5, 5).fill(0xdfe8f5);
-        }
-      }
-      for (const side of [-1, 1]) g.rect(-4, side * 6 - (side < 0 ? 22 : 0), 8, 22).fill({ color: 0x2a4a7a, alpha: 0.9 }).stroke({ width: 1, color: 0x9fb4d8 });
-      g.poly([0, -9, 8, -4.5, 8, 4.5, 0, 9, -8, 4.5, -8, -4.5]).fill(0x15203a).stroke({ width: 1.5, color: 0xc9a24a });
-      g.circle(0, 0, 3).fill(0xf0d58a);
-      const arm = new Graphics().rect(8, -1.5, 22, 3).fill(0xece8df).rect(28, -4, 4, 8).fill(0xc9a24a);
-      arm.rotation = toStar;
-      this.nexus.addChild(g, arm);
-      // The Nexus is a place the ship can fly to and dock at.
-      this.nexus.eventMode = "static";
-      this.nexus.cursor = "pointer";
-      this.nexus.hitArea = { contains: (x: number, y: number) => x * x + y * y <= (16 + nexusLevel * 6) ** 2 };
-    } else {
-      this.nexus.eventMode = "none";
-    }
-
-    for (const def of this.structures) {
-      const level = state.structures[def.id] ?? 0;
-      const site = this.stationSite(def);
-      if (level === 0 || !site) continue;
+    const add = (id: string, glowColor: number, body: Graphics, ring: Graphics, text: string, warn: boolean) => {
       const c = new Container();
-      c.label = def.id;
-      c.position.set(site.x, site.y);
-      const crystal = def.effect.kind === "trade" && def.effect.resource === "crystals";
-      const color = crystal ? 0x9fe3e0 : 0xd9c38a;
-      const glow = new Sprite(radialTexture(64, [[0, `${hex(color)}66`], [1, "rgba(0,0,0,0)"]]));
+      c.label = id;
+      const glow = new Sprite(radialTexture(64, [[0, `${hex(glowColor)}66`], [1, "rgba(0,0,0,0)"]]));
       glow.anchor.set(0.5);
-      glow.width = glow.height = 44;
+      glow.width = glow.height = 50;
       glow.blendMode = "add";
-      const body = new Graphics()
-        .poly([0, -9, 8, 0, 0, 9, -8, 0]).stroke({ width: 1.5, color })
-        .rect(-12, -1, 24, 2).fill({ color, alpha: 0.8 })
-        .circle(0, 0, 2.5).fill(0xffffff);
-      const label = new Text({ text: t(def.nameKey), style: { fill: color, fontSize: 11, fontFamily: "Segoe UI, system-ui, sans-serif" } });
+      const label = new Text({ text, style: { fill: warn ? 0xe08a6a : glowColor, fontSize: 11, fontFamily: "Segoe UI, system-ui, sans-serif" } });
       label.anchor.set(0.5, 0);
-      label.y = 13;
-      c.addChild(glow, body, label);
+      c.addChild(glow, ring, label, body);
       c.eventMode = "static";
       c.cursor = "pointer";
+      c.hitArea = { contains: (x: number, y: number) => x * x + y * y <= 20 * 20 };
       c.on("pointertap", (e: FederatedPointerEvent) => {
         e.stopPropagation();
-        if (!this.drag?.moved) this.callbacks.onSelect(`station:${def.id}`);
+        if (!this.drag?.moved) {
+          this.followObject(`station:${id}`);
+          this.callbacks.onSelect(`station:${id}`);
+        }
       });
       this.stations.addChild(c);
+    };
+    for (const st of state.stations) {
+      // A space station: hub, one habitat ring, its containers as small crates below.
+      const ring = new Graphics().circle(0, 0, 13).stroke({ width: 2.2, color: 0xc9a24a, alpha: 0.9 });
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2;
+        ring.rect(Math.cos(a) * 13 - 2.2, Math.sin(a) * 13 - 2.2, 4.4, 4.4).fill(0xdfe8f5);
+      }
+      const body = new Graphics().poly([0, -7, 6, -3.5, 6, 3.5, 0, 7, -6, 3.5, -6, -3.5]).fill(0x15203a).stroke({ width: 1.4, color: 0xc9a24a });
+      st.containers.forEach((c, i) => body.rect(-9 + i * 5, 9, c.kind === "complex" ? 7 : 4, 4).fill(0x2a4a7a).stroke({ width: 0.8, color: 0xc9a24a }));
+      const full = storageFull(st, storageStacks(rules));
+      add(st.id, 0xd9c38a, body, ring, full ? `${t("station.short", { n: st.id.slice(1) })} · ${t("station.fullShort")}` : t("station.short", { n: st.id.slice(1) }), full);
+    }
+    if (state.trade.at && tradeLevel(state) > 0) {
+      const color = 0x9fe3c0;
+      const ring = new Graphics().poly([0, -11, 11, 0, 0, 11, -11, 0]).stroke({ width: 1.6, color });
+      const body = new Graphics().rect(-14, -1, 28, 2).fill({ color, alpha: 0.8 }).circle(0, 0, 2.8).fill(0xffffff);
+      add("trade", color, body, ring, t("trade.title"), false);
     }
   }
 
@@ -934,9 +874,9 @@ export class SolarSystemMap {
     for (const f of this.fields) {
       if (state?.fields.scouted.includes(f.id)) candidates.push({ target: { kind: "field", id: f.id }, ...this.fieldPosition(f, now), r: 45 });
     }
-    for (const d of this.structures) {
-      const site = this.stationSite(d, now);
-      if (site && (state?.structures[d.id] ?? 0) > 0) candidates.push({ target: { kind: "station", id: d.id }, ...site, r: 30 });
+    for (const id of state ? [...state.stations.map((x) => x.id), "trade"] : []) {
+      const site = this.stationMarkAt(state!, id, now);
+      if (site) candidates.push({ target: { kind: "station", id }, ...site, r: 30 });
     }
     for (const p of this.system.planets) candidates.push({ target: { kind: "planet", id: p.id }, ...planetPosition(p, now), r: p.radius + 30 });
     let best: CloseTarget | null = null;

@@ -1,9 +1,10 @@
 import {
-  canDeploy, canStay, deploy, isHangar, parseBayKey, parseLocation, planetMiningAllowed, planetPosition, recall, setStay, type Bay, type GameState,
+  canDeploy, droneRange, fieldLocation, fieldRing, homeOf, inReach, isHangar, parseBayKey, parseLocation, planetMiningAllowed, recall, deploy, stationById,
+  type BaseId, type Bay, type GameState,
 } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
-import { geometryFor, locationName } from "./travel";
+import { locationName } from "./travel";
 import { useGame } from "./store";
 
 const update = (fn: (s: GameState) => GameState) => {
@@ -11,108 +12,114 @@ const update = (fn: (s: GameState) => GameState) => {
   if (s) useGame.setState({ state: fn(s) });
 };
 
-/** Flight seconds from a hangar's base (parked ship or the Nexus) to a target, by the map geometry. */
-export function hangarDistance(state: GameState, key: string, target: string, now = Date.now()): number | null {
-  const geo = geometryFor(state.systemSeed);
-  const k = parseBayKey(key);
-  if (!k) return null;
-  let from;
-  if (k.base === "ship") {
-    if (state.ship.travel || !state.ship.at) return null;
-    from = geo.shipPosition(state, now).pos;
-  } else {
-    const def = rules.structures.find((s) => s.id === "nexus");
-    from = def && geo.stationSite(def, now);
-  }
-  const p = parseLocation(target);
-  if (!from || !p) return null;
-  let to;
-  if (p.kind === "field") {
-    const f = rules.fields.find((x) => x.id === p.id);
-    to = f && geo.fieldPosition(f, now);
-  } else if (p.kind === "planet") {
-    const planet = geo.system.planets.find((x) => x.id === p.id);
-    to = planet && planetPosition(planet, now);
-  }
-  if (!to) return null;
-  return Math.hypot(to.x - from.x, to.y - from.y) / rules.storage.shipSpeed;
+/** "Schiff" or the station's name ("Station 1"). */
+export function baseName(state: GameState, base: BaseId): string {
+  if (base === "ship") return t("bays.base.ship");
+  const st = stationById(state, base);
+  return st ? t("station.name", { n: base.slice(1), place: locationName(state, st.at) }) : base;
 }
 
-export const inRange = (state: GameState, key: string, target: string): boolean => {
-  const s = hangarDistance(state, key, target);
-  return s !== null && s <= rules.bays.rangeSeconds;
-};
-
-export function hangarName(key: string): string {
+export function hangarName(_state: GameState, key: string): string {
   const k = parseBayKey(key);
-  return k ? t(k.base === "ship" ? "hangar.ship" : "hangar.nexus", { n: k.index + 1 }) : key;
+  if (!k) return key;
+  return k.base === "ship" ? t("hangar.ship", { n: k.index + 1 }) : t("hangar.station", { station: k.base.slice(1), n: k.index + 1 });
 }
 
 const droneName = (bay: Bay) => t(rules.generators.find((g) => g.id === bay.kind)?.nameKey ?? bay.kind);
 
-const hangars = (state: GameState) => Object.entries(state.bays).filter(([k, b]) => isHangar(rules, k, b)).sort(([a], [b]) => a.localeCompare(b));
+const hangars = (state: GameState, base?: BaseId) =>
+  Object.entries(state.bays)
+    .filter(([k, b]) => isHangar(rules, k, b) && (base === undefined || parseBayKey(k)?.base === base))
+    .sort(([a], [b]) => a.localeCompare(b));
 
-/** In a field's or planet's panel: send drones there, or call them back. */
-export function DeployPanel({ state, target }: { state: GameState; target: string }) {
-  const list = hangars(state);
-  if (list.length === 0) return null;
-  const planet = parseLocation(target)?.kind === "planet";
-  if (planet && !planetMiningAllowed(state, rules)) return <div className="hint">{t("hangar.needCertificate")}</div>;
-  return (
-    <div className="deploy">
-      <div className="deploy-title">{t("hangar.deployTitle")}</div>
-      {list.map(([key, bay]) => {
-        const here = bay.target === target;
-        const secs = hangarDistance(state, key, target);
-        const ok = secs !== null && secs <= rules.bays.rangeSeconds;
-        return (
-          <div key={key} className="deploy-row">
-            <span>
-              {hangarName(key)} · {bay.level} {droneName(bay)}
-            </span>
-            {here ? (
-              <button onClick={() => update((s) => recall(s, key))}>{t("hangar.recall")}</button>
-            ) : (
-              <button
-                disabled={!canDeploy(state, rules, key, target, ok)}
-                title={secs === null ? t("hangar.shipMoving") : ok ? "" : t("hangar.outOfRange", { seconds: Math.ceil(secs), range: rules.bays.rangeSeconds })}
-                onClick={() => update((s) => deploy(s, rules, key, target, inRange(s, key, target)))}
-              >
-                {secs !== null && !ok ? t("hangar.tooFar", { seconds: Math.ceil(secs) }) : t("hangar.deploy")}
-              </button>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
+/** Places a base's drones can mine: its own place first, then fields along the belt within range. */
+export function reachableTargets(state: GameState, base: BaseId): string[] {
+  const home = homeOf(state, base);
+  if (!home) return [];
+  const fields = droneRange(state, rules) > 0 ? fieldRing(rules).map(fieldLocation).filter((f) => f !== home && inReach(state, rules, base, f)) : [];
+  return [home, ...fields];
 }
 
-/** Overview of all hangars: where they work, recall, leave behind at a field with storage. */
-export function HangarList({ state }: { state: GameState }) {
-  const list = hangars(state);
-  if (list.length === 0) return null;
+/**
+ * Drone control of one base (ship window, station window): the drones mine only on site, i.e. where the base is,
+ * or with range research on neighbouring fields.
+ */
+export function HangarControl({ state, base }: { state: GameState; base: BaseId }) {
+  const list = hangars(state, base);
+  const targets = reachableTargets(state, base);
   return (
     <>
-      <h2 className="section">{t("hangar.title")}</h2>
-      <p className="hint">{t("hangar.help", { range: rules.bays.rangeSeconds })}</p>
+      <h3>{t("hangar.title")}</h3>
+      <p className="hint">{base === "ship" ? t("hangar.helpShip") : t("hangar.helpStation")}</p>
+      {droneRange(state, rules) > 0 && <p className="hint">{t("hangar.range", { n: droneRange(state, rules) })}</p>}
+      {list.length === 0 && <p className="hint">{t("hangar.none")}</p>}
+      {base === "ship" && !homeOf(state, "ship") && list.length > 0 && <p className="hint warn">{t("hangar.shipMoving")}</p>}
       {list.map(([key, bay]) => (
         <div key={key} className="generator">
           <div>
             <div>
-              <strong>{hangarName(key)}</strong>
+              <strong>{hangarName(state, key)}</strong>
               <span className="owned">
                 {bay.level} {droneName(bay)}
               </span>
             </div>
             <div className={`hint ${bay.target ? "" : "warn"}`}>{bay.target ? t("hangar.at", { place: locationName(state, bay.target) }) : t("hangar.idle")}</div>
-            {key.startsWith("ship:") && bay.target && (canStay(state, key) || bay.stay) && (
-              <label className="hint stay">
-                <input type="checkbox" checked={bay.stay} onChange={(e) => update((s) => setStay(s, key, e.target.checked))} /> {t("hangar.stay")}
-              </label>
-            )}
           </div>
-          {bay.target && <button onClick={() => update((s) => recall(s, key))}>{t("hangar.recall")}</button>}
+          <div className="row">
+            {targets.map((target) => {
+              const planet = parseLocation(target)?.kind === "planet";
+              const blocked = planet && !planetMiningAllowed(state, rules);
+              return bay.target === target ? null : (
+                <button key={target} disabled={!canDeploy(state, rules, key, target)} title={blocked ? t("hangar.needCertificate") : ""} onClick={() => update((s) => deploy(s, rules, key, target))}>
+                  {t("hangar.mineAt", { place: locationName(state, target) })}
+                </button>
+              );
+            })}
+            {bay.target && <button onClick={() => update((s) => recall(s, key))}>{t("hangar.recall")}</button>}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Read-only: who mines at a place (field or planet panel). */
+export function MiningOverview({ state, target }: { state: GameState; target: string }) {
+  const list = hangars(state).filter(([, b]) => b.target === target);
+  if (list.length === 0) return null;
+  return (
+    <div className="deploy">
+      <div className="deploy-title">{t("hangar.minedHere")}</div>
+      {list.map(([key, bay]) => (
+        <div key={key} className="deploy-row">
+          <span>
+            {hangarName(state, key)} · {bay.level} {droneName(bay)}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Overview of all drones: where they work. Control is in the ship and station windows (mining only on site). */
+export function HangarList({ state }: { state: GameState }) {
+  const list = hangars(state);
+  if (list.length === 0) return null;
+  return (
+    <>
+      <h2 className="section">{t("hangar.overview")}</h2>
+      <p className="hint">{t("hangar.overviewHelp")}</p>
+      {list.map(([key, bay]) => (
+        <div key={key} className="generator">
+          <div>
+            <div>
+              <strong>{hangarName(state, key)}</strong>
+              <span className="owned">
+                {bay.level} {droneName(bay)}
+              </span>
+            </div>
+            <div className={`hint ${bay.target ? "" : "warn"}`}>{bay.target ? t("hangar.at", { place: locationName(state, bay.target) }) : t("hangar.idle")}</div>
+          </div>
         </div>
       ))}
     </>

@@ -31,19 +31,21 @@ export interface GameState {
   difficulty: Difficulty;
   ship: ShipState;
   /**
-   * Slots keyed "base:type:index": solar panels on arms of the ship and around the Nexus ("solar"),
-   * the ship's interior slots ("slot", one generator kind each, drones included) and the Nexus hangars ("hangar").
+   * Slots keyed "base:type:index" (base "ship" or a space station id like "s1"): solar panels on arms ("solar")
+   * and interior slots in a row ("slot", one generator kind each; drones included, then the slot is their hangar).
    */
   bays: Record<string, Bay>;
   /** Owned units that sit in no slot (removed or no room): kept, never lost. */
   depot: Record<GeneratorId, number>;
   /** Hull, modules and the travelling trader. */
   vessel: VesselState;
-  /** Containers docked at the Nexus. */
-  nexusStorage: NexusContainer[];
-  /** Nexus services: visitors, fees, contracts. */
+  /** Space stations (outposts) at fields and planets, at most one per place. */
+  stations: SpaceStation[];
+  /** The trade station: where it is (null: not built yet). */
+  trade: { at: ShipLocation | null };
+  /** Trade station services: visitors, fees, contracts. */
   station: StationState;
-  /** Storage stations per asteroid field. */
+  /** Old storage stations per asteroid field (before space stations): kept until emptied, no longer filled. */
   storages: Record<string, FieldStorage>;
 }
 
@@ -104,7 +106,11 @@ export type TechUnlock =
   | { kind: "tradePosts" }
   | { kind: "storage"; id: StorageKind }
   /** Aurex certificate: drones may mine on planets. */
-  | { kind: "planetMining" };
+  | { kind: "planetMining" }
+  /** One more space station may be built (the first node brings the blueprint). */
+  | { kind: "stations" }
+  /** Drones reach one field further along the belt. */
+  | { kind: "droneRange" };
 
 export interface TechNode {
   id: string;
@@ -201,7 +207,7 @@ export interface GeneratorDef {
   consumes?: { resource: ResourceId; rate: number };
   /** Positive: supplies energy, negative: needs energy. */
   energy?: number;
-  /** Mining drones: live in hangars and mine where they are deployed. */
+  /** Mining drones: live in interior slots and mine where they are deployed (only on site). */
   mining?: boolean;
   /** Produces nothing itself, only helps its neighbours in the ship (e.g. the power distributor). */
   support?: boolean;
@@ -232,14 +238,15 @@ export interface FieldDef {
 export type Requirement =
   | { kind: "structure"; structure: string; level: number }
   | { kind: "produced"; resource: "ore" | "metal"; amount: number }
-  | { kind: "generator"; generator: GeneratorId; count: number };
+  | { kind: "generator"; generator: GeneratorId; count: number }
+  | { kind: "stations"; count: number };
 
 export interface StructureDef {
   id: string;
   nameKey: string;
   descKey: string;
-  /** Where it appears on the map. */
-  site: "ship" | "space" | "interior";
+  /** Where it is: part of the trade station (built and upgraded there) or of the ship. */
+  site: "trade" | "interior";
   maxLevel: number;
   cost: Cost;
   effect:
@@ -250,7 +257,9 @@ export interface StructureDef {
     /** Ship expansion: one more interior slot per level. */
     | { kind: "shipSlots" }
     /** More solar slots around the ship. */
-    | { kind: "solarSlots" };
+    | { kind: "solarSlots" }
+    /** Bigger cargo hold. */
+    | { kind: "cargo" };
   requires?: Requirement;
 }
 
@@ -277,8 +286,9 @@ export type StoryTrigger =
   | { kind: "scouted"; count: number }
   | { kind: "structure"; structure: string; level: number }
   | { kind: "outposts"; count: number }
-  /** Visitor ships that docked at the Nexus. */
-  | { kind: "visits"; count: number };
+  /** Visitor ships that docked at the trade station. */
+  | { kind: "visits"; count: number }
+  | { kind: "stations"; count: number };
 
 export interface StoryEntry {
   id: string;
@@ -288,23 +298,30 @@ export interface StoryEntry {
   trigger: StoryTrigger;
 }
 
-/** Content and balance the core runs on. Passed in so the core never imports content directly. */
-/** A container at the Nexus: a storage station of either kind. */
-export interface NexusContainer extends StorageStation {
+/** A container docked at a space station: a storage of either kind. */
+export interface StationContainer extends StorageStation {
   kind: StorageKind;
 }
 
-export type BaseId = "ship" | "nexus";
-export type BayType = "solar" | "hangar" | "slot";
+/** An outpost at a field or planet: interior slots (drones), solar panels and containers like the ship. */
+export interface SpaceStation {
+  /** "s1", "s2", ...: also the base of its slots ("s1:slot:0"). */
+  id: string;
+  /** "field:<id>" or "planet:<id>". */
+  at: ShipLocation;
+  containers: StationContainer[];
+}
 
-/** One slot: a solar panel, an interior slot of the ship or a Nexus hangar, with a level (= units stacked there). */
+/** "ship" or a space station id. */
+export type BaseId = string;
+export type BayType = "solar" | "slot";
+
+/** One slot: a solar panel or an interior slot, with a level (= units stacked there). */
 export interface Bay {
   kind: GeneratorId;
   level: number;
-  /** Hangars: where the drones mine ("field:x" or "planet:y"); null = not deployed. */
+  /** Drone slots: where the drones mine ("field:x" or "planet:y"), always on site; null = not deployed. */
   target: string | null;
-  /** Ship hangars: keep mining at the field (into its storage) when the ship leaves. */
-  stay: boolean;
 }
 
 export type ModuleCategory = "mining" | "hull" | "defense";
@@ -393,11 +410,9 @@ export interface BayBalance {
   sun: { min: number; max: number };
   /** Fields on the outer half of the belt. */
   outerField: { ore: number; crystals: number };
-  /** At Nexus level 1; per further level the counts grow by perLevel. */
-  nexus: { solar: number; hangar: number; perLevel: { solar: number; hangar: number } };
+  /** Every space station: solar arms and interior slots (drones only). */
+  station: { solar: number; slots: number };
   solarPerRing: number;
-  /** Drone range around their base, in seconds of ship flight. */
-  rangeSeconds: number;
   /** Planet yields per drone (multiplier on its ore rate, crystals per second). */
   planets: Partial<Record<"lava" | "rocky" | "ocean" | "ice" | "gas", { ore: number; crystals: number }>>;
 }
@@ -406,7 +421,7 @@ export interface StationBalance {
   containerBays: number;
   /** Bays a container takes. */
   containerSize: Record<StorageKind, number>;
-  /** Visitors per hour per Nexus level. */
+  /** Visitors per hour per trade station level. */
   visitorsPerHour: number;
   fees: Record<FeeLevel, { credits: number; traffic: number }>;
   fuel: { amount: number; price: number };
@@ -414,6 +429,21 @@ export interface StationBalance {
   rentPerSlotSecond: number;
   market: { metal: number; crystals: number; swing: number };
   contracts: { offers: number; hours: number };
+  /** Space stations: the first is free, then metal and credits, times growth for each further one. */
+  build: { metal: number; credits: number; growth: number };
+  /** Production bonus per space station. */
+  productionPerStation: number;
+  /** Credits to move the trade station to another place. */
+  relocate: number;
+  /** Price factors by place: metal sells worse near the star and better far out, crystals better far out. */
+  placePrices: { metalInner: number; metalOuter: number; crystalsOuter: number };
+}
+
+export interface CargoBalance {
+  /** Per resource (ore, metal, crystals) at cargo hold level 0. */
+  base: number;
+  /** Factor per cargo hold level. */
+  perLevel: number;
 }
 
 export interface LayoutBalance {
@@ -442,4 +472,5 @@ export interface GameRules {
   bays: BayBalance;
   station: StationBalance;
   vessel: VesselBalance;
+  cargo: CargoBalance;
 }
