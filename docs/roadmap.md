@@ -710,7 +710,7 @@ Bewertung: Container und Laderaum sind um Größenordnungen zu klein für die F�
 | B3 | Starthilfe bei 0 Drohnen und < 20 Erz | – | +20 Erz von Aurex | Sicherheitsnetz (R1) |
 | B4 | Überlauf-Exportpreis | Überschuss verfällt | 40 % des Börsen-Grundpreises (Erz 0,4 · Metall 2 · Kristalle 180 Cr) | Offline wieder belohnen (R2) |
 | B5 | Stationsdrohnen bei vollem Lager | pausieren | fördern weiter, Überschuss geht in den Export | Regel 1 |
-| B6 | Energieverteiler | +15 % je Nachbarslot | +3 % je Verteiler-Einheit im Nachbarslot (max. 10 Einheiten = +30 %), Deckel bleibt 50 % | Slot soll sich lohnen, Stufen sollen zählen |
+| B6 | Energieverteiler | +15 % je Nachbarslot | +5 % je Verteiler-Einheit im Nachbarslot (10 Einheiten = +50 % = Deckel) | ein voller Verteilerslot bringt dann so viel wie ein Raffinerieslot (2 × 5 Äquivalente), mit Layout-Optimierer mehr. Stufen zählen |
 | B7 | Minen-Drohne nach schwerer Drohne | bleibt im Slot | „Umrüsten“: 8 Minen-Drohnen eines Slots → 1 schwere Drohne, gratis | toter Platz weg, oder später durch Mk-Generationen ersetzen |
 | B8 | Abbau-Module | +1,5 / 3 / 5 %, Deckel 25 % | +6 / 12 / 20 %, Deckel 50 % | sonst wirkungslos (R16) |
 | B9 | Lagermiete | 0,01 Cr/s je freiem Platz | streichen | ohne spürbare Wirkung |
@@ -743,4 +743,4 @@ Grob mit den Simulationswerten nach 3 h aktivem Spiel (Wert ≈ 3–4 Mio): ~85 
 7. **Keine Zahlenexplosion:** nach 10 simulierten Prestiges bleibt die Produktion unter 1e15 pro Sekunde.
 8. **Nichts verfällt:** Kein Inhalt in `content/` hat ein Ablaufdatum (statischer Test über Aufträge, Events, Händler).
 9. **Jede Ressource hat eine Senke:** statischer Test, dass jede `ResourceId` in mindestens einer Kostenangabe vorkommt (hätte die Rechenkerne gefunden).
-10. **Verteiler lohnt sich:** ein Slot mit Verteilern zwischen zwei vollen Raffinerieslots bringt mehr als ein dritter Raffinerieslot.
+10. **Verteiler lohnt sich:** Ein voller Verteilerslot zwischen zwei vollen Raffinerieslots bringt mindestens so viel wie ein dritter Raffinerieslot, mit Layout-Optimierer mehr.
