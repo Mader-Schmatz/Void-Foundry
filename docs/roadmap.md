@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Abschnitte 1–2 fertig, als Nächstes Abschnitt 3 (Priorisierte Roadmap).
+> **Status:** Abschnitte 1–3 fertig, als Nächstes Abschnitt 4 (Story und Welt).
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
 
@@ -259,3 +259,144 @@ Der Tagesboost (+12 % bei einer Session, ~+30 % bei einem vollen Arbeitstag) wir
 6. **Leere Phasen** von 30–90 min ab Stunde 3, weil nur Frachtraum und Aufträge bleiben.
 7. **Viele Systeme ohne Zweck** (Erzüberschuss, Module, Lagermiete, Kristalle nur zum Verkauf).
 8. **Logistik als Pflicht:** Stationslager einsammeln heißt wiederholt hin- und herfliegen. Das ist kein Idle-Mechanismus, sondern Fleißarbeit.
+
+---
+
+## 3. Priorisierte Roadmap
+
+Sortiert nach Wirkung aufs Spiel. „P“ verweist auf die Probleme aus Abschnitt 2.9.
+
+### R1 – Start-Softlock beheben
+- **Was:** Der erste Flug vom Access Point ins Gürtelinnere ist gratis (Aurex bezahlt den Anflug), und eine Sicherung greift immer, wenn der Spieler weder Drohnen noch genug Erz für Sonde plus Drohne hat: Aurex schickt eine kostenlose „Starthilfe“ (20 Erz), die im Logbuch erklärt wird.
+- **Warum:** P1. In 56 % der Welten mit Beta-Start ist das Spiel heute nach 2 Minuten tot.
+- **Kategorie:** Balancing / Technik · **Aufwand:** klein · **Abhängigkeiten:** keine
+- **Risiko:** Die Sicherung darf sich nicht ausnutzen lassen (nur wenn 0 Drohnen besessen, einmal pro Spiel oder mit Abklingzeit). Test über viele Seeds und alle Schwierigkeiten.
+
+### R2 – Überlauf statt Stillstand (Offline-Fortschritt retten)
+- **Was:** Was nicht mehr in Laderaum oder Container passt, geht nicht „ins Gestein“, sondern wird automatisch an Aurex-Frachter abgegeben („Export“) und zu einem reduzierten Preis (z. B. 40 % des Börsenpreises) in Credits gutgeschrieben. Stationsdrohnen pausieren nie mehr. Das Offline-Popup zeigt den Export als eigene Zeile.
+- **Warum:** P3, P5. Abwesenheit wird wieder belohnt, der Claude-Boost wirkt wieder (mehr Förderung = mehr Export). Erz und Metall bekommen nach dem Plateau einen Zweck.
+- **Kategorie:** Gameplay / Balancing · **Aufwand:** mittel · **Abhängigkeiten:** keine
+- **Risiko:** Export darf den aktiven Handel nicht überflüssig machen (Preisabschlag deutlich unter Handelspreis). Credits können explodieren, wenn der Preis zu hoch ist → Test „Export-Credits/h < Handel-Credits/h bei gleicher Menge“. Save-Migration für einen neuen Zähler `stats.exported`.
+
+### R3 – Sprungtor-Prestige (M5)
+- **Was:** Ein Endziel pro System: Am Access Point wird ein Sprungtor aus Bauteilen errichtet (Metall, Kristalle, Credits, später Legierung). Ist es fertig, kann der Spieler springen: Das System wird zurückgesetzt, er erhält Sternenstaub nach einer zentralen Formel und behält permanente Boni. Zweites System mit Modifikatoren.
+- **Warum:** P2, P6. Gibt Stunde 2–4 ein sichtbares Ziel, beendet den toten Spätspiel-Zustand und macht den zweiten Durchlauf schneller und anders.
+- **Kategorie:** Gameplay · **Aufwand:** groß · **Abhängigkeiten:** R4 (Zielleiste) hilft, R11 (Statistiken) liefert Daten für die Formel
+- **Risiko:** Reset muss sauber sein (welche Felder bleiben?), Autosave nach Prestige, Migration. Prestige darf nie „verpassbar“ sein (kein Zeitfenster).
+
+### R4 – Zielleiste „Nächstes Ziel“
+- **Was:** Eine schmale Leiste im HUD zeigt immer genau einen nächsten sinnvollen Schritt („Vermiss Feld Alpha“, „Setz deine Drohne ein“, „Bau die Handelsstation“, später „Sprungtor: 3/5 Bauteile“). Datengetrieben als Liste von Bedingungen in `src/content/goals.ts`, kleine Belohnung pro erledigtem Ziel.
+- **Warum:** P2 und das unklare Onboarding aus 2.1. Ersetzt die lange Ankunftsnachricht.
+- **Kategorie:** Interaktion / Komfort · **Aufwand:** klein · **Abhängigkeiten:** keine
+- **Risiko:** Darf nicht drängeln (kein Timer, keine Animation). Ziele müssen auch im Offline-Fall stimmen (Bedingungen prüfen, nicht Ereignisse zählen).
+
+### R5 – Forschung mit Wirkung, Kristalle und Rechenkerne (M3 fertig machen)
+- **Was:** Neben dem Bauplan-Baum ein Forschungslabor: eine Forschung zur Zeit, kostet Kristalle und Zeit (10 min bis 8 h), läuft offline weiter und gibt dauerhafte Prozent-Boni in Ästen (Abbau, Energie, Logistik, Handel, Schiff, Stationen). Rechenkerne verkürzen die Restzeit (z. B. 1 Kern = 1 min, gedeckelt auf 50 % der Dauer). Der Bauplan-Baum bleibt für Freischaltungen.
+- **Warum:** P5, P7. Rechenkerne und Kristalle bekommen einen Zweck, Claude wird zum echten Booster, Zahlen wachsen wieder.
+- **Kategorie:** Gameplay · **Aufwand:** groß · **Abhängigkeiten:** R2 (sonst wirken Prozent-Boni wieder nicht)
+- **Risiko:** Rechenkerne dürfen nie Pflicht sein (jede Forschung ist auch ohne Kerne fertig). Kein Anreiz zu Token-Verschwendung: Tageskerne bleiben gedeckelt. Kristallmenge muss zur Forschungslänge passen.
+
+### R6 – Wachstum statt Plateau: Drohnen-Generationen
+- **Was:** Die Slot-Grenze bleibt (sie ist schön greifbar), aber Einheiten bekommen Generationen: Ein voller Slot (10 Drohnen) kann gegen Metall und Kristalle zu „Mk II“ (×3), „Mk III“ (×9) aufgerüstet werden. Gleiches für Raffinerien und Solarpaneele. Kosten wachsen exponentiell, Wirkung multiplikativ.
+- **Warum:** P4. Nach 45 Minuten wächst die Produktion heute nicht mehr. So bleibt die Platzentscheidung erhalten und das Idle-Wachstum kommt zurück.
+- **Kategorie:** Gameplay / Balancing · **Aufwand:** mittel · **Abhängigkeiten:** R2
+- **Risiko:** Zahlenexplosion (×3 pro Stufe) mit Prestige-Boni testen. Save-Migration (`Bay.tier`).
+
+### R7 – Legierung: ein zweiter Verarbeitungsschritt
+- **Was:** Neuer Generator „Gießerei“: Metall + Kristalle → Legierung. Legierung braucht man für Sprungtor-Bauteile, Mk-III-Aufrüstungen und Stationen ab der dritten.
+- **Warum:** P7. Erz- und Metallüberschuss bekommen eine Senke, und die Platzwahl im Innenraum wird wieder interessant (Raffinerie oder Gießerei?).
+- **Kategorie:** Gameplay · **Aufwand:** mittel · **Abhängigkeiten:** R3 oder R6 als Abnehmer
+- **Risiko:** Laderaum-Grenzen gelten auch für Legierung → R2 muss sie abdecken.
+
+### R8 – Event-Inbox ohne Verfall (M4, Teil 1)
+- **Was:** Eine Inbox sammelt alles, was auf den Spieler wartet: reisende Händler, Aufträge, Anomalien, Notrufe, Funde. Nichts läuft ab. Neue Einträge kommen nach seeded RNG mit gespeichertem RNG-State, höchstens N gleichzeitig (danach kommen keine neuen, es geht keiner verloren).
+- **Warum:** P6 (kurze, sinnvolle Entscheidungen für Stunde 2+), behebt den Regelverstoß „Aufträge verfallen“ (1.3 Nr. 3).
+- **Kategorie:** Interaktion / Gameplay · **Aufwand:** mittel · **Abhängigkeiten:** keine
+- **Risiko:** Inbox darf nicht zur Pflichtliste werden. Höchstens 5 offene Einträge, ruhiges Badge ohne Blinken.
+
+### R9 – Expeditionen (M4, Teil 2)
+- **Was:** Das Schiff (später zusätzliche Sonden-Schiffe) fliegt auf Missionen von 5 min bis 8 h: Kometen, Wracks, Nachbarsystem-Rand, Anomalien. Anforderungen an Hülle, Abwehr, Laderaum. Ergebnis wird beim nächsten Öffnen eingesammelt, kein Ablaufdatum.
+- **Warum:** P6, P7. Hülle, Abwehr und Module bekommen einen Zweck, lange Claude-Sessions werden belohnt („schick das Schiff los, bevor du einen großen Prompt startest“).
+- **Kategorie:** Gameplay · **Aufwand:** groß · **Abhängigkeiten:** R8 (Ergebnisse in die Inbox), R13 (Geometrie im Core)
+- **Risiko:** Das Schiff ist heute auch die Mine. Ist es unterwegs, steht der Schiffsabbau. Lösung: Expeditionsschiffe als eigene Einheit (Hangar-Slot) oder Expedition nur mit „Begleitschiff“. Belohnungen nie schlechter als „nichts“ (keine Fehlschläge mit Verlust).
+
+### R10 – Stationslogistik automatisieren
+- **Was:** Frachtshuttle als Struktur je Station: holt den Containerinhalt alle X Minuten automatisch zur Handelsstation oder ins Schiff (rechnet offline mit). Ab dann ist Hinfliegen eine Option, keine Pflicht.
+- **Warum:** P8, P3. Entfernt wiederholte Fleißarbeit und lässt Stationen offline arbeiten.
+- **Kategorie:** Komfort / Gameplay · **Aufwand:** mittel · **Abhängigkeiten:** R2 (gemeinsames Überlauf-Modell)
+- **Risiko:** Darf Fliegen nicht völlig sinnlos machen: Shuttle mit begrenzter Rate, Fliegen bleibt für Bau und Ausbau nötig.
+
+### R11 – Statistik-Ansicht mit Coding-Stats (M6, Teil 1)
+- **Was:** Fenster „Statistik“: Spiel-Stats (produziert, exportiert, verkauft, Sprünge, Expeditionen) und Coding-Stats (Tokens nach Typ, Tool-Calls, Sessions, Wartezeiten) für Tag, Woche und gesamt.
+- **Warum:** M6, und Daten für die Prestige-Formel. Macht die Claude-Integration sichtbar, ohne Token-Verschwendung zu belohnen (nur Anzeige).
+- **Kategorie:** Komfort · **Aufwand:** mittel · **Abhängigkeiten:** Erweiterung des State um Tages- und Wochenbuckets
+- **Risiko:** Wachsende Historie → anfangs nur 14 Tagesbuckets im Save, SQLite erst bei Bedarf (CLAUDE.md, „Erst messen“).
+
+### R12 – Achievements (M6, Teil 2)
+- **Was:** 20–30 datengetriebene Achievements in `src/content/achievements.ts` mit kleinen permanenten Boni (+1–2 %), die über Prestige erhalten bleiben.
+- **Warum:** Mittelfristige Ziele zwischen den großen Meilensteinen.
+- **Kategorie:** Gameplay · **Aufwand:** mittel · **Abhängigkeiten:** R11 (Zähler)
+- **Risiko:** Coding-Achievements dürfen nur Gewohnheiten belohnen (Tage, Sessions, Wartezeiten genutzt), nie Tokenmengen.
+
+### R13 – Geometrie und Flugzeit in den Core
+- **Was:** `SystemGeometry` von `src/ui/map/` nach `src/core/` verschieben, `travelTo` in eine Core-Aktion `travel(state, rules, to, now)` umbauen.
+- **Warum:** 1.3 Nr. 7. Voraussetzung für Expeditionen, Shuttles, Flugtests und einen späteren Worker.
+- **Kategorie:** Technik · **Aufwand:** klein · **Abhängigkeiten:** keine
+- **Risiko:** Map und 3D-Ansicht müssen dieselben Positionen wie vorher bekommen → Snapshot-Test vor dem Umzug.
+
+### R14 – Komfort: „Max kaufen“, Auto-Einsatz, Auto-Kauf
+- **Was:** „Max kaufen“ füllt einen Slot in einem Klick. Neue Drohnen werden automatisch dort eingesetzt, wo ihr Slot schon arbeitet. Auto-Kauf als späte Lizenz („Aurex-Automatik“).
+- **Warum:** 2.8. Viele Einzelklicks pro Pause, Auto-Kauf steht in CLAUDE.md als Upgrade-Typ.
+- **Kategorie:** Komfort · **Aufwand:** klein · **Abhängigkeiten:** keine
+- **Risiko:** Auto-Kauf darf keine Ressourcen verbrauchen, die der Spieler für ein Ziel spart → Schwelle einstellbar (z. B. „nur Überschuss über 50 %“).
+
+### R15 – Treibstoff vereinfachen
+- **Was:** Treibstoff hängt nur an der Entfernung, nicht mehr an der Zahl der Knoten. Flüge ab einer eigenen Station oder der Handelsstation bleiben gratis.
+- **Warum:** 1.3 Nr. 4 (Fortschritt wird bestraft), Teil von R1.
+- **Kategorie:** Balancing · **Aufwand:** klein · **Abhängigkeiten:** mit R1 zusammen
+- **Risiko:** gering.
+
+### R16 – Module und Dienste entrümpeln
+- **Was:** Abbau-Module ×4 stärker (+6/12/20 %), Deckel +50 %. Lagermiete streichen. Besucher-Dienste auf einen Schalter „Gebühr niedrig/mittel/hoch“ reduzieren, Treibstoff- und Reparaturverkauf immer an.
+- **Warum:** 2.7. Systeme ohne spürbare Wirkung kosten Aufmerksamkeit und UI-Platz.
+- **Kategorie:** Balancing · **Aufwand:** klein · **Abhängigkeiten:** vor R9, damit Module dort sinnvoll sind
+- **Risiko:** Save-Migration, die bestehende Lagermiete-Einstellung ignoriert.
+
+### R17 – Simulation entlasten und CPU-Budget einhalten
+- **Was:** `syncWorld` aus `stepChunk` herausnehmen (nur beim Laden und nach Aktionen), `rates` pro Chunk cachen, Standard-fps auf 30 senken und CLAUDE.md und Einstellungen in Einklang bringen. In der 3D-Ansicht Rendern pausieren, wenn sich nichts bewegt.
+- **Warum:** 1.3 Nr. 5 und 8. Das Spiel soll Claude Code nicht ausbremsen.
+- **Kategorie:** Technik · **Aufwand:** mittel · **Abhängigkeiten:** keine
+- **Risiko:** Ältere Saves, die `syncWorld` jeden Tick „reparierte“ → einmalige Reparatur beim Laden mit Test.
+
+### R18 – Story-Bogen umsetzen und Texte aktualisieren
+- **Was:** Veraltete Texte korrigieren (1.3 Nr. 6) und den gewählten Story-Bogen aus Abschnitt 4 als Logbuch-Einträge und Funksprüche einbauen, mit Triggern an Zielen, Sprungtor und Expeditionen.
+- **Warum:** Gibt den Zielen (R3, R4) einen Grund, ohne Textwände.
+- **Kategorie:** Story · **Aufwand:** klein (Texte) bis mittel (neue Trigger) · **Abhängigkeiten:** Julians Wahl in Abschnitt 4, R3
+- **Risiko:** Jeder Eintrag ≤ 50 Wörter, Test dafür.
+
+### R19 – Spielfluss-Test und Migrations-Fixtures
+- **Was:** Der Bot aus Abschnitt 2 wird ein echter Vitest (`tests/flow.test.ts`) mit Zielkorridoren (erste Drohne < 5 min, Plateau nicht vor 90 min, Sprungtor in 2–4 h, Offline-Anteil ≥ 80 %). Dazu Fixture-Saves v3–v16.
+- **Warum:** 1.3 Nr. 12–14. Jede Balancing-Änderung aus R1–R7 kann sonst den Fluss unbemerkt kaputt machen.
+- **Kategorie:** Technik · **Aufwand:** klein bis mittel · **Abhängigkeiten:** R13 (Distanzen im Core)
+- **Risiko:** Langsamer Test → Bot in groben Schritten (60 s), Ziel < 2 s Laufzeit.
+
+### R20 – Zweites System und Systemmodifikatoren
+- **Was:** Das System nach dem ersten Sprung bekommt einen Modifikator (z. B. „Blasser Stern“: Solar −30 %, Kristalle +50 %). Spieler wählen beim Sprung aus 2–3 Zielen. Siehe Abschnitt 5.
+- **Warum:** Zweiter Durchlauf fühlt sich anders an (Abschnitt 2.4).
+- **Kategorie:** Gameplay · **Aufwand:** mittel · **Abhängigkeiten:** R3
+- **Risiko:** Jeder Modifikator muss ohne Softlock spielbar sein → R19-Bot über alle Modifikatoren laufen lassen.
+
+### Pakete
+
+Jedes Paket ist in sich spielbar und endet mit grünen Tests und einem Build auf Julians PC.
+
+| Paket | Inhalt | Ergebnis für den Spieler | grob |
+|---|---|---|---|
+| **M7 – Fundament** | R1, R15, R2, R4, R13, R19 | Kein Softlock, Offline lohnt sich wieder, immer ein klares nächstes Ziel. Der Fluss ist durch Tests abgesichert. | 2–3 Sessions |
+| **M8 – Sprungtor** | R3, R11 (Basis-Zähler), R18 (Text-Fix + Bogen), R20 | Ein Ende pro System, Sternenstaub, zweites System. Das Spiel hat einen Kreislauf. | 3–4 Sessions |
+| **M9 – Forschung und Wachstum** | R5, R6, R7, R14 | Rechenkerne und Kristalle haben Zweck, Zahlen wachsen wieder, weniger Klicks. | 3–4 Sessions |
+| **M10 – Expeditionen und Events** | R8, R9, R16, R10 | Inbox ohne Verfall, Missionen für lange Claude-Sessions, Stationen laufen allein. | 4–5 Sessions |
+| **M11 – Statistiken und Achievements** | R11 (Ansicht), R12 | Coding-Stats sichtbar, Langzeitziele. | 2 Sessions |
+| **laufend** | R17 | CPU-Budget eingehalten. Kann jederzeit dazwischen. | 1 Session |
+
+**Warum diese Reihenfolge:** M7 repariert, was heute das Spielen verhindert oder entwertet, und ist klein. M8 kommt vor der Forschung, weil das Spiel ohne Ziel jede Verbesserung im Spätspiel verpuffen lässt und weil das Sprungtor die Kristalle und Legierungen später als Abnehmer braucht. Expeditionen sind groß und hängen an Inbox und Core-Geometrie, deshalb erst M10. Das weicht von der Reihenfolge in CLAUDE.md (M4 vor M5) ab. Siehe „Offene Fragen“.
