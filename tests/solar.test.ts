@@ -33,5 +33,6 @@ describe("solar wings", () => {
       // One direction for the whole ship: the same as the arms report.
       expect(arms.sun.distanceTo(sun)).toBeLessThan(1e-9);
     }
-  });
+    // The first import of the 3D models compiles three.js: give a cold start time.
+  }, 30_000);
 });
