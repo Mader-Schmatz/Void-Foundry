@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Abschnitte 1–3 fertig, als Nächstes Abschnitt 4 (Story und Welt).
+> **Status:** Abschnitte 1–4 fertig, als Nächstes Abschnitt 5 (Content-Vorschläge).
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
 
@@ -400,3 +400,108 @@ Jedes Paket ist in sich spielbar und endet mit grünen Tests und einem Build auf
 | **laufend** | R17 | CPU-Budget eingehalten. Kann jederzeit dazwischen. | 1 Session |
 
 **Warum diese Reihenfolge:** M7 repariert, was heute das Spielen verhindert oder entwertet, und ist klein. M8 kommt vor der Forschung, weil das Spiel ohne Ziel jede Verbesserung im Spätspiel verpuffen lässt und weil das Sprungtor die Kristalle und Legierungen später als Abnehmer braucht. Expeditionen sind groß und hängen an Inbox und Core-Geometrie, deshalb erst M10. Das weicht von der Reihenfolge in CLAUDE.md (M4 vor M5) ab. Siehe „Offene Fragen“.
+
+---
+
+## 4. Story und Welt
+
+### 4.1 Rahmen für alle Varianten
+
+Die Welt steht schon: Der Spieler (im Text immer „du“, ohne Geschlecht) kommt allein mit einem Schiff am **Aurex Access Point** am Rand eines unberührten Systems an. Das **Aurex Consortium** liefert Baupläne nur gegen Ware. **Helion Dynamics** ist der Konkurrent, der beobachtet, anlegt, spioniert und abwirbt. Die drei Varianten bauen darauf auf und unterscheiden sich im Ton und im langfristigen Ziel.
+
+**Erzählformen** (jede in 10–20 s lesbar, also höchstens ~50 Wörter):
+
+| Form | Absender | Wann |
+|---|---|---|
+| Funkspruch | Aurex, Helion, Händler, Fremde | an Zielen und Fortschritt |
+| Logbuch | du selbst / Bordcomputer | nach eigenen Meilensteinen |
+| Händler-Dialog | reisende Händler in der Inbox | beim Öffnen eines Angebots, 1–2 Sätze |
+| Fund | Expeditionen | als Ergebnistext, 1–3 Sätze |
+
+**Regeln:** Story hängt nur an Fortschritt (Ziele, Baupläne, Stationen, Sprungtor, Expeditionen, Besuche), nie an Uhrzeit oder Wartezeit. Kein Eintrag verlangt eine Reaktion. Antwortmöglichkeiten sind höchstens Geschmack (z. B. Helion freundlich oder kühl antworten) und haben keine spielerischen Nachteile.
+
+**Neue Trigger, die der Core dafür braucht:** `goal` (Ziel aus R4 erledigt), `gate` (Sprungtor-Fortschritt in Bauteilen), `jumps` (Anzahl Sprünge), `expedition` (Expeditionstyp abgeschlossen), `system` (Modifikator des aktuellen Systems). Das ist eine generische Erweiterung von `StoryTrigger`, die Texte bleiben in `src/content/story.ts` und `de.ts`.
+
+**Warum Prestige erzählerisch passt:** In allen drei Varianten ist das Sprungtor der Auftrag. Ein fertiges Tor öffnet den Weg in das nächste System. Die alte Station bleibt im Hintergrund in Betrieb (sie gehört jetzt Aurex), du nimmst nur Erfahrung, Ruf und Baupläne mit. Das erklärt, warum du neu anfängst, ohne dass etwas zerstört wird, und passt zur Regel „kein Verlust“.
+
+---
+
+### Variante A – „Das Echo“ (ernst, geheimnisvoll)
+
+**Prämisse:** Aurex hat dich nicht wegen der Erze geschickt. Der Access Point empfängt seit Jahren ein schwaches, regelmäßiges Signal aus dem Gürtel. Je mehr du baust, desto klarer wird es. Es ist kein Notruf, sondern eine Bauanleitung für ein Tor, das nicht von Menschen stammt. Helion weiß davon und will es zuerst entschlüsseln.
+
+**Bogen:**
+
+| # | Station | Trigger |
+|---|---|---|
+| 1 | Ankunft. Der Bordcomputer meldet ein Rauschen im Gürtel, Aurex nennt es „Hintergrund“. | Start |
+| 2 | Die ersten Kristalle schwingen im Takt des Signals. | erste Kristalle |
+| 3 | Helion fängt dieselbe Frequenz auf und bietet Zusammenarbeit an. | Besuche ≥ 15 |
+| 4 | Eine Expedition findet ein Wrack mit demselben Muster auf der Hülle. Es ist Jahrhunderte alt. | erste Wrack-Expedition |
+| 5 | Aurex schickt den Bauplan für das Sprungtor und gibt zu: Das Signal ist eine Anleitung. | Ziel „Sprungtor-Fundament“ |
+| 6 | Das Tor ist zur Hälfte fertig. Das Signal antwortet zum ersten Mal auf deine Sendungen. | Tor 50 % |
+| 7 | Das Tor öffnet sich. Auf der anderen Seite: ein System, in dem das Signal lauter ist. | erster Sprung |
+| 8 | (System 2+) In jedem System ein Fragment mehr. Nach 5 Sprüngen ergeben sie eine Koordinate: die Quelle. | Sprünge 1–5 |
+
+**Beispiel-Funksprüche:**
+- *Bordcomputer:* „Kristallprobe 4 schwingt mit 0,73 Hertz. Genau wie das Rauschen vom Access Point. Ich habe das zweimal geprüft. Ich mag Zufälle nicht.“
+- *Helion, HD-77:* „Sie hören es auch, nicht wahr? Aurex wird Ihnen nicht sagen, was es ist. Wir schon. Wenn Sie zuhören wollen, unsere Frequenz ist offen.“
+- *Aurex Access Point:* „Bauplan freigegeben: Torring, Segment 1. Fragen zur Herkunft der Spezifikation sind nicht vorgesehen.“
+
+**Stärke:** Starker Sog über viele Prestiges, passt zu Expeditionen (Funde) und zum ruhigen Ton des Spiels. **Schwäche:** Braucht ein Ende oder eine bewusst offene Frage, sonst enttäuscht es.
+
+---
+
+### Variante B – „Schicht im Gürtel“ (Arbeiter-Alltag)
+
+**Prämisse:** Du bist Vertragsarbeiter bei Aurex. Dein Vertrag: ein System erschließen, ein Tor bauen, dann gibt es den Heimflugschein und eine Prämie. Auf Funk gibt es Kollegen: Mara, die Disponentin am Access Point, und Okafor, ein alter Schürfer auf einem Helion-Frachter, der schon fünf Systeme gesehen hat. Es geht nicht um Geheimnisse, sondern um Arbeit, Stolz und die Frage, für wen man eigentlich schuftet.
+
+**Bogen:**
+
+| # | Station | Trigger |
+|---|---|---|
+| 1 | Schichtbeginn. Mara liest dir den Vertrag vor, kurz und trocken. | Start |
+| 2 | Erste Quote erfüllt. Aurex schickt eine automatische Dankes-Mail mit falschem Namen. | 500 Erz |
+| 3 | Okafor legt an und erzählt, wie Aurex Stationen nach dem Sprung übernimmt. | erster Besuch |
+| 4 | Die erste eigene Station: Mara schickt ein Foto aus der Kantine des Access Points. | erste Raumstation |
+| 5 | Helion bietet mehr Geld. Okafor rät: „Nimm es nicht, und nimm es auch nicht nicht.“ | Besuche ≥ 200 |
+| 6 | Das Tor steht. Mara: „Du könntest heimfliegen. Oder weitermachen.“ | Tor fertig |
+| 7 | Sprung: neuer Vertrag, neues System, Dienstjahre zählen (Sternenstaub = Dienstjahre). | erster Sprung |
+| 8 | Nach mehreren Sprüngen gründest du mit Okafor eine eigene Gilde. Aurex wird Kunde statt Chef. | Sprünge ≥ 3 |
+
+**Beispiel-Funksprüche:**
+- *Mara, Access Point:* „Lieferung angekommen, 2.000 Tonnen. Das System meldet ‚ausreichend‘. Ich melde: gut gemacht. Sag’s niemandem.“
+- *Okafor:* „Fünf Systeme, fünf Tore. Weißt du, was nach jedem Sprung bleibt? Die Station gehört Aurex. Die Hände gehören dir.“
+- *Aurex, automatisch:* „Sehr geehrte/r Mitarbeiter/in 00417, vielen Dank für Ihre Leistung. Diese Nachricht wurde automatisch erstellt.“
+
+**Stärke:** Sehr nah am Spielgefühl (Quoten, Stationen, Handel), warm, macht Prestige als „neuer Vertrag“ sofort verständlich. **Schwäche:** Weniger Sog, braucht wiederkehrende Figuren mit genug Material.
+
+---
+
+### Variante C – „Formular 7B“ (leicht humorvoll)
+
+**Prämisse:** Das Aurex Consortium ist eine Behörde mit Raumschiffen. Dein Bordcomputer heißt TALLY, ist überkorrekt und kommentiert alles trocken. Aurex will ein Tor, aber vor allem die richtigen Formulare. Helion ist der Nachbar, der immer etwas besser hat und das freundlich erwähnt.
+
+**Bogen:**
+
+| # | Station | Trigger |
+|---|---|---|
+| 1 | Ankunft. TALLY: „Willkommen. Bitte bestätigen Sie, dass Sie angekommen sind.“ | Start |
+| 2 | Die erste Drohne bekommt von TALLY einen Namen und eine Personalakte. | erste Drohne |
+| 3 | Aurex verlangt für die erste Station Formular 7B. TALLY hat es schon ausgefüllt, dreifach. | erste Raumstation |
+| 4 | Helion schickt einen Präsentkorb. Er enthält eine Preisliste. | Besuche ≥ 15 |
+| 5 | Eine Expedition findet eine Kapsel mit Formular 7A. Niemand weiß, was es beantragt. | erste Expedition |
+| 6 | Das Tor wird gebaut. Aurex schickt eine Checkliste mit 400 Punkten, TALLY hakt 399 ab. | Tor 50 % |
+| 7 | Sprung. Punkt 400: „Bitte Licht ausmachen.“ | erster Sprung |
+| 8 | In jedem neuen System wartet ein Aurex-Formular, das immer absurder wird. Am Ende beantragst du selbst eine Abteilung. | Sprünge 1–5 |
+
+**Beispiel-Funksprüche:**
+- *TALLY:* „Drohne 1 hat 50 Tonnen Erz gefördert. Ich habe ihr einen Stern ins Logbuch gemalt. Das ist nicht vorgesehen. Ich habe es trotzdem getan.“
+- *Aurex:* „Ihr Antrag auf Raumstation wurde bewilligt. Ihr Antrag auf Bewilligung des Antrags ist in Bearbeitung.“
+- *Helion:* „Schöne Station! Unsere ist größer, aber Ihre hat Charakter. Charakter ist auch wichtig. Sagt man.“
+
+**Stärke:** Lockert die ruhigen Pausen auf, sehr kurze Texte, leicht zu schreiben. **Schwäche:** Humor nutzt sich ab, Spannung fehlt über viele Prestiges.
+
+### 4.2 Empfehlung
+
+**Variante A als Hauptbogen, mit dem Bordcomputer aus C als trockener Stimme.** Begründung: Das Signal gibt Expeditionen und Prestige einen Grund (jeder Sprung bringt ein Fragment) und erzeugt Neugier über viele Durchläufe. Der Bordcomputer bricht den Ernst gelegentlich und passt zur ruhigen Stimmung. B wäre die zweite Wahl, wenn Julian eher Atmosphäre als Mysterium möchte. Die Wahl steht unter „Offene Fragen an Julian“.
