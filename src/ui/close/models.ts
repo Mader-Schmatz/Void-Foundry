@@ -393,21 +393,24 @@ export class SolarArms {
     for (const p of panels) {
       const mount = this.mounts[p.slot];
       if (!mount) continue;
-      // Long blankets: the ship's lifeline should look like it. They grow with the level.
-      const len = 5 + p.level * 0.75;
+      // Long blankets of one fixed size. Each level adds one blanket in the order
+      // 1 top outer, 2 top inner, 3 bottom outer, 4 bottom inner; from level 4 on the wing is complete.
+      const len = 9;
+      const outward = mount.dir.z >= 0 ? 1 : -1;
+      const order = [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
+      const shown = Math.min(4, Math.max(1, p.level));
       const root = new Group();
       const mast = new Mesh(new BoxGeometry(0.12, len * 2 + 0.6, 0.12), steel);
       root.add(mast);
       const blankets: Mesh[] = [];
-      for (const up of [1, -1]) {
-        for (const off of [-0.85, 0.85]) {
-          const b = new Mesh(new BoxGeometry(0.04, len, 1.4), cells);
-          b.userData.up = up;
-          b.userData.len = len;
-          b.position.set(0, up * (len / 2 + 0.3), off);
-          root.add(b);
-          blankets.push(b);
-        }
+      for (const [up, side] of order.slice(0, shown)) {
+        const off = side * outward * 0.85;
+        const b = new Mesh(new BoxGeometry(0.04, len, 1.4), cells);
+        b.userData.up = up;
+        b.userData.len = len;
+        b.position.set(0, up * (len / 2 + 0.3), off);
+        root.add(b);
+        blankets.push(b);
       }
       const box = new Mesh(new BoxGeometry(0.5, 0.6, 3.4), std(AUREX.ivory, { metalness: 0.3, roughness: 0.4 }));
       root.add(box);
@@ -423,8 +426,10 @@ export class SolarArms {
     this.group.getWorldQuaternion(this.inv).invert();
     this.local.copy(sun).applyQuaternion(this.inv);
     // Two axes like the ISS: alpha about the truss, beta about the mast, so the cells face the star exactly.
-    const alpha = Math.atan2(this.local.y, this.local.x);
-    const beta = Math.atan2(-this.local.z, Math.hypot(this.local.x, this.local.y));
+    // The cells work on both faces, so the wing never turns past 90 degrees: blanket 1 stays on top.
+    const flip = this.local.x < 0 ? -1 : 1;
+    const alpha = Math.atan2(flip * this.local.y, flip * this.local.x);
+    const beta = Math.atan2(-flip * this.local.z, Math.hypot(this.local.x, this.local.y));
     const goal = extended ? 1 : 0.04;
     const reach = [0, 0];
     for (const w of this.wings) {
