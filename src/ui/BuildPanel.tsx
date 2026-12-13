@@ -1,4 +1,4 @@
-import { BASES, bayKeys, baySlots, bayType, canBuildStructure, canBuy, canBuyUpgrade, formatNumber, freePlots, layoutShare, generatorAvailable, generatorCost, structureCost, techAllows, type GameState } from "../core";
+import { BASES, bayKeys, baySlots, canBuildStructure, canBuy, canBuyUpgrade, formatNumber, generatorAvailable, generatorCost, hasBayRoom, layoutShare, slotTypeAt, structureCost, techAllows, type GameState } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { useGame } from "./store";
@@ -21,26 +21,34 @@ export function BuildPanel({ state }: { state: GameState }) {
       {generators.length === 0 && <p className="hint">{t("build.emptyHint")}</p>}
       {generators.length > 0 && (
         <div className="platform-hint">
-          <span className="hint">{freePlots(state, rules).length === 0 ? t("platform.full") : t("platform.where")}</span>
-          <button onClick={() => useGame.getState().setPlatformOpen(true)}>{t("platform.button")}</button>
+          <span className="hint">{t("interior.where")}</span>
+          <button onClick={() => useGame.getState().setShipWindow("interior")}>{t("interior.button")}</button>
         </div>
       )}
       {generators.map((def) => {
         const owned = state.generators[def.id] ?? 0;
+        // Solar panels and drones can also go to the Nexus; everything else lives in the ship's interior.
+        const bases = BASES.filter((b) => {
+          const type = slotTypeAt(rules, b, def.id);
+          return type !== null && baySlots(state, rules, b, type) > 0;
+        });
+        const full = bases.every((b) => !hasBayRoom(state, rules, def.id, b));
         return (
           <div key={def.id} className="generator">
             <div>
               <div>
                 <strong>{t(def.nameKey)}</strong>
                 <span className="owned">{t("generator.owned", { count: owned })}</span>
-                {layoutShare(state, rules, def.id) > 0 && <span className="owned layout">{t("platform.bonus", { value: Math.round(layoutShare(state, rules, def.id) * 100) })}</span>}
+                {(state.depot[def.id] ?? 0) > 0 && <span className="owned">{t("depot.count", { n: state.depot[def.id] ?? 0 })}</span>}
+                {layoutShare(state, rules, def.id) > 0 && <span className="owned layout">{t("interior.bonus", { value: Math.round(layoutShare(state, rules, def.id) * 100) })}</span>}
               </div>
               <div className="hint">{t(def.descKey)}</div>
+              {full && <div className="hint warn">{t("interior.full")}</div>}
             </div>
-            {bayType(def) ? (
+            {bases.length > 1 ? (
               <div className="buy-bases">
-                {BASES.filter((b) => baySlots(state, rules, b, bayType(def)!) > 0).map((b) => {
-                  const type = bayType(def)!;
+                {bases.map((b) => {
+                  const type = slotTypeAt(rules, b, def.id)!;
                   const used = bayKeys(state, rules, b, type).filter((k) => state.bays[k]).length;
                   return (
                     <button key={b} disabled={!canBuy(state, def, rules, b)} onClick={() => buy(def, undefined, b)} title={t(`bays.${type}.slots`, { used, total: baySlots(state, rules, b, type) })}>

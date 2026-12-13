@@ -1,8 +1,8 @@
 import { claudeBoost } from "./claude";
 import { tradePostMultiplier } from "./colonies";
 import { D, type Decimal } from "./decimal";
-import { layoutExtra } from "./platform";
-import { baysInSync, deliveryOf, syncBays, targetYield } from "./bays";
+import { baysInSync, bayType, deliveryOf, layoutExtra, parseBayKey, placedCount, syncBays, targetYield } from "./bays";
+import { panelEnergy, sunFactor } from "./sun";
 import type { GameRules, GameState, GeneratorDef, Requirement, UpgradeTarget } from "./types";
 
 /** Global production multiplier: 1 + today's Claude boost + station bonuses. */
@@ -42,15 +42,22 @@ export interface EnergyBalance {
   efficiency: number;
 }
 
-export function energyBalance(state: GameState, rules: GameRules): EnergyBalance {
+export function energyBalance(input: GameState, rules: GameRules): EnergyBalance {
+  const state = baysInSync(input, rules) ? input : syncBays(input, rules);
   let supply = 0;
   let demand = 0;
+  // Solar panels: stronger per level, and stronger the closer their base is to the star.
+  for (const [key, bay] of Object.entries(state.bays)) {
+    const def = rules.generators.find((g) => g.id === bay.kind);
+    const k = parseBayKey(key);
+    if (!def?.energy || def.energy <= 0 || !k || bayType(def) !== "solar") continue;
+    supply += panelEnergy(rules, def.energy, bay.level) * sunFactor(state, rules, k.base);
+  }
+  // Only units in a slot work; the depot just keeps them.
   for (const def of rules.generators) {
-    const owned = state.generators[def.id] ?? 0;
-    if (!def.energy || owned === 0) continue;
-    // Placement bonus (sunward solar) adds units outside all multipliers.
-    if (def.energy > 0) supply += def.energy * (owned + layoutExtra(state, rules, def.id));
-    else demand -= def.energy * owned;
+    const active = placedCount(state, def.id);
+    if (!def.energy || def.energy > 0 || active === 0) continue;
+    demand -= def.energy * active;
   }
   for (const c of Object.values(state.planets)) {
     const out = rules.colonies.kinds[c.kind]?.output;
@@ -90,7 +97,8 @@ export function rates(input: GameState, rules: GameRules): Rates {
   const crystalM = mult * upgradeMultiplier(state, rules, "crystals");
   const creditM = upgradeMultiplier(state, rules, "credits");
   for (const def of rules.generators) {
-    const owned = state.generators[def.id] ?? 0;
+    // Only units in a slot work; the depot just keeps them.
+    const owned = placedCount(state, def.id);
     if (owned === 0) continue;
     const eff = def.energy && def.energy < 0 ? energy.efficiency : 1;
     if (def.mining) {

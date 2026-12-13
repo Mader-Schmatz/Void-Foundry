@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  sunFactor,
   D, buyGenerator, canBuy, catchUp, checkStory, clampElapsed, energyBalance, generatorCost, markStoryRead, newGame, rates,
   setActiveField, startSurvey, step, unreadCount, type GameState,
 } from "../src/core";
@@ -63,8 +64,11 @@ describe("energy and refineries", () => {
 
   it("run slower without enough energy, but never stop production entirely", () => {
     const s = withGens({ solarArray: 1, refinery: 3 }, 1000);
-    expect(energyBalance(s, rules).efficiency).toBeCloseTo(0.5);
-    expect(step(s, 10_000, rules).resources.metal.toNumber()).toBeCloseTo(15);
+    // One panel (3 energy, times the sun factor where the ship is) for 6 energy of refineries.
+    const eff = (3 * sunFactor(s, rules, "ship")) / 6;
+    expect(eff).toBeLessThan(1);
+    expect(energyBalance(s, rules).efficiency).toBeCloseTo(eff);
+    expect(step(s, 10_000, rules).resources.metal.toNumber()).toBeCloseTo(30 * eff);
   });
 
   it("never use more ore than there is", () => {

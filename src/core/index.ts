@@ -21,6 +21,6 @@ export * from "./colonies";
 export * from "./tech";
 export * from "./ship";
 export * from "./storage";
-export * from "./platform";
+export * from "./sun";
 export * from "./bays";
 export * from "./nexus";

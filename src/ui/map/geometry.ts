@@ -1,4 +1,4 @@
-import { onBelt, parseLocation, planetPosition, travelProgress, type FieldDef, type GameState, type ShipLocation, type StructureDef, type SystemDef } from "../../core";
+import { fieldRadius, onBelt, parseLocation, planetPosition, travelProgress, type FieldDef, type GameState, type ShipLocation, type StructureDef, type SystemDef } from "../../core";
 
 export interface Point {
   x: number;
@@ -17,14 +17,14 @@ export class SystemGeometry {
     this.startAngle = Math.atan2(system.start.y, system.start.x);
   }
 
-  fieldRadius(): number {
-    return (this.system.belt.inner + this.system.belt.outer) / 2;
+  fieldRadius(def: FieldDef): number {
+    return fieldRadius(this.system, def);
   }
 
   /** Fields are zones of the belt and turn with it. */
   fieldPosition(def: FieldDef, now: number): Point {
     const a = this.startAngle + def.angleOffset;
-    const d = this.fieldRadius();
+    const d = this.fieldRadius(def);
     return onBelt(this.system, { x: Math.cos(a) * d, y: Math.sin(a) * d }, now);
   }
 
@@ -45,7 +45,7 @@ export class SystemGeometry {
   /** Where a storage station of a field floats: a bit inwards from the field. */
   storagePosition(def: FieldDef, now: number): Point {
     const a = this.startAngle + def.angleOffset;
-    const d = this.fieldRadius();
+    const d = this.fieldRadius(def);
     const p = { x: Math.cos(a) * d, y: Math.sin(a) * d };
     return onBelt(this.system, { x: p.x - Math.cos(a) * 46 + Math.sin(a) * 18, y: p.y - Math.sin(a) * 46 - Math.cos(a) * 18 }, now);
   }

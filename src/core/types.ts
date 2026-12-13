@@ -30,10 +30,13 @@ export interface GameState {
   tech: TechState;
   difficulty: Difficulty;
   ship: ShipState;
-  /** Modules on the build platform, keyed by hex plot ("q,r"). */
-  platform: PlatformState;
-  /** Solar panels and drone hangars on their own slots around the ship and the Nexus, keyed "base:type:index". */
+  /**
+   * Slots keyed "base:type:index": solar panels on arms of the ship and around the Nexus ("solar"),
+   * the ship's interior slots ("slot", one generator kind each, drones included) and the Nexus hangars ("hangar").
+   */
   bays: Record<string, Bay>;
+  /** Owned units that sit in no slot (removed or no room): kept, never lost. */
+  depot: Record<GeneratorId, number>;
   /** Containers docked at the Nexus. */
   nexusStorage: NexusContainer[];
   /** Nexus services: visitors, fees, contracts. */
@@ -198,7 +201,7 @@ export interface GeneratorDef {
   energy?: number;
   /** Mining drones: live in hangars and mine where they are deployed. */
   mining?: boolean;
-  /** Only placeable on the build platform, produces nothing itself (e.g. the power distributor). */
+  /** Produces nothing itself, only helps its neighbours in the ship (e.g. the power distributor). */
   support?: boolean;
   /** Shown and buyable once this many of another generator are owned. */
   requires?: { generator: GeneratorId; count: number };
@@ -209,6 +212,8 @@ export interface FieldDef {
   nameKey: string;
   /** Position along the belt, relative to the ship's start angle (radians). */
   angleOffset: number;
+  /** Across the belt: -1 inner edge (towards the star) .. +1 outer edge. Outer fields yield more. */
+  radial?: number;
   oreMultiplier: number;
   /** Crystals per drone and second. */
   crystalRate: number;
@@ -226,7 +231,7 @@ export interface StructureDef {
   nameKey: string;
   descKey: string;
   /** Where it appears on the map. */
-  site: "ship" | "space" | "platform";
+  site: "ship" | "space" | "interior";
   maxLevel: number;
   cost: Cost;
   effect:
@@ -234,8 +239,8 @@ export interface StructureDef {
     | { kind: "productionBonus"; perLevel: number }
     /** Sells `resource` automatically: rate per level and second, price in credits per unit. */
     | { kind: "trade"; resource: ResourceId; ratePerLevel: number; price: number }
-    /** Docks asteroid segments to the build platform: more plots. */
-    | { kind: "plots" }
+    /** Ship expansion: one more interior slot per level. */
+    | { kind: "shipSlots" }
     /** More solar slots around the ship. */
     | { kind: "solarSlots" };
   requires?: Requirement;
@@ -251,7 +256,7 @@ export interface UpgradeDef {
   effect:
     | { kind: "multiplier"; target: UpgradeTarget; value: number }
     | { kind: "offlineCap"; hours: number }
-    /** Strengthens all neighbourhood bonuses of the platform (added to the layout strength). */
+    /** Strengthens all neighbourhood bonuses in the ship (added to the layout strength). */
     | { kind: "layoutStrength"; value: number };
   requires?: Requirement;
 }
@@ -276,25 +281,15 @@ export interface StoryEntry {
 }
 
 /** Content and balance the core runs on. Passed in so the core never imports content directly. */
-/** A module on the platform: one generator kind with a level (= how many of it you own there). */
-export interface PlatformModule {
-  kind: GeneratorId;
-  level: number;
-}
-
-export interface PlatformState {
-  modules: Record<string, PlatformModule>;
-}
-
 /** A container at the Nexus: a storage station of either kind. */
 export interface NexusContainer extends StorageStation {
   kind: StorageKind;
 }
 
 export type BaseId = "ship" | "nexus";
-export type BayType = "solar" | "hangar";
+export type BayType = "solar" | "hangar" | "slot";
 
-/** One slot around the ship or the Nexus: a solar panel array or a drone hangar, with a level. */
+/** One slot: a solar panel, an interior slot of the ship or a Nexus hangar, with a level (= units stacked there). */
 export interface Bay {
   kind: GeneratorId;
   level: number;
@@ -328,7 +323,17 @@ export interface StationState {
 }
 
 export interface BayBalance {
-  ship: { solar: number; hangar: number };
+  /** Solar arms and interior slots of the ship. */
+  ship: { solar: number; slots: number };
+  slotsPerExpansion: number;
+  /** Units one ship slot or solar panel holds (= its highest level). */
+  maxLevel: number;
+  /** Energy of a panel: base energy x solarGrowth^(level - 1), times the sun factor. */
+  solarGrowth: number;
+  /** Sun factor = belt distance / distance, clamped. */
+  sun: { min: number; max: number };
+  /** Fields on the outer half of the belt. */
+  outerField: { ore: number; crystals: number };
   /** At Nexus level 1; per further level the counts grow by perLevel. */
   nexus: { solar: number; hangar: number; perLevel: { solar: number; hangar: number } };
   solarPerRing: number;
@@ -352,20 +357,11 @@ export interface StationBalance {
   contracts: { offers: number; hours: number };
 }
 
-export type PlotTerrain = "sunward" | "crystal" | null;
-
 export interface LayoutBalance {
-  startPlots: number;
-  plotsPerNexusLevel: number;
-  plotsPerSegment: number;
-  /** Refinery bonus per adjacent power distributor; more if the distributor stands on a sunward plot. */
+  /** Refinery bonus per adjacent power distributor (neighbouring interior slot). */
   distributor: number;
-  distributorSunward: number;
-  /** Cap of the summed bonus of one module. */
+  /** Cap of the summed bonus of one slot. */
   capPerModule: number;
-  /** Share of plots with special terrain. */
-  sunwardShare: number;
-  crystalShare: number;
 }
 
 export interface GameRules {

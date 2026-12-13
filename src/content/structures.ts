@@ -33,7 +33,7 @@ export const structures: readonly StructureDef[] = [
     id: "solarRing",
     nameKey: "structure.solarRing",
     descKey: "structure.solarRing.desc",
-    site: "platform",
+    site: "interior",
     maxLevel: 3,
     cost: { resource: "metal", base: 120, growth: 2.5 },
     effect: { kind: "solarSlots" },
@@ -42,10 +42,10 @@ export const structures: readonly StructureDef[] = [
     id: "segment",
     nameKey: "structure.segment",
     descKey: "structure.segment.desc",
-    site: "platform",
+    site: "interior",
     maxLevel: 3,
     cost: { resource: "metal", base: 400, growth: 3 },
-    effect: { kind: "plots" },
+    effect: { kind: "shipSlots" },
   },
 ];
 

@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 type RawSave = Record<string, unknown>;
 
@@ -40,6 +40,20 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   11: (save) => ({ ...save, platform: { modules: {} } }),
   // v13: solar and hangar slots, Nexus containers and services; syncPlatform() fills the slots after loading.
   12: (save) => ({ ...save, bays: {}, nexusStorage: [], station: null }),
+  // v14: the build platform is gone; the ship has interior slots (drone hangars become interior slots)
+  // and a depot. syncBays() puts everything else into free slots after loading; what does not fit goes to the depot.
+  13: (save) => {
+    const { platform: _platform, ...rest } = save;
+    void _platform;
+    const bays: Record<string, unknown> = {};
+    let slot = 0;
+    const old = typeof save.bays === "object" && save.bays ? (save.bays as Record<string, unknown>) : {};
+    for (const [key, bay] of Object.entries(old)) {
+      if (key.startsWith("ship:hangar:")) bays[`ship:slot:${slot++}`] = bay;
+      else bays[key] = bay;
+    }
+    return { ...rest, bays, depot: {} };
+  },
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

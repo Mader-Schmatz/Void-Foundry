@@ -257,3 +257,28 @@ button.primary:disabled { opacity: 0.45; }
 .deploy-title { font-size: 12px; color: #9fb4d8; }
 .deploy-row { display: flex; gap: 6px; justify-content: space-between; align-items: center; font-size: 12px; }
 .stay { display: flex; gap: 6px; align-items: center; }
+
+/* Ship window: overview, interior cut, solar arms */
+.ship-window { width: min(1100px, 96vw); height: min(720px, 90vh); }
+.ship-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin: 10px 0; }
+.ship-stats > div { background: #1a1e26; border: 1px solid #2a303c; border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; }
+.ship-stats strong { font-size: 18px; color: #e8ecf3; }
+.interior { display: grid; gap: 12px; }
+.interior-scroll { overflow-x: auto; padding: 4px 0; }
+.interior-svg { display: block; }
+.interior-svg .hull { fill: #1a1f29; stroke: #c9a24a; stroke-width: 2; }
+.interior-svg .engine { fill: #23324d; stroke: #7fc4ff; stroke-width: 1.5; }
+.interior-svg .hull-label { fill: #8a93a6; font-size: 12px; text-anchor: middle; }
+.interior-svg .slot { cursor: pointer; }
+.interior-svg .slot-base { fill: #232936; stroke: #3a4252; stroke-width: 1.5; }
+.interior-svg .slot:hover .slot-base { stroke: #9fb4d8; }
+.interior-svg .slot.selected .slot-base { stroke: #f0d58a; stroke-width: 2.5; }
+.interior-svg .slot.target .slot-base { stroke-dasharray: 5 4; stroke: #9fb4d8; }
+.interior-svg .slot-mark { fill: #fff; font-size: 26px; text-anchor: middle; }
+.interior-svg .slot-level { fill: #e8ecf3; font-size: 12px; text-anchor: middle; }
+.interior-svg .slot-empty { fill: #6b7488; font-size: 13px; text-anchor: middle; }
+.interior-svg .slot-bonus { fill: #8fd18f; font-size: 12px; text-anchor: middle; font-weight: 600; }
+.interior-svg .slot-link { stroke: #3a4252; stroke-width: 3; }
+.interior-side { display: grid; gap: 8px; align-content: start; border-top: 1px solid #232833; padding-top: 10px; }
+.interior-side .row, .generator .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.hint.warn { color: #e0a060; }

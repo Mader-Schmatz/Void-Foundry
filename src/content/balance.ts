@@ -45,21 +45,21 @@ export const difficulty: Readonly<Record<Difficulty, DifficultyDef>> = {
   hard: { production: 0.7, techCost: 1.4, startingOre: 90 },
 };
 
-/** Build platform: plots and neighbourhood bonuses, as Julian approved (2026-12-12). TODO(balance). */
+/** Neighbourhood bonuses between interior slots (Julian approved 2026-12-12/13). TODO(balance). */
 export const layout: LayoutBalance = {
-  startPlots: 5,
-  plotsPerNexusLevel: 2,
-  plotsPerSegment: 4,
   distributor: 0.15,
-  distributorSunward: 0.2,
   capPerModule: 0.5,
-  sunwardShare: 0.22,
-  crystalShare: 0.1,
 };
 
 /** Solar and hangar slots, drone range, planet yields (Julian approved 2026-12-12). TODO(balance). */
 export const bays: BayBalance = {
-  ship: { solar: 4, hangar: 2 },
+  // Interior: 5 slots, +1 per ship expansion (max 3), 10 units per slot; solar 3 x 1.3^(level-1) (Julian, 2026-12-13).
+  ship: { solar: 4, slots: 5 },
+  slotsPerExpansion: 1,
+  maxLevel: 10,
+  solarGrowth: 1.3,
+  sun: { min: 0.5, max: 2 },
+  outerField: { ore: 1.3, crystals: 0.002 },
   nexus: { solar: 4, hangar: 2, perLevel: { solar: 1, hangar: 1 } },
   solarPerRing: 2,
   rangeSeconds: 8,

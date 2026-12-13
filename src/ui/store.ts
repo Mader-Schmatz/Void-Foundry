@@ -15,8 +15,8 @@ import {
   projectStatuses,
   readNextStory,
   withSettings,
-  moveModule,
-  syncPlatform,
+  syncBays,
+  moveBay,
   parseSettings,
   serializeSettings,
   settingsFromCandidates,
@@ -57,10 +57,11 @@ interface GameStore {
   readNext: () => void;
   buy: (def: GeneratorDef, at?: string, base?: BaseId) => void;
   move: (from: string, to: string) => void;
-  platformOpen: boolean;
+  /** Open tab of the ship window, or null when closed. */
+  shipWindow: ShipTab | null;
+  setShipWindow: (tab: ShipTab | null) => void;
   nexusOpen: boolean;
   setNexusOpen: (open: boolean) => void;
-  setPlatformOpen: (open: boolean) => void;
   dismissOffline: () => void;
   survey: (field: FieldDef) => void;
   build: (def: StructureDef) => void;
@@ -109,13 +110,13 @@ export const useGame = create<GameStore>((set, get) => ({
     const s = get().state;
     if (s) set({ state: buyGenerator(s, def, rules, at, base) });
   },
-  platformOpen: false,
+  shipWindow: null,
   nexusOpen: false,
   setNexusOpen: (nexusOpen) => set({ nexusOpen }),
-  setPlatformOpen: (platformOpen) => set({ platformOpen }),
+  setShipWindow: (shipWindow) => set({ shipWindow }),
   move: (from, to) => {
     const s = get().state;
-    if (s) set({ state: moveModule(s, rules, from, to) });
+    if (s) set({ state: moveBay(s, rules, from, to) });
   },
   dismissOffline: () => set({ offline: null }),
   build: (def) => {
@@ -171,6 +172,8 @@ async function persist(): Promise<void> {
   if (s && slot !== null) await saveStore(slot).save(serialize(s, Date.now()));
 }
 
+export type ShipTab = "overview" | "interior" | "hangar" | "solar" | "modules";
+
 export interface SlotSummary {
   slot: number;
   systemName: string;
@@ -218,7 +221,7 @@ export async function playSlot(slot: number): Promise<void> {
   const now = Date.now();
   const loaded = await readSlot(slot);
   if (!loaded.state) return;
-  let state = syncPlatform(reconcileTech(loaded.state, rules), rules);
+  let state = syncBays(reconcileTech(loaded.state, rules), rules);
   const caught = catchUp(state, now, offlineCapMs(state, rules, balance.offlineCapMs), rules);
   state = caught.state;
   enter(slot, state, caught.report.elapsedMs >= balance.offlinePopupMinMs ? caught.report : null, loaded.usedIndex > 0);

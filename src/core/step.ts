@@ -5,8 +5,7 @@ import { hashSeed } from "./rng";
 import { finishProbe, techAllows } from "./tech";
 import { finishTravel } from "./ship";
 import { depositInto, storageStacks } from "./storage";
-import { hasRoom, placeOne, syncPlatform } from "./platform";
-import { bayType, baysInSync, hasBayRoom, parseBayKey, placeInBay } from "./bays";
+import { baysInSync, hasBayRoom, parseBayKey, placeInBay, slotTypeAt, syncBays } from "./bays";
 import { applyServices, depositNexus, newStation, refreshContracts, syncNexusStorage } from "./nexus";
 import { DEFAULT_SETTINGS } from "./settings";
 import type { BaseId, Difficulty, GameRules, GameState, GeneratorDef } from "./types";
@@ -16,7 +15,7 @@ import type { BaseId, Difficulty, GameRules, GameState, GeneratorDef } from "./t
 export const MAX_CHUNK_MS = 60_000;
 
 function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
-  const state = baysInSync(input, rules) ? input : syncPlatform(input, rules);
+  const state = baysInSync(input, rules) ? input : syncBays(input, rules);
   const seconds = dt / 1000;
   const r = rates(state, rules);
   // Drones deployed elsewhere fill the storage there (a field's storage or the Nexus containers);
@@ -106,14 +105,14 @@ export function step(state: GameState, dtMs: number, rules: GameRules): GameStat
 
 /** Where solar panels and drones go by default: the Nexus while docked there (if it has room), else the ship. */
 export function defaultBase(state: GameState, rules: GameRules, kind: string): BaseId {
-  return state.ship.at === "station:nexus" && hasBayRoom(state, rules, kind, "nexus") ? "nexus" : "ship";
+  return state.ship.at === "station:nexus" && slotTypeAt(rules, "nexus", kind) && hasBayRoom(state, rules, kind, "nexus") ? "nexus" : "ship";
 }
 
 export function canBuy(state: GameState, def: GeneratorDef, rules?: GameRules, base?: BaseId): boolean {
   if (rules ? !generatorAvailable(state, rules, def) : !isUnlocked(state, def)) return false;
   if (rules) {
-    const room = bayType(def) ? hasBayRoom(state, rules, def.id, base ?? defaultBase(state, rules, def.id)) : hasRoom(state, rules, def.id);
-    if (!room) return false;
+    // Every unit needs a slot: when all are full, buying is blocked (re-slot or expand the ship).
+    if (!hasBayRoom(state, rules, def.id, base ?? defaultBase(state, rules, def.id))) return false;
   }
   const cost = generatorCost(def, state.generators[def.id] ?? 0);
   return state.resources[def.cost.resource].gte(cost);
@@ -125,28 +124,22 @@ export function generatorAvailable(state: GameState, rules: GameRules, def: Gene
 }
 
 /**
- * Buys one generator. With rules it also goes onto the platform: a new module on `at`,
- * else one level more on the kind's module. Returns the same state object if not possible.
+ * Buys one generator. With rules it also goes into a slot: `at` if given (empty or same kind),
+ * else the kind's slot with room, else an empty slot. Returns the same state object if not possible.
  */
 export function buyGenerator(state: GameState, def: GeneratorDef, rules?: GameRules, at?: string, base?: BaseId): GameState {
   const b: BaseId = rules ? (base ?? (at ? parseBayKey(at)?.base : undefined) ?? defaultBase(state, rules, def.id)) : "ship";
   if (!canBuy(state, def, rules, b)) return state;
   const owned = state.generators[def.id] ?? 0;
   const cost = generatorCost(def, owned);
-  let platform = state.platform;
   let bays = state.bays;
-  if (rules && bayType(def)) {
+  if (rules) {
     const next = placeInBay(state, rules, def.id, b, at);
     if (!next) return state;
     bays = next;
-  } else if (rules) {
-    const next = placeOne(state, rules, def.id, at);
-    if (!next) return state;
-    platform = next;
   }
   return {
     ...state,
-    platform,
     bays,
     resources: { ...state.resources, [def.cost.resource]: state.resources[def.cost.resource].sub(cost) },
     generators: { ...state.generators, [def.id]: owned + 1 },
@@ -172,8 +165,8 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     difficulty,
     ship: { at: firstField ? `field:${firstField}` : "access:aurex", travel: null },
     storages: {},
-    platform: { modules: {} },
     bays: {},
+    depot: {},
     nexusStorage: [],
     station: newStation(),
   };

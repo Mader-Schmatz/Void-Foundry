@@ -1,13 +1,13 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type PlatformState, type Bay, type NexusContainer, type StationState, type Contract } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type NexusContainer, type StationState, type Contract } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 import { parseSettings } from "../settings";
 import { newStation } from "../nexus";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV13 {
-  version: 13;
+interface SaveV14 {
+  version: 14;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -26,15 +26,15 @@ interface SaveV13 {
   difficulty: Difficulty;
   ship: ShipState;
   storages: Record<string, FieldStorage>;
-  platform: PlatformState;
   bays: Record<string, Bay>;
+  depot: Record<string, number>;
   nexusStorage: NexusContainer[];
   station: StationState;
 }
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV13 = {
+  const save: SaveV14 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -53,8 +53,8 @@ export function serialize(state: GameState, savedAt: number): string {
     difficulty: state.difficulty,
     ship: state.ship,
     storages: state.storages,
-    platform: state.platform,
     bays: state.bays,
+    depot: state.depot,
     nexusStorage: state.nexusStorage,
     station: state.station,
   };
@@ -109,8 +109,8 @@ export function deserialize(json: string): GameState {
     difficulty: DIFFICULTIES.includes(save.difficulty as Difficulty) ? (save.difficulty as Difficulty) : "normal",
     ship: parseShip(save.ship, parseFields(save.fields).active),
     storages: parseStorages(save.storages),
-    platform: parsePlatform(save.platform),
     bays: parseBays(save.bays),
+    depot: parseLevels(save.depot ?? {}),
     nexusStorage: parseContainers(save.nexusStorage),
     station: parseStationState(save.station),
   };
@@ -192,7 +192,7 @@ function parseBays(value: unknown): Record<string, Bay> {
   const out: Record<string, Bay> = {};
   if (!isRecord(value)) return out;
   for (const [key, b] of Object.entries(value)) {
-    if (!/^(ship|nexus):(solar|hangar):\d+$/.test(key) || !isRecord(b) || typeof b.kind !== "string" || typeof b.level !== "number" || b.level < 1) continue;
+    if (!/^(ship|nexus):(solar|hangar|slot):\d+$/.test(key) || !isRecord(b) || typeof b.kind !== "string" || typeof b.level !== "number" || b.level < 1) continue;
     const target = typeof b.target === "string" && /^(field|planet):/.test(b.target) ? b.target : null;
     out[key] = { kind: b.kind, level: Math.floor(b.level), target, stay: target !== null && b.stay === true };
   }
@@ -231,14 +231,7 @@ function parseStationState(value: unknown): StationState {
   };
 }
 
-function parsePlatform(value: unknown): PlatformState {
-  const modules: PlatformState["modules"] = {};
-  const raw = isRecord(value) && isRecord(value.modules) ? value.modules : {};
-  for (const [key, m] of Object.entries(raw)) {
-    if (/^-?\d+,-?\d+$/.test(key) && isRecord(m) && typeof m.kind === "string" && typeof m.level === "number" && m.level >= 1) modules[key] = { kind: m.kind, level: Math.floor(m.level) };
-  }
-  return { modules };
-}
+
 
 function parseStorages(value: unknown): Record<string, FieldStorage> {
   const out: Record<string, FieldStorage> = {};

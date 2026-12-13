@@ -12,11 +12,12 @@ const base = (): GameState => {
 };
 
 describe("solar and hangar slots", () => {
-  it("ship: 4 solar slots (+2 per solar ring), 2 hangars; the Nexus has its own", () => {
+  it("ship: 4 solar slots (+2 per solar ring), 5 interior slots; the Nexus has its own", () => {
     const s = base();
     expect(baySlots(s, rules, "ship", "solar")).toBe(4);
     expect(baySlots({ ...s, structures: { solarRing: 1 } }, rules, "ship", "solar")).toBe(6);
-    expect(baySlots(s, rules, "ship", "hangar")).toBe(2);
+    expect(baySlots(s, rules, "ship", "hangar")).toBe(0);
+    expect(baySlots(s, rules, "ship", "slot")).toBe(5);
     expect(baySlots(s, rules, "nexus", "solar")).toBe(0);
     expect(baySlots({ ...s, structures: { nexus: 2 } }, rules, "nexus", "hangar")).toBe(3);
   });
@@ -36,29 +37,29 @@ describe("deploying drones", () => {
   it("drones mine nothing until deployed, then into the hold", () => {
     const s = withDrones();
     expect(rates(s, rules).mined.ore).toBe(0);
-    const d = deploy(s, rules, "ship:hangar:0", "field:alpha", true);
+    const d = deploy(s, rules, "ship:slot:0", "field:alpha", true);
     expect(rates(d, rules).mined.ore).toBeGreaterThan(0);
     expect(rates(d, rules).deployed["field:alpha"]).toBe(2);
   });
 
   it("out of range, unscouted or a planet without the certificate: no deployment", () => {
     const s = withDrones();
-    expect(canDeploy(s, rules, "ship:hangar:0", "field:alpha", false)).toBe(false);
-    expect(canDeploy(s, rules, "ship:hangar:0", "field:delta", true)).toBe(false);
+    expect(canDeploy(s, rules, "ship:slot:0", "field:alpha", false)).toBe(false);
+    expect(canDeploy(s, rules, "ship:slot:0", "field:delta", true)).toBe(false);
     const noCert = { ...s, tech: { unlocked: s.tech.unlocked.filter((n) => n !== "planetMining"), probe: null } };
     const planet = `planet:${"p"}`;
-    expect(canDeploy(noCert, rules, "ship:hangar:0", planet, true)).toBe(false);
+    expect(canDeploy(noCert, rules, "ship:slot:0", planet, true)).toBe(false);
   });
 
   it("leaving: drones come along, unless left at a field with storage", () => {
-    let s = deploy(withDrones(), rules, "ship:hangar:0", "field:alpha", true);
+    let s = deploy(withDrones(), rules, "ship:slot:0", "field:alpha", true);
     const gone = startTravel(s, "field:beta", 10_000, 0);
-    expect(gone.bays["ship:hangar:0"]?.target).toBeNull();
-    expect(setStay(s, "ship:hangar:0", true)).toBe(s); // no storage there
+    expect(gone.bays["ship:slot:0"]?.target).toBeNull();
+    expect(setStay(s, "ship:slot:0", true)).toBe(s); // no storage there
     s = { ...s, storages: { alpha: { simple: { level: 1, slots: [null, null, null, null] } } } };
-    s = setStay(s, "ship:hangar:0", true);
+    s = setStay(s, "ship:slot:0", true);
     const away = step({ ...startTravel({ ...s, fields: { ...s.fields, scouted: ["alpha", "beta"] } }, "field:beta", 10_000, 0) }, 60_000, rules);
-    expect(away.bays["ship:hangar:0"]?.target).toBe("field:alpha");
+    expect(away.bays["ship:slot:0"]?.target).toBe("field:alpha");
     expect(away.storages.alpha?.simple?.slots[0]?.amount ?? 0).toBeGreaterThan(0);
   });
 });

@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, BoxGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial,
-  TorusGeometry, type BufferGeometry, type Material, type Object3D,
+  TorusGeometry, Vector3, type BufferGeometry, type Material, type Object3D,
 } from "three";
 import { createRng, type PlanetKind } from "../../core";
 import { fbm, makeNoise3 } from "../gfx/noise";
@@ -109,120 +109,316 @@ export interface AurexShip {
   root: Group;
   /** Blinking navigation lights. */
   navLights: Mesh[];
+  /** Communication dish on the habitat, turns slowly. */
   ring: Group;
+  /** Hangar door under the habitat: drones leave and return here (local coordinates). */
+  hangar: Vector3;
+  /** Solar arms, one per panel slot; null until setSolar() was called. */
+  solar: SolarArms | null;
+  /** Mount points of the solar arms on the truss, in slot order (local). */
+  mounts: { pos: Vector3; dir: Vector3 }[];
+}
+
+/** Grid of solar cells: navy cells, thin light lines, a gold frame. */
+function solarTexture(): CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 256;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#c9a24a";
+  g.fillRect(0, 0, 128, 256);
+  g.fillStyle = "#142c56";
+  g.fillRect(4, 4, 120, 248);
+  g.strokeStyle = "rgba(160,190,240,0.35)";
+  g.lineWidth = 1;
+  for (let x = 4; x <= 124; x += 15) g.strokeRect(x, 4, 0.5, 248);
+  for (let y = 4; y <= 252; y += 15) g.strokeRect(4, y, 120, 0.5);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+/** Radiator panel: light ceramic with coolant channels. */
+function radiatorTexture(): CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#dcd8cf";
+  g.fillRect(0, 0, 128, 128);
+  g.fillStyle = "#b9b4a8";
+  for (let x = 6; x < 128; x += 12) g.fillRect(x, 0, 3, 128);
+  g.fillStyle = "#8f8a7f";
+  g.fillRect(0, 0, 128, 5);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+/** A long box from a to b (for truss members, braces, pipes). */
+function strut(a: Vector3, b: Vector3, thick: number, mat: Material): Mesh {
+  const len = a.distanceTo(b);
+  const m = new Mesh(new BoxGeometry(thick, thick, len), mat);
+  m.position.copy(a).add(b).multiplyScalar(0.5);
+  m.lookAt(b);
+  return m;
 }
 
 /**
- * The player's ship: a long, clean executive hull in ivory and navy with gold trim,
- * the Aurex emblem on both flanks, a branded ring and an illuminated pylon.
+ * The player's ship, hard sci-fi: every part has a job. Drive section with three engines and tanks at the back,
+ * an open truss with radiators and the solar arm mounts in the middle, the habitat with command deck at the front,
+ * and a drone hangar under it. Low poly with clean materials; the Aurex livery stays on the habitat.
  */
 export function buildAurexShip(): AurexShip {
   const root = new Group();
   const livery = liveryTexture();
   const windows = windowTexture();
-  const ivory = std(AUREX.ivory, { metalness: 0.2, roughness: 0.35 });
+  const ivory = std(AUREX.ivory, { metalness: 0.2, roughness: 0.4 });
+  const steel = std(0xa9adb6, { metalness: 0.7, roughness: 0.35 });
+  const dark = std(0x2b2f38, { metalness: 0.6, roughness: 0.5 });
   const navy = std(AUREX.navy, { metalness: 0.5, roughness: 0.4 });
-  const gold = std(AUREX.gold, { metalness: 0.9, roughness: 0.25, emissive: 0x3a2a08, emissiveIntensity: 0.6 });
+  const gold = std(AUREX.gold, { metalness: 0.9, roughness: 0.25, emissive: 0x3a2a08, emissiveIntensity: 0.5 });
+  const foil = std(0xd8b04a, { metalness: 1, roughness: 0.35 });
 
-  // Main hull: long octagonal body, tapered nose.
-  const hull = new Mesh(new CylinderGeometry(1.1, 1.3, 9, 8, 1), ivory);
-  hull.rotation.z = Math.PI / 2;
-  root.add(hull);
-  const nose = new Mesh(new CylinderGeometry(0.05, 1.1, 3, 8, 1), ivory);
-  nose.rotation.z = -Math.PI / 2;
-  nose.position.x = 6;
-  root.add(nose);
-  const noseTrim = new Mesh(new TorusGeometry(1.12, 0.06, 6, 24), gold);
-  noseTrim.rotation.y = Math.PI / 2;
-  noseTrim.position.x = 4.5;
-  root.add(noseTrim);
-
-  // Livery panels on both flanks.
+  // --- Habitat and command module (front, +x) ---
+  const hab = new Mesh(new CylinderGeometry(1.4, 1.4, 4.6, 8, 1), ivory);
+  hab.rotation.z = Math.PI / 2;
+  hab.position.x = 5.8;
+  root.add(hab);
   const liveryMat = new MeshStandardMaterial({ map: livery, metalness: 0.2, roughness: 0.4 });
   for (const side of [-1, 1]) {
-    const panel = new Mesh(new PlaneGeometry(7.2, 1.8), liveryMat);
-    panel.position.set(0.2, 0, side * 1.25);
+    const panel = new Mesh(new PlaneGeometry(4.2, 1.05), liveryMat);
+    panel.position.set(5.8, -0.1, side * 1.3);
     if (side < 0) panel.rotation.y = Math.PI;
     root.add(panel);
-    const win = new Mesh(new PlaneGeometry(6.4, 0.22), new MeshBasicMaterial({ map: windows }));
-    win.position.set(0.3, 0.75, side * 1.2);
+    const win = new Mesh(new PlaneGeometry(4, 0.2), new MeshBasicMaterial({ map: windows }));
+    win.position.set(5.8, 0.7, side * 1.27);
     if (side < 0) win.rotation.y = Math.PI;
     root.add(win);
   }
-
-  // Command deck: navy block with a gold edge and a lit window band.
-  const deck = new Mesh(new BoxGeometry(3, 0.7, 1.4), navy);
-  deck.position.set(2, 1.35, 0);
-  root.add(deck);
-  const deckGlass = new Mesh(new BoxGeometry(1.2, 0.25, 1.42), new MeshBasicMaterial({ color: 0xffe6a8 }));
-  deckGlass.position.set(3.1, 1.45, 0);
-  root.add(deckGlass);
-  const deckTrim = new Mesh(new BoxGeometry(3.05, 0.06, 1.45), gold);
-  deckTrim.position.set(2, 1.0, 0);
-  root.add(deckTrim);
-
-  // Corporate pylon with an illuminated emblem cube on top.
-  const pylon = new Mesh(new BoxGeometry(0.25, 1.6, 0.25), navy);
-  pylon.position.set(-0.5, 2.0, 0);
-  root.add(pylon);
-  const beacon = new Mesh(new BoxGeometry(0.7, 0.7, 0.7), new MeshStandardMaterial({ color: AUREX.gold, emissive: AUREX.light, emissiveIntensity: 0.9, metalness: 0.8, roughness: 0.2 }));
-  beacon.position.set(-0.5, 3.1, 0);
-  beacon.rotation.y = Math.PI / 4;
-  root.add(beacon, glowSprite(AUREX.light, 2.6, 0.5));
-  root.children[root.children.length - 1]!.position.set(-0.5, 3.1, 0);
-
-  // Wings / fins in navy with gold leading edges.
-  for (const side of [-1, 1]) {
-    const fin = new Mesh(new BoxGeometry(3.2, 0.12, 2.2), navy);
-    fin.position.set(-2.4, -0.2, side * 2.1);
-    fin.rotation.y = side * 0.25;
-    root.add(fin);
-    const edge = new Mesh(new BoxGeometry(3.3, 0.14, 0.12), gold);
-    edge.position.set(-2.3, -0.2, side * 3.15);
-    edge.rotation.y = side * 0.25;
-    root.add(edge);
+  const nose = new Mesh(new CylinderGeometry(0.75, 1.4, 1.6, 8, 1), ivory);
+  nose.rotation.z = -Math.PI / 2;
+  nose.position.x = 8.9;
+  root.add(nose);
+  // Command deck: a lit window ring around the nose.
+  const bridge = new Mesh(new CylinderGeometry(1.06, 1.18, 0.3, 8, 1, true), new MeshStandardMaterial({ color: 0x0b1020, emissive: 0xffe6a8, emissiveIntensity: 0.9, side: DoubleSide }));
+  bridge.rotation.z = -Math.PI / 2;
+  bridge.position.x = 8.95;
+  root.add(bridge);
+  const port = new Mesh(new CylinderGeometry(0.4, 0.5, 0.6, 12), gold);
+  port.rotation.z = Math.PI / 2;
+  port.position.x = 10;
+  root.add(port);
+  for (const x of [3.5, 8.1]) {
+    const band = new Mesh(new TorusGeometry(1.42, 0.07, 6, 16), gold);
+    band.rotation.y = Math.PI / 2;
+    band.position.x = x;
+    root.add(band);
   }
 
-  // Branded ring around the midship, slowly turning.
+  // Communication dish on top of the habitat.
   const ring = new Group();
-  const torus = new Mesh(new TorusGeometry(2.3, 0.12, 8, 48), gold);
-  ring.add(torus);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const pod = new Mesh(new BoxGeometry(0.45, 0.45, 0.45), i % 2 === 0 ? ivory : navy);
-    pod.position.set(0, Math.cos(a) * 2.3, Math.sin(a) * 2.3);
-    ring.add(pod);
-  }
-  ring.rotation.y = Math.PI / 2;
-  ring.position.x = -1.2;
-  const ringHolder = new Group();
-  ringHolder.add(ring);
-  root.add(ringHolder);
+  const mast = new Mesh(new CylinderGeometry(0.08, 0.08, 1.1, 6), steel);
+  mast.position.y = 0.55;
+  const dish = new Mesh(new SphereGeometry(0.75, 12, 6, 0, Math.PI * 2, 0, Math.PI / 3.2), std(0xece8df, { metalness: 0.3, roughness: 0.3 }));
+  dish.material.side = DoubleSide;
+  dish.rotation.x = Math.PI * 0.8;
+  dish.position.y = 1.2;
+  const feed = new Mesh(new CylinderGeometry(0.04, 0.04, 0.6, 5), gold);
+  feed.position.set(0, 1.25, 0.25);
+  feed.rotation.x = Math.PI / 2.5;
+  ring.add(mast, dish, feed);
+  ring.position.set(4.6, 1.35, 0);
+  root.add(ring);
+  // Aurex beacon on the habitat's back.
+  const beacon = new Mesh(new BoxGeometry(0.45, 0.45, 0.45), new MeshStandardMaterial({ color: AUREX.gold, emissive: AUREX.light, emissiveIntensity: 0.9, metalness: 0.8, roughness: 0.2 }));
+  beacon.position.set(7.1, 1.55, 0);
+  beacon.rotation.y = Math.PI / 4;
+  root.add(beacon);
 
-  // Engines with blue glow.
-  for (const z of [-0.6, 0.6]) {
-    const nacelle = new Mesh(new CylinderGeometry(0.45, 0.55, 1.6, 12), navy);
-    nacelle.rotation.z = Math.PI / 2;
-    nacelle.position.set(-5.2, 0, z);
-    root.add(nacelle);
-    const glow = glowSprite(AUREX.engine, 2.4, 0.9);
-    glow.position.set(-6.1, 0, z);
+  // --- Drone hangar under the front of the truss, door facing down ---
+  const hangarBox = new Mesh(new BoxGeometry(2.4, 1.5, 2.2), navy);
+  hangarBox.position.set(2.2, -1.35, 0);
+  root.add(hangarBox);
+  const door = new Mesh(new PlaneGeometry(1.6, 1.4), new MeshBasicMaterial({ color: AUREX.light }));
+  door.rotation.x = Math.PI / 2;
+  door.position.set(2.2, -2.11, 0);
+  root.add(door);
+  const hangarTrim = new Mesh(new BoxGeometry(2.45, 0.08, 2.25), gold);
+  hangarTrim.position.set(2.2, -0.62, 0);
+  root.add(hangarTrim);
+
+  // --- Truss (open frame) from the drive to the habitat ---
+  const x0 = -5.2;
+  const x1 = 3.6;
+  const h = 0.7;
+  const corners = [new Vector3(0, h, h), new Vector3(0, h, -h), new Vector3(0, -h, -h), new Vector3(0, -h, h)];
+  for (const c of corners) root.add(strut(new Vector3(x0, c.y, c.z), new Vector3(x1, c.y, c.z), 0.14, steel));
+  const bays = 5;
+  for (let i = 0; i <= bays; i++) {
+    const x = x0 + ((x1 - x0) * i) / bays;
+    for (let k = 0; k < 4; k++) {
+      const a = corners[k]!;
+      const b = corners[(k + 1) % 4]!;
+      root.add(strut(new Vector3(x, a.y, a.z), new Vector3(x, b.y, b.z), 0.1, steel));
+      if (i < bays) {
+        // One diagonal brace per face and bay, alternating.
+        const xn = x0 + ((x1 - x0) * (i + 1)) / bays;
+        const flip = (i + k) % 2 === 0;
+        root.add(strut(new Vector3(x, flip ? a.y : b.y, flip ? a.z : b.z), new Vector3(xn, flip ? b.y : a.y, flip ? b.z : a.z), 0.06, steel));
+      }
+    }
+  }
+  const spine = new Mesh(new CylinderGeometry(0.22, 0.22, x1 - x0, 8), navy);
+  spine.rotation.z = Math.PI / 2;
+  spine.position.x = (x0 + x1) / 2;
+  root.add(spine);
+
+  // Radiators above and below the aft truss: they dump the reactor's heat, edge-on to the star.
+  const radMat = new MeshStandardMaterial({ map: radiatorTexture(), metalness: 0.2, roughness: 0.6, side: DoubleSide });
+  for (const side of [-1, 1]) {
+    const rad = new Mesh(new BoxGeometry(3.4, 2.6, 0.06), radMat);
+    rad.position.set(-3.2, side * (h + 1.45), 0);
+    root.add(rad);
+    root.add(strut(new Vector3(-3.2, side * h, 0), new Vector3(-3.2, side * (h + 0.2), 0), 0.12, steel));
+  }
+
+  // --- Drive section (back, -x): tanks, reactor, three engines ---
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
+    const tank = new Mesh(new CylinderGeometry(0.62, 0.62, 2.4, 10), i === 0 ? foil : ivory);
+    tank.rotation.z = Math.PI / 2;
+    tank.position.set(-6.3, Math.cos(a) * 1.05, Math.sin(a) * 1.05);
+    root.add(tank);
+    for (const dx of [-0.9, 0.9]) {
+      const band = new Mesh(new TorusGeometry(0.63, 0.05, 5, 12), gold);
+      band.rotation.y = Math.PI / 2;
+      band.position.set(-6.3 + dx, tank.position.y, tank.position.z);
+      root.add(band);
+    }
+  }
+  const reactor = new Mesh(new CylinderGeometry(0.9, 1.1, 1.2, 10), dark);
+  reactor.rotation.z = Math.PI / 2;
+  reactor.position.x = -8;
+  root.add(reactor);
+  const thrustPlate = new Mesh(new CylinderGeometry(1.5, 1.5, 0.25, 6), steel);
+  thrustPlate.rotation.z = Math.PI / 2;
+  thrustPlate.position.x = -8.7;
+  root.add(thrustPlate);
+  const bellMat = std(0x3a3e47, { metalness: 0.8, roughness: 0.4 });
+  bellMat.side = DoubleSide;
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    const y = Math.cos(a) * 0.75;
+    const z = Math.sin(a) * 0.75;
+    const bell = new Mesh(new CylinderGeometry(0.22, 0.55, 1.2, 12, 1, true), bellMat);
+    bell.rotation.z = Math.PI / 2;
+    bell.position.set(-9.4, y, z);
+    root.add(bell);
+    const glow = glowSprite(AUREX.engine, 1.8, 0.85);
+    glow.position.set(-10.1, y, z);
     root.add(glow);
   }
 
   // Navigation lights: red port, green starboard, white tail.
   const navLights: Mesh[] = [];
   for (const [color, pos] of [
-    [0xff4040, [-2.5, -0.2, -3.2]],
-    [0x40ff70, [-2.5, -0.2, 3.2]],
-    [0xffffff, [-5.8, 0.9, 0]],
+    [0xff4040, [6.6, 0, -1.45]],
+    [0x40ff70, [6.6, 0, 1.45]],
+    [0xffffff, [-8.7, 1.6, 0]],
   ] as const) {
     const m = new Mesh(new SphereGeometry(0.09, 8, 8), new MeshBasicMaterial({ color }));
     m.position.set(pos[0], pos[1], pos[2]);
     navLights.push(m);
     root.add(m);
   }
-  return { root, navLights, ring };
+
+  // Solar arm mounts on the truss sides: pairs along the truss, then angled pairs in between for extra slots.
+  const mounts: AurexShip["mounts"] = [];
+  const level = [1.6, -1.6];
+  const raised = [0, -3.2, 3.0];
+  for (const x of level) for (const side of [1, -1]) mounts.push({ pos: new Vector3(x, 0, side * h), dir: new Vector3(0, 0, side) });
+  for (const x of raised) for (const side of [1, -1]) mounts.push({ pos: new Vector3(x, h, side * h), dir: new Vector3(0, 0.75, side).normalize() });
+  return { root, navLights, ring, hangar: new Vector3(2.2, -2.3, 0), solar: null, mounts };
+}
+
+interface ArmView {
+  sleeve: Mesh;
+  boom: Mesh;
+  pivot: Group;
+  panel: Mesh;
+  mount: { pos: Vector3; dir: Vector3 };
+  reach: number;
+  ext: number;
+}
+
+/**
+ * The solar panels of a base on telescopic arms. Each panel turns to face the star every frame, also while
+ * the ship moves. Arms extend after building and retract while travelling (purely visual).
+ */
+export class SolarArms {
+  readonly group = new Group();
+  private arms: ArmView[] = [];
+  private tex = solarTexture();
+  private tmp = new Vector3();
+
+  constructor(
+    private mounts: readonly { pos: Vector3; dir: Vector3 }[],
+    panels: readonly { slot: number; level: number }[],
+  ) {
+    this.set(panels);
+  }
+
+  /** Rebuilds the panels; new ones start retracted and extend. */
+  set(panels: readonly { slot: number; level: number }[]): void {
+    const old = new Map(this.arms.map((a) => [a.mount, a.ext]));
+    for (const a of this.arms) this.group.remove(a.sleeve, a.boom, a.pivot);
+    disposeTree(this.group);
+    this.arms = [];
+    const steel = std(0xa9adb6, { metalness: 0.7, roughness: 0.35 });
+    const ivory = std(AUREX.ivory, { metalness: 0.3, roughness: 0.4 });
+    const cells = new MeshStandardMaterial({ map: this.tex, metalness: 0.5, roughness: 0.3, emissive: 0x0a1a38, emissiveIntensity: 0.6, side: DoubleSide });
+    for (const p of panels) {
+      const mount = this.mounts[p.slot];
+      if (!mount) continue;
+      // The panel grows with its level: the ship's lifeline should look like it.
+      const len = 3.2 + p.level * 0.32;
+      const wid = 2.4 + p.level * 0.08;
+      const reach = 1.2 + Math.hypot(len, wid) / 2;
+      const sleeve = new Mesh(new BoxGeometry(0.22, 0.22, 1), ivory);
+      const boom = new Mesh(new BoxGeometry(0.12, 0.12, 1), steel);
+      const pivot = new Group();
+      const panel = new Mesh(new BoxGeometry(wid, len, 0.05), cells);
+      const hub = new Mesh(new SphereGeometry(0.18, 8, 6), steel);
+      pivot.add(panel, hub);
+      this.group.add(sleeve, boom, pivot);
+      this.arms.push({ sleeve, boom, pivot, panel, mount, reach, ext: old.get(mount) ?? 0.02 });
+    }
+  }
+
+  /** dt in seconds; sun = direction to the star in world space; extended = target state of the arms. */
+  update(dt: number, sun: Vector3, extended: boolean): void {
+    const goal = extended ? 1 : 0.06;
+    for (const a of this.arms) {
+      // About two seconds for a full stroke.
+      a.ext += Math.sign(goal - a.ext) * Math.min(Math.abs(goal - a.ext), dt * 0.5);
+      const { pos, dir } = a.mount;
+      const sleeveLen = 0.9;
+      const boomLen = Math.max(0.05, (a.reach - sleeveLen) * a.ext);
+      a.sleeve.position.copy(pos).addScaledVector(dir, sleeveLen / 2);
+      a.sleeve.scale.set(1, 1, sleeveLen);
+      a.sleeve.lookAt(this.tmp.copy(a.sleeve.position).add(dir).applyMatrix4(this.group.matrixWorld));
+      a.boom.position.copy(pos).addScaledVector(dir, sleeveLen + boomLen / 2);
+      a.boom.scale.set(1, 1, boomLen);
+      a.boom.quaternion.copy(a.sleeve.quaternion);
+      a.pivot.position.copy(pos).addScaledVector(dir, sleeveLen + boomLen);
+      // Folded while retracted, full size when out.
+      a.panel.scale.set(1, Math.max(0.08, a.ext), 1);
+      a.pivot.updateMatrixWorld();
+      const world = new Vector3().setFromMatrixPosition(a.pivot.matrixWorld);
+      a.pivot.lookAt(world.add(sun));
+    }
+  }
 }
 
 /** Mining drone: compact body in house colors, four rotor arms and a work light. */
@@ -440,89 +636,27 @@ export function buildNexus(level: number): NexusModel {
   return { root, rings, port: { x: armLength + 2, y: -1.4, z: 0 } };
 }
 
-/**
- * The build platform in 3D: hex tiles with the modules on top. A module grows with its level
- * (one small panel -> a large solar field) instead of adding objects.
- */
-export function buildPlatform(modules: Record<string, { kind: string; level: number }>, keys: readonly string[], sunward: ReadonlySet<string>): Group {
-  const g = new Group();
-  const size = 2.2;
-  const tileGeo = new CylinderGeometry(size * 0.96, size * 0.96, 0.35, 6);
-  const tileMat = std(0x8d93a0, { metalness: 0.5, roughness: 0.45 });
-  const sunMat = std(0xb59a5a, { metalness: 0.5, roughness: 0.45, emissive: 0x3a2400, emissiveIntensity: 0.5 });
-  const trim = std(AUREX.gold, { metalness: 0.9, roughness: 0.25 });
-  const ivory = std(AUREX.ivory, { metalness: 0.25, roughness: 0.35 });
-  const navy = std(AUREX.navy, { metalness: 0.5, roughness: 0.4 });
-  const panel = std(0x1b3a6b, { metalness: 0.6, roughness: 0.3, emissive: 0x0c2244, emissiveIntensity: 0.8 });
-  const glow = new MeshBasicMaterial({ color: 0xff9a4d });
-  for (const key of keys) {
-    const [q = 0, r = 0] = key.split(",").map(Number);
-    const x = size * Math.sqrt(3) * (q + r / 2);
-    const z = size * 1.5 * r;
-    const tile = new Mesh(tileGeo, sunward.has(key) ? sunMat : tileMat);
-    tile.rotation.y = Math.PI / 6;
-    tile.position.set(x, 0, z);
-    g.add(tile);
-    const m = modules[key];
-    if (!m) continue;
-    const grow = Math.min(1, 0.45 + Math.log10(m.level + 1) * 0.35);
-    const holder = new Group();
-    holder.position.set(x, 0.18, z);
-    if (m.kind === "solarArray") {
-      // More levels: more panels in the field, up to a full hex.
-      const n = Math.min(7, 1 + Math.floor(Math.log2(m.level + 1)));
-      const spots = [[0, 0], [1, 0], [-1, 0], [0.5, 0.87], [-0.5, 0.87], [0.5, -0.87], [-0.5, -0.87]];
-      for (let i = 0; i < n; i++) {
-        const [px = 0, pz = 0] = spots[i]!;
-        const p = new Mesh(new BoxGeometry(0.95 * grow, 0.06, 0.8 * grow), panel);
-        p.position.set(px * 1.05, 0.35, pz * 1.05);
-        p.rotation.x = -0.35;
-        const leg = new Mesh(new CylinderGeometry(0.04, 0.04, 0.35, 6), ivory);
-        leg.position.set(px * 1.05, 0.17, pz * 1.05);
-        holder.add(p, leg);
-      }
-    } else if (m.kind === "refinery") {
-      const h = 0.6 + grow * 1.4;
-      const body = new Mesh(new BoxGeometry(1.4 * grow + 0.4, h, 1.2 * grow + 0.4), navy);
-      body.position.y = h / 2;
-      const stack = new Mesh(new CylinderGeometry(0.22, 0.28, h + 0.8, 10), ivory);
-      stack.position.set(0.5 * grow, (h + 0.8) / 2, -0.3 * grow);
-      const band = new Mesh(new TorusGeometry(0.3, 0.05, 6, 16), trim);
-      band.rotation.x = Math.PI / 2;
-      band.position.set(stack.position.x, h * 0.7, stack.position.z);
-      const fire = new Mesh(new SphereGeometry(0.16, 10, 6), glow);
-      fire.position.set(stack.position.x, h + 0.85, stack.position.z);
-      holder.add(body, stack, band, fire);
-    } else {
-      // Drone hangar: a dome with a lit gate; heavy drones get a bigger, darker one.
-      const heavy = m.kind === "heavyDrone";
-      const dome = new Mesh(new SphereGeometry(0.6 + grow * 0.9, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), heavy ? navy : ivory);
-      const gate = new Mesh(new BoxGeometry(0.7, 0.45, 0.08), new MeshBasicMaterial({ color: AUREX.light }));
-      gate.position.set(0, 0.25, 0.6 + grow * 0.9);
-      holder.add(dome, gate);
-    }
-    g.add(holder);
-  }
-  return g;
-}
-
 /** One orbiting solar array: a small truss with two blue wings that grow with the level. */
 export function buildSolarWing(level: number): Group {
+  // Built flat, then turned so that the cells face +z: lookAt() then points them at the star.
   const g = new Group();
+  const inner = new Group();
+  inner.rotation.x = -Math.PI / 2;
+  g.add(inner);
   const size = 0.8 + Math.log10(level + 1) * 1.1;
   const panel = std(0x1b3a6b, { metalness: 0.6, roughness: 0.3, emissive: 0x0c2244, emissiveIntensity: 0.9 });
   const truss = new Mesh(new BoxGeometry(0.15, 0.15, size * 2.6), std(AUREX.ivory, { metalness: 0.3, roughness: 0.4 }));
-  g.add(truss);
+  inner.add(truss);
   for (const side of [-1, 1]) {
     const wing = new Mesh(new BoxGeometry(size * 0.9, 0.05, size), panel);
     wing.position.z = side * size * 0.8;
-    g.add(wing);
+    inner.add(wing);
     const frame = new Mesh(new BoxGeometry(size * 0.92, 0.07, 0.05), std(AUREX.gold, { metalness: 0.9, roughness: 0.25 }));
     frame.position.z = side * (size * 1.3);
-    g.add(frame);
+    inner.add(frame);
   }
   const hub = new Mesh(new SphereGeometry(0.22, 10, 6), std(AUREX.navy));
-  g.add(hub);
+  inner.add(hub);
   return g;
 }
 

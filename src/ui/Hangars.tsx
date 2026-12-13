@@ -1,5 +1,5 @@
 import {
-  canDeploy, canStay, deploy, parseBayKey, parseLocation, planetMiningAllowed, planetPosition, recall, setStay, type Bay, type GameState,
+  canDeploy, canStay, deploy, isHangar, parseBayKey, parseLocation, planetMiningAllowed, planetPosition, recall, setStay, type Bay, type GameState,
 } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -50,7 +50,7 @@ export function hangarName(key: string): string {
 
 const droneName = (bay: Bay) => t(rules.generators.find((g) => g.id === bay.kind)?.nameKey ?? bay.kind);
 
-const hangars = (state: GameState) => Object.entries(state.bays).filter(([k]) => parseBayKey(k)?.type === "hangar").sort(([a], [b]) => a.localeCompare(b));
+const hangars = (state: GameState) => Object.entries(state.bays).filter(([k, b]) => isHangar(rules, k, b)).sort(([a], [b]) => a.localeCompare(b));
 
 /** In a field's or planet's panel: send drones there, or call them back. */
 export function DeployPanel({ state, target }: { state: GameState; target: string }) {

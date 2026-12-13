@@ -7,12 +7,12 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { createRng, planetPosition, plots, terrainAt, visitorsPerSecond, type GameRules, type GameState, type StructureDef, type SystemDef, type TextureQuality } from "../../core";
+import { createRng, planetPosition, visitorsPerSecond, type GameRules, type GameState, type StructureDef, type SystemDef, type TextureQuality } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceMaps } from "../gfx/surfaceClient";
 import type { CloseTarget } from "../map/SolarSystemMap";
 import { SystemGeometry } from "../map/geometry";
 import {
-  asteroidGeometry, buildAccessGate, buildAurexShip, buildNexus, buildPlatform, buildSolarWing, buildDrone, buildTradeStation, cityLights, disposeTree, glowSprite, planetTexture,
+  asteroidGeometry, buildAccessGate, buildAurexShip, buildNexus, buildSolarWing, SolarArms, buildDrone, buildTradeStation, cityLights, disposeTree, glowSprite, planetTexture,
   type AurexShip, type NexusModel,
 } from "./models";
 
@@ -161,6 +161,12 @@ export class CloseScene {
     const away = Math.atan2(-this.sunDir.z, -this.sunDir.x);
     this.orbit.az = away + 0.38;
     this.orbit.el = Math.min(this.orbit.el, 0.06);
+    // In the ship's own view it shows its flank, nose a little towards the camera.
+    if (this.target.kind === "ship" && this.ship) {
+      const phi = this.orbit.az + 1.15;
+      this.ship.root.rotation.y = -phi;
+      this.droneHome.copy(this.shipHangar());
+    }
   }
 
   private buildCommon(): void {
@@ -207,7 +213,30 @@ export class CloseScene {
     ship.root.scale.setScalar(scale);
     ship.root.rotation.y = rotY;
     this.scene.add(ship.root);
+    // Solar panels on their arms, as many and as big as the ship really has.
+    ship.solar = new SolarArms(ship.mounts, this.shipPanels(this.opts.getState()));
+    ship.root.add(ship.solar.group);
+    this.solarKey = this.panelKey(this.opts.getState());
     this.ship = ship;
+  }
+
+  private solarKey = "";
+  private nexusPanels: Group[] = [];
+
+  private shipPanels(state: GameState | null): { slot: number; level: number }[] {
+    if (!state) return [];
+    return Object.entries(state.bays).flatMap(([k, b]) => (k.startsWith("ship:solar:") ? [{ slot: Number(k.split(":")[2]), level: b.level }] : []));
+  }
+
+  private panelKey(state: GameState | null): string {
+    return this.shipPanels(state).map((p) => `${p.slot}:${p.level}`).join(",");
+  }
+
+  /** Hangar door of the ship in scene coordinates (drones leave and return there). */
+  private shipHangar(): Vector3 {
+    if (!this.ship) return this.droneHome.clone();
+    this.ship.root.updateMatrixWorld();
+    return this.ship.hangar.clone().applyMatrix4(this.ship.root.matrixWorld);
   }
 
   /** Solar arrays of a base on their own orbit around it (they never take platform plots). */
@@ -224,21 +253,11 @@ export class CloseScene {
       w.position.set(Math.cos(a) * radius, Math.sin(a * 2) * radius * 0.08, Math.sin(a) * radius);
       w.rotation.y = -a;
       ring.add(w);
+      this.nexusPanels.push(w);
     });
     ring.rotation.x = 0.25;
     this.scene.add(ring);
     this.spin.push({ obj: ring, speed: 0.07, axis: "y" });
-  }
-
-  /** The build platform with its modules, where the player placed them. */
-  private addPlatform(state: GameState | null, at: Vector3, scale: number): void {
-    if (!state) return;
-    const keys = plots(state, this.opts.rules);
-    const sun = new Set(keys.filter((k) => terrainAt(state.systemSeed, k, this.opts.rules) === "sunward"));
-    const p = buildPlatform(state.platform.modules, keys, sun);
-    p.position.copy(at);
-    p.scale.setScalar(scale);
-    this.scene.add(p);
   }
 
   private addNexus(level: number): NexusModel {
@@ -262,16 +281,13 @@ export class CloseScene {
           this.orbit.max = 140;
           this.orbit.dist = 60;
         }
-        this.addSolarRing(state, "ship", new Vector3(), 9, 1.2);
-        // Without a Nexus the build platform hangs below the ship.
-        if ((state?.structures.nexus ?? 0) === 0) this.addPlatform(state, new Vector3(0, -5, 0), 0.8);
         this.addStationsInBackground(state);
         // The same scene as the map: what the ship is parked at is here too, on the side away from the star.
         const away = this.sunDir.clone().setY(0).normalize().negate();
         const at = state?.ship.at ?? "";
-        this.droneHome.set(0, -1.5, 0);
+        this.droneHome.copy(this.shipHangar());
         if (at.startsWith("field:")) {
-          this.addAsteroids(at.slice(6), away.clone().multiplyScalar(42));
+          this.addAsteroids(at.slice(6), away.clone().multiplyScalar(42), new Vector3());
           this.orbit.max = 90;
           this.orbit.dist = 34;
         } else if (at.startsWith("planet:")) {
@@ -292,7 +308,10 @@ export class CloseScene {
       case "field": {
         this.addAsteroids((this.target as { id: string }).id, new Vector3());
         const fieldId = (this.target as { id: string }).id;
-        if (state?.ship.at === `field:${fieldId}`) this.addShip(this.droneHome.clone(), 1, Math.atan2(this.sunDir.x, this.sunDir.z));
+        if (state?.ship.at === `field:${fieldId}`) {
+          this.addShip(this.droneHome.clone(), 1, Math.atan2(this.sunDir.x, this.sunDir.z));
+          this.droneHome.copy(this.shipHangar());
+        }
         else if (state?.storages[fieldId]) {
           // Storage station: navy crates on a gold frame, where the drones unload.
           const depot = new Group();
@@ -312,8 +331,7 @@ export class CloseScene {
       case "station": {
         if ((this.target as { id: string }).id === "nexus") {
           const nexus = this.addNexus(Math.max(1, state?.structures.nexus ?? 1));
-          // The build platform docks under the Nexus; its own solar arrays orbit it.
-          this.addPlatform(state, new Vector3(0, -25, 0), 1.8);
+          // Its own solar arrays orbit it.
           this.addSolarRing(state, "nexus", new Vector3(0, 6, 0), 26, 2.2);
           // Visitor ships come in to the docking arm and leave again.
           const vph = state ? visitorsPerSecond(state, this.opts.rules) * 3600 : 0;
@@ -380,7 +398,7 @@ export class CloseScene {
   }
 
   /** Rocks of an asteroid field around a centre; the bigger ones near it are where drones mine. */
-  private addAsteroids(fieldId: string, center: Vector3): void {
+  private addAsteroids(fieldId: string, center: Vector3, keepClear?: Vector3): void {
     const rng = createRng(this.opts.system.seed ^ hash(fieldId));
     for (let i = 0; i < 70; i++) {
       const a = rng() * Math.PI * 2;
@@ -391,6 +409,12 @@ export class CloseScene {
       const m = new Mesh(asteroidGeometry(i + 1, size, detail), new MeshStandardMaterial({ color: new Color().setHSL(0.07, 0.12, 0.42 + rng() * 0.15), roughness: 0.92, metalness: 0.05, vertexColors: true }));
       m.position.set(center.x + Math.cos(a) * d, center.y + (rng() - 0.5) * 8, center.z + Math.sin(a) * d);
       m.rotation.set(rng() * 3, rng() * 3, rng() * 3);
+      // No rock inside the ship or right in front of the camera.
+      if (keepClear && m.position.distanceTo(keepClear) < 16 + size) {
+        m.geometry.dispose();
+        (m.material as MeshStandardMaterial).dispose();
+        continue;
+      }
       this.scene.add(m);
       this.spin.push({ obj: m, speed: (rng() - 0.5) * 0.15, axis: "y" });
       if (size > 0.9 && d < 30) this.rocks.push(m.position.clone().add(new Vector3(0, size + 0.4, 0)));
@@ -475,15 +499,30 @@ export class CloseScene {
 
   // ---------- per frame ----------
 
+  private lastFrame = Date.now();
+
   private frame(now: number): void {
     const t = now / 1000;
     const state = this.opts.getState();
     for (const s of this.spin) s.obj.rotation[s.axis] = t * s.speed + (s.obj.userData.base ?? (s.obj.userData.base = s.obj.rotation[s.axis]));
     if (this.ship) {
-      this.ship.ring.rotation.x = t * 0.3;
+      this.ship.ring.rotation.y = t * 0.15;
+      // Panels always face the star; arms come in while the ship travels.
+      if (state && this.panelKey(state) !== this.solarKey) {
+        this.solarKey = this.panelKey(state);
+        this.ship.solar?.set(this.shipPanels(state));
+      }
+      this.ship.root.updateMatrixWorld();
+      this.ship.solar?.update(Math.min(0.1, (now - this.lastFrame) / 1000), this.sunDir, !state?.ship.travel);
       const blink = Math.floor(t * 1.5) % 2 === 0;
       this.ship.navLights.forEach((l, i) => (l.visible = i === 2 ? Math.floor(t * 2) % 3 === 0 : blink));
     }
+    // Nexus panels turn to the star as well.
+    for (const w of this.nexusPanels) {
+      w.updateMatrixWorld();
+      w.lookAt(new Vector3().setFromMatrixPosition(w.matrixWorld).add(this.sunDir));
+    }
+    this.lastFrame = now;
     this.updateDrones(state, t);
     this.updateShuttles(t);
     if (this.gateField) (this.gateField.material as MeshBasicMaterial).opacity = 0.14 + Math.sin(t * 2) * 0.06;

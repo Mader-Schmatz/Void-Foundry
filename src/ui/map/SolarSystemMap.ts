@@ -148,7 +148,18 @@ export class SolarSystemMap {
     }
     // Decoration must not swallow clicks meant for fields and planets below it
     // (the stage is interactive, so passive children would still be hit-tested).
-    for (const layer of [this.drones, this.shuttles, this.probe, this.probeRoute, this.accessPoint, this.storageMarks, this.ship, this.selection, this.belt]) layer.eventMode = "none";
+    for (const layer of [this.drones, this.shuttles, this.probe, this.probeRoute, this.accessPoint, this.storageMarks, this.selection, this.belt]) layer.eventMode = "none";
+    // A click on the ship opens its window; the camera follows it.
+    this.ship.eventMode = "static";
+    this.ship.cursor = "pointer";
+    this.ship.hitArea = { contains: (x: number, y: number) => x * x + y * y <= 16 * 16 };
+    this.ship.on("pointertap", (e: FederatedPointerEvent) => {
+      e.stopPropagation();
+      if (!this.drag?.moved) {
+        this.followObject("ship");
+        this.callbacks.onSelect("ship");
+      }
+    });
     this.nexus.eventMode = "none";
     this.nexus.on("pointertap", (e: FederatedPointerEvent) => {
       e.stopPropagation();

@@ -11,7 +11,7 @@ import { PlanetInfo } from "./PlanetInfo";
 import { ShipStatus, StationInfo, isStationSelection } from "./ShipPanels";
 import { SettingsModal } from "./SettingsModal";
 import { SkillTree } from "./SkillTree";
-import { PlatformWindow } from "./PlatformWindow";
+import { ShipWindow } from "./ShipWindow";
 import { NexusWindow } from "./NexusWindow";
 import { StatusBar } from "./StatusBar";
 import { StoryPopup } from "./StoryPopup";
@@ -58,6 +58,7 @@ export function App() {
         onSelect={(id) => {
           // A click on the Nexus opens its window instead of the small station panel.
           if (id === "station:nexus") useGame.getState().setNexusOpen(true);
+          else if (id === "ship") useGame.getState().setShipWindow("overview");
           else setSelected(id);
         }}
       />
@@ -86,7 +87,7 @@ export function App() {
             <div className="res">
               <span className="label">{t("resource.energy")}</span>
               <span className={`value ${r.energy.efficiency < 1 ? "warn" : ""}`}>
-                {t("energy.value", { supply: r.energy.supply, demand: r.energy.demand })}
+                {t("energy.value", { supply: formatNumber(r.energy.supply), demand: formatNumber(r.energy.demand) })}
               </span>
             </div>
           ) : null}
@@ -106,7 +107,7 @@ export function App() {
           <button onClick={() => toggle("build")} aria-pressed={panel === "build"}>
             {t("menu.build")}
           </button>
-          <button onClick={() => useGame.getState().setPlatformOpen(true)}>{t("platform.button")}</button>
+          <button onClick={() => useGame.getState().setShipWindow("overview")}>{t("ship.button")}</button>
           <button onClick={() => setSettingsOpen(true)} aria-label={t("settings.window")} title={t("settings.window")}>
             ⚙
           </button>
@@ -127,7 +128,7 @@ export function App() {
       {nexusOpen && <NexusWindow state={state} onClose={() => useGame.getState().setNexusOpen(false)} />}
 
       <SkillTree state={state} />
-      <PlatformWindow state={state} />
+      <ShipWindow state={state} />
       <StoryPopup state={state} system={system} />
       {settingsOpen && <SettingsModal state={state} onClose={() => setSettingsOpen(false)} />}
 
