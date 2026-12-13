@@ -36,7 +36,13 @@ const hangars = (state: GameState, base?: BaseId) =>
 export function reachableTargets(state: GameState, base: BaseId): string[] {
   const home = homeOf(state, base);
   if (!home) return [];
-  const fields = droneRange(state, rules) > 0 ? fieldRing(rules).map(fieldLocation).filter((f) => f !== home && inReach(state, rules, base, f)) : [];
+  const fields =
+    droneRange(state, rules) > 0
+      ? fieldRing(rules)
+          .filter((id) => state.fields.scouted.includes(id))
+          .map(fieldLocation)
+          .filter((f) => f !== home && inReach(state, rules, base, f))
+      : [];
   return [home, ...fields];
 }
 

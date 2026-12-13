@@ -84,6 +84,18 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 - [x] Schiffsfenster (Klick aufs Schiff): Hülle, Abwehr, Module (gewöhnlich/selten/episch), Stationsladen, reisende Händler (warten), Trümmerzone Epsilon (gefährlich, Bonus bei halber Hülle)
 - [x] Save v15 (Plattform und Hangars wandern in den Innenraum, Rest ins Depot)
 
+## Runde 10: Drohnen, Solarflügel (2026-12-13)
+- [x] Drohnen wieder sichtbar; Solarflügel im ISS-Stil, weiter vom Rumpf, folgen der Sonne auf zwei Achsen; feste Länge, je Stufe eine Decke mehr
+
+## Runde 11: Raumstationen, Handelsstation, Abbau vor Ort (2026-12-13)
+- [x] Nexus wird zur Raumstation an Feld/Planet (max. 1 je Ort): 5 Innenraum-Slots, 4 Solarflügel, 4 Containerbuchten, erster einfacher Container gratis
+- [x] Drohnen liefern ans Schiff, wenn es da ist (Überlauf ins Stationslager), sonst ins Lager; Lager voll -> Drohnen pausieren
+- [x] Schiff nimmt bei Ankunft das Lager bis zur Frachtgrenze mit; Fracht 5.000 je Ressource × 1,5 je Frachtraum-Stufe
+- [x] Stationen: erste gratis, dann 4.000 Metall + 1.000 Credits × 3; Limit 1 + Stationsbau I–III
+- [x] Handelsstation (Metall + Kristalle) platzierbar, alle Dienste, Umzug 500 Credits, Ortspreise
+- [x] Abbau nur vor Ort, Drohnenreichweite I/II nach Gürtel-Nachbarn; globale Zuweisung nur noch Übersicht
+- [x] Save v16 (Nexus -> Station am nächsten Feld, Lager zusammengelegt, nichts geht verloren)
+
 ## Offene Punkte
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).

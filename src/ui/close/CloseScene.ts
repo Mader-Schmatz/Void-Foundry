@@ -321,9 +321,8 @@ export class CloseScene {
         if (state && fieldStation) {
           // The space station of this field: drones bring the ore to its containers while the ship is away.
           const side = new Vector3(this.sunDir.z, 0, -this.sunDir.x).normalize();
-          const model = this.addSpaceStation(state, fieldStation.id, this.droneHome.clone().add(side.multiplyScalar(34)).add(new Vector3(0, 8, 0)), 0.55);
+          const model = this.addSpaceStation(state, fieldStation.id, side.multiplyScalar(58).add(new Vector3(0, 10, 0)), 0.5);
           if (state.ship.at !== `field:${fieldId}`) this.droneHome.copy(this.portOf(model));
-          this.orbit.max = 110;
         } else if (state?.storages[fieldId]) {
           // Storage station: navy crates on a gold frame, where the drones unload.
           const depot = new Group();
@@ -337,7 +336,7 @@ export class CloseScene {
           depot.position.copy(this.droneHome).add(new Vector3(this.sunDir.z * 10, 0, -this.sunDir.x * 10));
           this.scene.add(depot);
         }
-        this.orbit = { az: 0.6, el: 0.4, dist: 40, min: 12, max: 80 };
+        this.orbit = fieldStation ? { az: 0.6, el: 0.4, dist: 80, min: 12, max: 130 } : { az: 0.6, el: 0.4, dist: 40, min: 12, max: 80 };
         break;
       }
       case "station": {
@@ -350,7 +349,7 @@ export class CloseScene {
           if (!state.ship.travel && state.ship.at === place) this.addShip(port.clone().add(new Vector3(4, -1.6, 0)), 1, Math.PI / 2);
           // Its field or planet beside it; the station's drones fly there from the docking port.
           this.droneHome.copy(port);
-          if (place?.startsWith("field:")) this.addAsteroids(place.slice(6), away.clone().multiplyScalar(70), new Vector3());
+          if (place?.startsWith("field:")) this.addAsteroids(place.slice(6), away.clone().multiplyScalar(95), new Vector3(), 50);
           else if (place?.startsWith("planet:")) {
             const def = this.opts.system.planets.find((x) => x.id === place.slice(7));
             if (def) this.addPlanet(def, away.clone().multiplyScalar(90).add(new Vector3(0, -8, 0)), 30);
@@ -406,7 +405,7 @@ export class CloseScene {
   }
 
   /** Rocks of an asteroid field around a centre; the bigger ones near it are where drones mine. */
-  private addAsteroids(fieldId: string, center: Vector3, keepClear?: Vector3): void {
+  private addAsteroids(fieldId: string, center: Vector3, keepClear?: Vector3, clearRadius = 26): void {
     const rng = createRng(this.opts.system.seed ^ hash(fieldId));
     for (let i = 0; i < 70; i++) {
       const a = rng() * Math.PI * 2;
@@ -418,7 +417,7 @@ export class CloseScene {
       m.position.set(center.x + Math.cos(a) * d, center.y + (rng() - 0.5) * 8, center.z + Math.sin(a) * d);
       m.rotation.set(rng() * 3, rng() * 3, rng() * 3);
       // No rock inside the ship or right in front of the camera.
-      if (keepClear && m.position.distanceTo(keepClear) < 26 + size) {
+      if (keepClear && m.position.distanceTo(keepClear) < clearRadius + size) {
         m.geometry.dispose();
         (m.material as MeshStandardMaterial).dispose();
         continue;

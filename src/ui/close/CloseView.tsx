@@ -15,7 +15,7 @@ function title(target: CloseTarget, system: SystemDef): string {
     case "field":
       return t(rules.fields.find((f) => f.id === target.id)?.nameKey ?? target.id);
     case "station":
-      return t(rules.structures.find((s) => s.id === target.id)?.nameKey ?? target.id);
+      return target.id === "trade" ? t("trade.title") : t("station.short", { n: target.id.slice(1) });
     case "planet":
       return system.planets.find((p) => p.id === target.id)?.name ?? target.id;
   }
