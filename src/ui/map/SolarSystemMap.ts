@@ -92,6 +92,7 @@ export class SolarSystemMap {
   private qualityGen = 0;
   private pendingQuality: TextureQuality | null = null;
   private wheelPastMax = 0;
+  private follow: { id: string; last: { x: number; y: number } | null } | null = null;
   private cleanups: (() => void)[] = [];
 
   constructor(
@@ -132,12 +133,13 @@ export class SolarSystemMap {
     // Start with the inner system and the belt in view, slightly towards the ship.
     const { width, height } = this.app.screen;
     this.cam.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(width, height) / (2.15 * this.system.belt.outer)));
-    this.cam.x = this.system.start.x * 0.25;
-    this.cam.y = this.system.start.y * 0.25;
+    const startAt = this.geo.nexusPosition(Date.now());
+    this.cam.x = startAt.x * 0.25;
+    this.cam.y = startAt.y * 0.25;
     const st = this.getState();
     if (st && st.ship.at === "access:aurex" && st.fields.scouted.length === 0) {
       // Fresh arrival at the system edge: frame the ship, the first fields and the star.
-      const pts = [this.geo.shipPosition(st, Date.now()).pos, { x: 0, y: 0 }, ...this.fields.filter((f) => f.survey && f.survey.amount <= 60).map((f) => this.geo.fieldPosition(f))];
+      const pts = [this.geo.shipPosition(st, Date.now()).pos, { x: 0, y: 0 }, ...this.fields.filter((f) => f.survey && f.survey.amount <= 60).map((f) => this.geo.fieldPosition(f, Date.now()))];
       const minX = Math.min(...pts.map((q) => q.x)), maxX = Math.max(...pts.map((q) => q.x));
       const minY = Math.min(...pts.map((q) => q.y)), maxY = Math.max(...pts.map((q) => q.y));
       this.cam.x = (minX + maxX) / 2;
@@ -150,7 +152,10 @@ export class SolarSystemMap {
     this.nexus.eventMode = "none";
     this.nexus.on("pointertap", (e: FederatedPointerEvent) => {
       e.stopPropagation();
-      if (!this.drag?.moved) this.callbacks.onSelect("station:nexus");
+      if (!this.drag?.moved) {
+        this.followObject("station:nexus");
+        this.callbacks.onSelect("station:nexus");
+      }
     });
     this.setupInput();
     this.setupThrottling();
@@ -160,6 +165,26 @@ export class SolarSystemMap {
 
   select(planetId: string | null): void {
     this.selectedId = planetId;
+    this.followObject(planetId);
+  }
+
+  /** The camera keeps a selected object where it is on screen while it moves along its orbit. */
+  followObject(id: string | null): void {
+    if (id === (this.follow?.id ?? null)) return;
+    this.follow = id ? { id, last: null } : null;
+  }
+
+  private updateFollow(now: number): void {
+    if (!this.follow) return;
+    const p = this.geo.objectPosition(this.follow.id, this.getState(), now);
+    if (!p) return;
+    const last = this.follow.last;
+    // While the player drags, the drag owns the camera.
+    if (last && !this.drag) {
+      this.cam.x += p.x - last.x;
+      this.cam.y += p.y - last.y;
+    }
+    this.follow.last = p;
   }
 
   /** Frame rate from the settings (15-120). */
@@ -392,8 +417,7 @@ export class SolarSystemMap {
   }
 
   private fieldPosition(def: FieldDef, now: number): { x: number; y: number } {
-    void now;
-    return this.geo.fieldPosition(def);
+    return this.geo.fieldPosition(def, now);
   }
 
   private buildFields(): void {
@@ -464,10 +488,10 @@ export class SolarSystemMap {
       if (dest === "hold") from = this.geo.shipPosition(state, now).pos;
       else if (dest === "nexus") {
         const def = this.structures.find((d) => d.id === "nexus");
-        from = def && this.geo.stationSite(def);
+        from = def && this.geo.stationSite(def, now);
       } else {
         const f = this.fields.find((x) => x.id === dest.field);
-        from = f && this.geo.storagePosition(f);
+        from = f && this.geo.storagePosition(f, now);
       }
       if (!from) continue;
       routes.push({ from, to, n: bay.level });
@@ -595,8 +619,8 @@ export class SolarSystemMap {
   }
 
   /** Space sites in the order stations claim them. */
-  private stationSite(def: StructureDef): { x: number; y: number } | undefined {
-    return this.geo.stationSite(def);
+  private stationSite(def: StructureDef, now = Date.now()): { x: number; y: number } | undefined {
+    return this.geo.stationSite(def, now);
   }
 
   private updateStations(state: GameState | null, now: number, z: number): void {
@@ -606,7 +630,15 @@ export class SolarSystemMap {
       this.stationKey = key;
       this.rebuildStations(state);
     }
+    // Stations turn with the belt: move them every frame.
+    const nexusAt = this.geo.nexusPosition(now);
+    this.nexus.position.set(nexusAt.x, nexusAt.y);
+    const arm = this.nexus.children[1];
+    if (arm) arm.rotation = Math.atan2(-nexusAt.y, -nexusAt.x);
     for (const c of this.stations.children) {
+      const def = this.structures.find((d) => d.id === c.label);
+      const site = def && this.stationSite(def, now);
+      if (site) c.position.set(site.x, site.y);
       const label = c.children[2];
       if (label) {
         label.scale.set(1 / z);
@@ -620,10 +652,10 @@ export class SolarSystemMap {
     // Cargo shuttles between Nexus and each trade station.
     for (const c of this.shuttles.children) c.visible = false;
     let i = 0;
-    const { x: sx, y: sy } = this.system.start;
+    const { x: sx, y: sy } = nexusAt;
     for (const def of this.structures) {
       const level = state.structures[def.id] ?? 0;
-      const site = this.stationSite(def);
+      const site = this.stationSite(def, now);
       if (level === 0 || !site || def.effect.kind !== "trade") continue;
       const n = Math.min(level, 4);
       for (let k = 0; k < n; k++) {
@@ -648,7 +680,7 @@ export class SolarSystemMap {
     if (vph > 0) {
       const n = Math.min(6, Math.max(1, Math.round(vph / 4)));
       for (let k = 0; k < n; k++) {
-        const angle = this.geo.startAngle + (k * 2.399) % (Math.PI * 2);
+        const angle = Math.atan2(sy, sx) + (k * 2.399) % (Math.PI * 2);
         const far = { x: sx + Math.cos(angle) * 900, y: sy + Math.sin(angle) * 900 };
         const phase = (now / 1000 / 90 + k / n) % 1;
         // 0..0.4 approach, 0.4..0.6 docked, 0.6..1 leave.
@@ -672,7 +704,6 @@ export class SolarSystemMap {
   private rebuildStations(state: GameState): void {
     this.nexus.removeChildren().forEach((c) => c.destroy());
     this.stations.removeChildren().forEach((c) => c.destroy());
-    this.nexus.position.set(this.system.start.x, this.system.start.y);
 
     const nexusDef = this.structures.find((d) => d.site === "ship");
     const nexusLevel = nexusDef ? (state.structures[nexusDef.id] ?? 0) : 0;
@@ -680,7 +711,7 @@ export class SolarSystemMap {
       // A station of its own, clearly bigger than the ship: hub, habitat rings per level,
       // solar wings and a docking arm towards the star.
       const g = new Graphics();
-      const toStar = Math.atan2(-this.system.start.y, -this.system.start.x);
+      const toStar = 0; // set per frame in updateStations
       for (let l = 0; l < nexusLevel; l++) {
         const r = 16 + l * 6;
         g.circle(0, 0, r).stroke({ width: 2.4, color: l % 2 ? 0xece8df : 0xc9a24a, alpha: 0.85 - l * 0.08 });
@@ -709,6 +740,7 @@ export class SolarSystemMap {
       const site = this.stationSite(def);
       if (level === 0 || !site) continue;
       const c = new Container();
+      c.label = def.id;
       c.position.set(site.x, site.y);
       const crystal = def.effect.kind === "trade" && def.effect.resource === "crystals";
       const color = crystal ? 0x9fe3e0 : 0xd9c38a;
@@ -742,7 +774,7 @@ export class SolarSystemMap {
     glow.blendMode = "add";
     const hull = new Graphics().poly([10, 0, -7, -6, -4, 0, -7, 6]).fill(0xece8df).stroke({ width: 1.2, color: 0xc9a24a }).rect(-3, -0.8, 9, 1.6).fill(0x15203a);
     ship.addChild(glow, hull);
-    ship.position.set(this.system.start.x, this.system.start.y);
+    ship.position.set(this.system.start.x, this.system.start.y); // moved every frame
     this.ship = ship;
     this.world.addChild(this.storageMarks, ship);
   }
@@ -755,17 +787,26 @@ export class SolarSystemMap {
     this.ship.scale.set(Math.max(1, 1.4 / z));
     // Storage stations at the fields: small crates, redrawn only when they change.
     const key = Object.entries(state.storages).map(([f, st]) => `${f}:${st.simple?.level ?? 0}:${st.complex?.level ?? 0}`).join("|");
-    if (key === this.storageKey) return;
-    this.storageKey = key;
+    if (key !== this.storageKey) {
+      this.storageKey = key;
+      this.rebuildStorageMarks(state);
+    }
+    for (const g of this.storageMarks.children) {
+      const def = this.fields.find((f) => f.id === g.label);
+      const p = def && this.geo.storagePosition(def, now);
+      if (p) g.position.set(p.x, p.y);
+    }
+  }
+
+  private rebuildStorageMarks(state: GameState): void {
     this.storageMarks.removeChildren().forEach((c) => c.destroy());
     for (const [fieldId, st] of Object.entries(state.storages)) {
       const def = this.fields.find((f) => f.id === fieldId);
       if (!def) continue;
-      const p = this.geo.storagePosition(def);
       const g = new Graphics();
+      g.label = fieldId;
       if (st.simple) g.rect(-5, -5, 10, 10).fill(0x15203a).stroke({ width: 1.5, color: 0xc9a24a });
       if (st.complex) g.rect(4, -8, 16, 16).fill(0x15203a).stroke({ width: 1.5, color: 0xf0d58a }).rect(8, -4, 8, 8).stroke({ width: 1, color: 0xc9a24a });
-      g.position.set(p.x, p.y);
       this.storageMarks.addChild(g);
     }
   }
@@ -775,6 +816,7 @@ export class SolarSystemMap {
   private frame(): void {
     const now = Date.now();
     const { width, height } = this.app.screen;
+    this.updateFollow(now);
     const z = this.cam.zoom;
     this.world.scale.set(z);
     this.world.position.set(width / 2 - this.cam.x * z, height / 2 - this.cam.y * z);
@@ -880,7 +922,7 @@ export class SolarSystemMap {
       if (state?.fields.scouted.includes(f.id)) candidates.push({ target: { kind: "field", id: f.id }, ...this.fieldPosition(f, now), r: 45 });
     }
     for (const d of this.structures) {
-      const site = this.stationSite(d);
+      const site = this.stationSite(d, now);
       if (site && (state?.structures[d.id] ?? 0) > 0) candidates.push({ target: { kind: "station", id: d.id }, ...site, r: 30 });
     }
     for (const p of this.system.planets) candidates.push({ target: { kind: "planet", id: p.id }, ...planetPosition(p, now), r: p.radius + 30 });

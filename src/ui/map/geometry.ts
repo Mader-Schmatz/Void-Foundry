@@ -1,4 +1,4 @@
-import { parseLocation, planetPosition, travelProgress, type FieldDef, type GameState, type ShipLocation, type StructureDef, type SystemDef } from "../../core";
+import { onBelt, parseLocation, planetPosition, travelProgress, type FieldDef, type GameState, type ShipLocation, type StructureDef, type SystemDef } from "../../core";
 
 export interface Point {
   x: number;
@@ -21,26 +21,33 @@ export class SystemGeometry {
     return (this.system.belt.inner + this.system.belt.outer) / 2;
   }
 
-  /** Fields are fixed zones of the belt (the rocks drift through them). */
-  fieldPosition(def: FieldDef): Point {
+  /** Fields are zones of the belt and turn with it. */
+  fieldPosition(def: FieldDef, now: number): Point {
     const a = this.startAngle + def.angleOffset;
     const d = this.fieldRadius();
-    return { x: Math.cos(a) * d, y: Math.sin(a) * d };
+    return onBelt(this.system, { x: Math.cos(a) * d, y: Math.sin(a) * d }, now);
   }
 
-  /** Space sites in the order stations claim them. */
-  stationSite(def: StructureDef): Point | undefined {
+  /** Space sites in the order stations claim them; they turn with the belt as well. */
+  stationSite(def: StructureDef, now: number): Point | undefined {
     // The Nexus stands where the ship arrived.
-    if (def.site === "ship") return this.system.start;
+    if (def.site === "ship") return onBelt(this.system, this.system.start, now);
     const spaceDefs = this.structures.filter((s) => s.site === "space");
-    return this.system.spaceSites[spaceDefs.indexOf(def)];
+    const site = this.system.spaceSites[spaceDefs.indexOf(def)];
+    return site && onBelt(this.system, site, now);
+  }
+
+  /** Where the Nexus is now. */
+  nexusPosition(now: number): Point {
+    return onBelt(this.system, this.system.start, now);
   }
 
   /** Where a storage station of a field floats: a bit inwards from the field. */
-  storagePosition(def: FieldDef): Point {
-    const p = this.fieldPosition(def);
+  storagePosition(def: FieldDef, now: number): Point {
     const a = this.startAngle + def.angleOffset;
-    return { x: p.x - Math.cos(a) * 46 + Math.sin(a) * 18, y: p.y - Math.sin(a) * 46 - Math.cos(a) * 18 };
+    const d = this.fieldRadius();
+    const p = { x: Math.cos(a) * d, y: Math.sin(a) * d };
+    return onBelt(this.system, { x: p.x - Math.cos(a) * 46 + Math.sin(a) * 18, y: p.y - Math.sin(a) * 46 - Math.cos(a) * 18 }, now);
   }
 
   /** Parking spot of the ship at a location (next to it, not on top). */
@@ -50,9 +57,10 @@ export class SystemGeometry {
     if (p.kind === "field") {
       const def = this.fields.find((f) => f.id === p.id);
       if (!def) return undefined;
-      const f = this.fieldPosition(def);
-      const a = this.startAngle + def.angleOffset;
-      return { x: f.x - Math.cos(a) * 30, y: f.y - Math.sin(a) * 30 };
+      // Parked on the sunward side of the field.
+      const f = this.fieldPosition(def, now);
+      const len = Math.hypot(f.x, f.y) || 1;
+      return { x: f.x - (f.x / len) * 30, y: f.y - (f.y / len) * 30 };
     }
     if (p.kind === "access") {
       // Parked a little inwards from the gate.
@@ -69,7 +77,7 @@ export class SystemGeometry {
       return { x: c.x - (c.x / len) * off, y: c.y - (c.y / len) * off };
     }
     const def = this.structures.find((s) => s.id === p.id);
-    const site = def && this.stationSite(def);
+    const site = def && this.stationSite(def, now);
     if (!site) return undefined;
     // Docking port of the Nexus: at the end of its arm, towards the star.
     if (def.site === "ship") {
@@ -83,14 +91,41 @@ export class SystemGeometry {
   shipPosition(state: GameState, now: number): { pos: Point; heading: number } {
     const tr = state.ship.travel;
     if (!tr) {
-      const pos = (state.ship.at && this.locationPosition(state.ship.at, now)) || this.system.start;
+      const pos = (state.ship.at && this.locationPosition(state.ship.at, now)) || this.nexusPosition(now);
       return { pos, heading: Math.atan2(-pos.y, -pos.x) };
     }
-    const a = this.locationPosition(tr.from, now) ?? this.system.start;
-    const b = this.locationPosition(tr.to, now) ?? this.system.start;
+    // The flight time was fixed at departure; on the way the ship steers towards where its target is now,
+    // and the start point drifts along with the place it left, so the line stays smooth.
+    const a = this.locationPosition(tr.from, now) ?? this.nexusPosition(now);
+    const b = this.locationPosition(tr.to, now) ?? this.nexusPosition(now);
     const t = travelProgress(state, now) ?? 1;
     const k = t * t * (3 - 2 * t);
     return { pos: { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }, heading: Math.atan2(b.y - a.y, b.x - a.x) };
+  }
+
+  /** Position of a selectable object by its map id (planet id, field:x, station:x, ship), for the camera to follow. */
+  objectPosition(id: string, state: GameState | null, now: number): Point | undefined {
+    if (id === "ship") return state ? this.shipPosition(state, now).pos : undefined;
+    if (id.includes(":")) return this.anchorPosition(id as ShipLocation, now);
+    const planet = this.system.planets.find((p) => p.id === id);
+    return planet && planetPosition(planet, now);
+  }
+
+  /** Centre of a location (not the ship's parking spot next to it). */
+  anchorPosition(loc: ShipLocation, now: number): Point | undefined {
+    const p = parseLocation(loc);
+    if (!p) return undefined;
+    if (p.kind === "field") {
+      const def = this.fields.find((f) => f.id === p.id);
+      return def && this.fieldPosition(def, now);
+    }
+    if (p.kind === "access") return this.system.accessPoint;
+    if (p.kind === "planet") {
+      const def = this.system.planets.find((x) => x.id === p.id);
+      return def && planetPosition(def, now);
+    }
+    const def = this.structures.find((s) => s.id === p.id);
+    return def && this.stationSite(def, now);
   }
 
   distance(state: GameState, to: ShipLocation, now: number): number {

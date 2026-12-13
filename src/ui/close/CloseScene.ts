@@ -7,9 +7,10 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { createRng, plots, terrainAt, visitorsPerSecond, type GameRules, type GameState, type StructureDef, type SystemDef, type TextureQuality } from "../../core";
+import { createRng, planetPosition, plots, terrainAt, visitorsPerSecond, type GameRules, type GameState, type StructureDef, type SystemDef, type TextureQuality } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceMaps } from "../gfx/surfaceClient";
 import type { CloseTarget } from "../map/SolarSystemMap";
+import { SystemGeometry } from "../map/geometry";
 import {
   asteroidGeometry, buildAccessGate, buildAurexShip, buildNexus, buildPlatform, buildSolarWing, buildDrone, buildTradeStation, cityLights, disposeTree, glowSprite, planetTexture,
   type AurexShip, type NexusModel,
@@ -66,6 +67,9 @@ export class CloseScene {
   private q: (typeof QUALITY)[TextureQuality];
   private disposed = false;
   private composer: EffectComposer | null = null;
+  /** Direction to the star, from where the target really is on the map: light, glow and solar panels all use it. */
+  private sunDir = new Vector3(-1, 0.25, 0.4).normalize();
+  private sunDistance = 400;
 
   constructor(
     private host: HTMLElement,
@@ -79,8 +83,10 @@ export class CloseScene {
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     host.appendChild(this.renderer.domElement);
+    this.placeSun();
     this.buildCommon();
     this.buildTarget();
+    this.faceSun();
     if (opts.quality !== "low") {
       // Soft glow on engines, lights and lava. Only for medium/high: it costs GPU time.
       this.composer = new EffectComposer(this.renderer);
@@ -117,6 +123,46 @@ export class CloseScene {
 
   // ---------- scene ----------
 
+  /** Map position of what is shown (x/y on the map are x/z here), and from it the direction to the star. */
+  private placeSun(): void {
+    const state = this.opts.getState();
+    const geo = new SystemGeometry(this.opts.system, this.opts.rules.fields, this.opts.structures);
+    const now = Date.now();
+    let p: { x: number; y: number } | undefined;
+    switch (this.target.kind) {
+      case "ship":
+        p = state ? geo.shipPosition(state, now).pos : undefined;
+        break;
+      case "field":
+        p = geo.anchorPosition(`field:${this.target.id}`, now);
+        break;
+      case "station":
+        p = geo.anchorPosition(`station:${this.target.id}`, now);
+        break;
+      case "planet": {
+        const id = this.target.id;
+        const def = this.opts.system.planets.find((x) => x.id === id);
+        p = def && planetPosition(def, now);
+        break;
+      }
+      case "access":
+        p = this.opts.system.accessPoint;
+        break;
+    }
+    if (!p) return;
+    const len = Math.hypot(p.x, p.y) || 1;
+    this.sunDistance = len;
+    // Slightly above the orbital plane, so the star is not hidden behind the scene.
+    this.sunDir.set(-p.x / len, 0.18, -p.y / len).normalize();
+  }
+
+  /** Start the camera so that the star is in the picture, a little to the side of the object. */
+  private faceSun(): void {
+    const away = Math.atan2(-this.sunDir.z, -this.sunDir.x);
+    this.orbit.az = away + 0.38;
+    this.orbit.el = Math.min(this.orbit.el, 0.06);
+  }
+
   private buildCommon(): void {
     // Star background on a far sphere.
     const rng = createRng(this.opts.system.seed ^ 0x3d3d);
@@ -137,17 +183,22 @@ export class CloseScene {
 
     // The star as a distant glow and the main light.
     const { star } = this.opts.system;
-    const sunDir = new Vector3(-1, 0.25, 0.4).normalize();
-    const sun = new DirectionalLight(new Color(star.color), 2.6);
+    // The same star as on the map, in the direction where it really is; closer means bigger and brighter.
+    const sunDir = this.sunDir;
+    const near = Math.min(2, Math.max(0.5, 420 / this.sunDistance));
+    const sun = new DirectionalLight(new Color(star.color), 2.4 + near * 0.6);
     sun.position.copy(sunDir.clone().multiplyScalar(100));
-    this.scene.add(sun, new AmbientLight(0x8090c0, 0.6), new HemisphereLight(0xbfd0ff, 0x201810, 0.5));
-    const glow = glowSprite(star.glow, 260, 0.9);
+    // Little fill light: the lit side must clearly face the visible star.
+    this.scene.add(sun, new AmbientLight(0x8090c0, 0.32), new HemisphereLight(0xbfd0ff, 0x201810, 0.3));
+    const glow = glowSprite(star.glow, 300 * near, 0.95);
     glow.position.copy(sunDir.clone().multiplyScalar(1500));
-    const core = glowSprite(star.color, 80, 1);
+    const core = glowSprite(star.color, 110 * near, 1);
     core.position.copy(glow.position);
-    this.scene.add(glow, core);
-    // Drones and shuttles come from the ship, which sits away from the sun.
-    this.droneHome.copy(sunDir.clone().multiplyScalar(-70).add(new Vector3(0, 8, -15)));
+    const white = glowSprite(0xffffff, 40 * near, 1);
+    white.position.copy(glow.position);
+    this.scene.add(glow, core, white);
+    // Drones unload on the sunward side of a field, where the ship parks (as on the map).
+    this.droneHome.copy(sunDir.clone().setY(0).normalize().multiplyScalar(42).add(new Vector3(0, 4, 0)));
   }
 
   private addShip(at: Vector3, scale: number, rotY: number): void {
@@ -215,29 +266,33 @@ export class CloseScene {
         // Without a Nexus the build platform hangs below the ship.
         if ((state?.structures.nexus ?? 0) === 0) this.addPlatform(state, new Vector3(0, -5, 0), 0.8);
         this.addStationsInBackground(state);
-        // Drones leave towards the active field and come back.
-        this.rocks = [new Vector3(80, -5, 60)];
+        // The same scene as the map: what the ship is parked at is here too, on the side away from the star.
+        const away = this.sunDir.clone().setY(0).normalize().negate();
+        const at = state?.ship.at ?? "";
         this.droneHome.set(0, -1.5, 0);
+        if (at.startsWith("field:")) {
+          this.addAsteroids(at.slice(6), away.clone().multiplyScalar(42));
+          this.orbit.max = 90;
+          this.orbit.dist = 34;
+        } else if (at.startsWith("planet:")) {
+          const def = this.opts.system.planets.find((x) => x.id === at.slice(7));
+          if (def) this.addPlanet(def, away.clone().multiplyScalar(62).add(new Vector3(0, -6, 0)), 22);
+          this.orbit.max = 120;
+        } else if (at === "access:aurex") {
+          const gate = buildAccessGate();
+          gate.root.position.copy(away.clone().multiplyScalar(40));
+          gate.root.lookAt(new Vector3());
+          this.scene.add(gate.root);
+          this.gateField = gate.field;
+        }
+        // Drones fly to the rocks they work on; away from a field they leave towards it.
+        if (this.rocks.length === 0) this.rocks = [away.clone().multiplyScalar(120).add(new Vector3(0, -5, 30))];
         break;
       }
       case "field": {
-        const rng = createRng(this.opts.system.seed ^ hash(this.target.id));
-        for (let i = 0; i < 70; i++) {
-          const a = rng() * Math.PI * 2;
-          const d = 4 + Math.sqrt(rng()) * 40;
-          const size = rng() < 0.08 ? 2.5 + rng() * 3 : 0.4 + rng() * 1.4;
-          // Big rocks get the full detail, small ones less: they are tiny on screen anyway.
-          const detail = size > 2 ? this.q.asteroidDetail : Math.max(2, this.q.asteroidDetail - 2);
-          const m = new Mesh(asteroidGeometry(i + 1, size, detail), new MeshStandardMaterial({ color: new Color().setHSL(0.07, 0.12, 0.42 + rng() * 0.15), roughness: 0.92, metalness: 0.05, vertexColors: true }));
-          m.position.set(Math.cos(a) * d, (rng() - 0.5) * 8, Math.sin(a) * d);
-          m.rotation.set(rng() * 3, rng() * 3, rng() * 3);
-          this.scene.add(m);
-          this.spin.push({ obj: m, speed: (rng() - 0.5) * 0.15, axis: "y" });
-          if (size > 0.9 && d < 30) this.rocks.push(m.position.clone().add(new Vector3(0, size + 0.4, 0)));
-        }
-        this.scene.add(dust(rng, 1500, 60));
+        this.addAsteroids((this.target as { id: string }).id, new Vector3());
         const fieldId = (this.target as { id: string }).id;
-        if (state?.ship.at === `field:${fieldId}`) this.addShip(this.droneHome.clone().multiplyScalar(1.4), 1, 0.9);
+        if (state?.ship.at === `field:${fieldId}`) this.addShip(this.droneHome.clone(), 1, Math.atan2(this.sunDir.x, this.sunDir.z));
         else if (state?.storages[fieldId]) {
           // Storage station: navy crates on a gold frame, where the drones unload.
           const depot = new Group();
@@ -248,7 +303,7 @@ export class CloseScene {
             crate.position.set((i % 2) * 2.6 - 1.3, 1.3, Math.floor(i / 2) * 2.6 - 1.3);
             depot.add(crate);
           }
-          depot.position.copy(this.droneHome);
+          depot.position.copy(this.droneHome).add(new Vector3(this.sunDir.z * 10, 0, -this.sunDir.x * 10));
           this.scene.add(depot);
         }
         this.orbit = { az: 0.6, el: 0.4, dist: 40, min: 12, max: 80 };
@@ -303,33 +358,8 @@ export class CloseScene {
       case "planet": {
         const def = this.opts.system.planets.find((p) => p.id === (this.target as { id: string }).id);
         if (!def) break;
-        const R = 14;
-        const material = new MeshStandardMaterial({ map: planetTexture(def.kind, def.color, this.opts.system.seed + def.orbitRadius), roughness: 0.85, metalness: 0 });
-        const planet = new Mesh(new SphereGeometry(R, this.q.sphereSegments, this.q.sphereSegments / 2), material);
-        if (this.q.globe > 0) void this.detailGlobe(material, def);
-        this.scene.add(planet);
-        this.spin.push({ obj: planet, speed: 0.02, axis: "y" });
-        this.scene.add(atmosphere(R, def.kind === "lava" ? 0xff7a3a : def.kind === "gas" ? def.color : def.kind === "ice" ? 0xcfe6ff : 0x6fb0ff));
-        const colony = state?.planets[def.id];
-        if (colony && colony.outpost > 0) planet.add(cityLights(R, colony.outpost, def.orbitRadius));
-        if (colony?.tradePost) {
-          const post = buildTradeStation(false);
-          post.scale.setScalar(0.35);
-          const holder = new Group();
-          post.position.set(R + 6, 1, 0);
-          holder.add(post);
-          this.scene.add(holder);
-          this.spin.push({ obj: holder, speed: 0.12, axis: "y" });
-        }
-        for (let m = 0; m < def.moons; m++) {
-          const holder = new Group();
-          const moon = new Mesh(new SphereGeometry(1 + m * 0.4, 24, 12), new MeshStandardMaterial({ color: 0x9a978f, roughness: 1 }));
-          moon.position.set(R + 9 + m * 5, (m - 1) * 1.5, 0);
-          holder.add(moon);
-          holder.rotation.y = m * 2;
-          this.scene.add(holder);
-          this.spin.push({ obj: holder, speed: 0.06 / (m + 1), axis: "y" });
-        }
+        this.addPlanet(def, new Vector3(), 14);
+        if (state?.ship.at === `planet:${def.id}`) this.addShip(this.sunDir.clone().setY(0).normalize().multiplyScalar(24), 0.6, Math.atan2(this.sunDir.x, this.sunDir.z));
         this.orbit = { az: 0.4, el: 0.2, dist: 48, min: 22, max: 110 };
         break;
       }
@@ -346,6 +376,62 @@ export class CloseScene {
         this.orbit = { az: 0.5, el: 0.2, dist: 22, min: 10, max: 50 };
         break;
       }
+    }
+  }
+
+  /** Rocks of an asteroid field around a centre; the bigger ones near it are where drones mine. */
+  private addAsteroids(fieldId: string, center: Vector3): void {
+    const rng = createRng(this.opts.system.seed ^ hash(fieldId));
+    for (let i = 0; i < 70; i++) {
+      const a = rng() * Math.PI * 2;
+      const d = 4 + Math.sqrt(rng()) * 40;
+      const size = rng() < 0.08 ? 2.5 + rng() * 3 : 0.4 + rng() * 1.4;
+      // Big rocks get the full detail, small ones less: they are tiny on screen anyway.
+      const detail = size > 2 ? this.q.asteroidDetail : Math.max(2, this.q.asteroidDetail - 2);
+      const m = new Mesh(asteroidGeometry(i + 1, size, detail), new MeshStandardMaterial({ color: new Color().setHSL(0.07, 0.12, 0.42 + rng() * 0.15), roughness: 0.92, metalness: 0.05, vertexColors: true }));
+      m.position.set(center.x + Math.cos(a) * d, center.y + (rng() - 0.5) * 8, center.z + Math.sin(a) * d);
+      m.rotation.set(rng() * 3, rng() * 3, rng() * 3);
+      this.scene.add(m);
+      this.spin.push({ obj: m, speed: (rng() - 0.5) * 0.15, axis: "y" });
+      if (size > 0.9 && d < 30) this.rocks.push(m.position.clone().add(new Vector3(0, size + 0.4, 0)));
+    }
+    const dustCloud = dust(rng, 1500, 60);
+    dustCloud.position.copy(center);
+    this.scene.add(dustCloud);
+  }
+
+  /** A planet with atmosphere, colony lights, trade post and moons. */
+  private addPlanet(def: SystemDef["planets"][number], center: Vector3, R: number): void {
+    const state = this.opts.getState();
+    const root = new Group();
+    root.position.copy(center);
+    this.scene.add(root);
+    const material = new MeshStandardMaterial({ map: planetTexture(def.kind, def.color, this.opts.system.seed + def.orbitRadius), roughness: 0.85, metalness: 0 });
+    const planet = new Mesh(new SphereGeometry(R, this.q.sphereSegments, this.q.sphereSegments / 2), material);
+    if (this.q.globe > 0) void this.detailGlobe(material, def);
+    root.add(planet);
+    this.spin.push({ obj: planet, speed: 0.02, axis: "y" });
+    root.add(atmosphere(R, def.kind === "lava" ? 0xff7a3a : def.kind === "gas" ? def.color : def.kind === "ice" ? 0xcfe6ff : 0x6fb0ff));
+    const colony = state?.planets[def.id];
+    if (colony && colony.outpost > 0) planet.add(cityLights(R, colony.outpost, def.orbitRadius));
+    const k = R / 14;
+    if (colony?.tradePost) {
+      const post = buildTradeStation(false);
+      post.scale.setScalar(0.35 * k);
+      const holder = new Group();
+      post.position.set(R + 6 * k, 1, 0);
+      holder.add(post);
+      root.add(holder);
+      this.spin.push({ obj: holder, speed: 0.12, axis: "y" });
+    }
+    for (let m = 0; m < def.moons; m++) {
+      const holder = new Group();
+      const moon = new Mesh(new SphereGeometry((1 + m * 0.4) * k, 24, 12), new MeshStandardMaterial({ color: 0x9a978f, roughness: 1 }));
+      moon.position.set(R + (9 + m * 5) * k, (m - 1) * 1.5, 0);
+      holder.add(moon);
+      holder.rotation.y = m * 2;
+      root.add(holder);
+      this.spin.push({ obj: holder, speed: 0.06 / (m + 1), axis: "y" });
     }
   }
 

@@ -102,8 +102,8 @@ export function generateSystem(seed: number): SystemDef {
       kind,
       orbitRadius: orbit,
       radius,
-      // Kepler-ish: outer planets are slower. 1 inner orbit takes about 40 real minutes.
-      periodMin: 40 * Math.pow(orbit / 250, 1.5),
+      // Set below, once all radii are known.
+      periodMin: 0,
       phase: rng() * Math.PI * 2,
       color: pick(rng, PLANET_COLORS[kind]),
       hasRings: kind === "gas" && rng() < 0.5,
@@ -139,6 +139,9 @@ export function generateSystem(seed: number): SystemDef {
   // Derived without the rng, so existing systems stay the same.
   const edge = Math.max(belt.outer, ...planets.map((p) => p.orbitRadius)) + 160;
   const apAngle = startAngle + 0.3;
+  // Calm, Kepler-like orbits: the innermost planet takes about 6 hours, the outermost orbit about 24 (Julian, 2026-12-13).
+  const period = orbitPeriods(planets[0]?.orbitRadius ?? belt.inner, Math.max(belt.outer, ...planets.map((p) => p.orbitRadius)));
+  for (const p of planets) p.periodMin = period(p.orbitRadius);
   return {
     accessPoint: { x: Math.cos(apAngle) * edge, y: Math.sin(apAngle) * edge },
     spaceSites,
@@ -146,9 +149,17 @@ export function generateSystem(seed: number): SystemDef {
     name: systemName,
     star,
     planets,
-    belt: { ...belt, periodMin: 40 * Math.pow((belt.inner + belt.outer) / 2 / 250, 1.5), asteroids },
+    belt: { ...belt, periodMin: period((belt.inner + belt.outer) / 2), asteroids },
     start: { x: Math.cos(startAngle) * startDist, y: Math.sin(startAngle) * startDist },
   };
+}
+
+/** Orbit time in minutes for a radius: INNER_PERIOD_MIN at the innermost orbit, OUTER_PERIOD_MIN at the outermost. */
+export const INNER_PERIOD_MIN = 6 * 60;
+export const OUTER_PERIOD_MIN = 24 * 60;
+function orbitPeriods(innerR: number, outerR: number): (r: number) => number {
+  const k = outerR > innerR ? Math.log(OUTER_PERIOD_MIN / INNER_PERIOD_MIN) / Math.log(outerR / innerR) : 1.5;
+  return (r) => INNER_PERIOD_MIN * Math.pow(Math.max(r, 1) / innerR, k);
 }
 
 /** Planet position at a real time (ms since epoch). Orbits continue while the game is closed. */
@@ -159,4 +170,20 @@ export function planetPosition(p: PlanetDef, nowMs: number): { x: number; y: num
 
 export function beltRotation(system: SystemDef, nowMs: number): number {
   return ((nowMs / 60_000) / system.belt.periodMin) * Math.PI * 2;
+}
+
+/**
+ * Everything that belongs to the belt (fields, the Nexus, the stations near it, field storages) turns with it.
+ * The angle comes from the clock, never from summing steps, so after offline time it is right at once.
+ */
+export function onBelt(system: SystemDef, p: { x: number; y: number }, nowMs: number): { x: number; y: number } {
+  const a = beltRotation(system, nowMs);
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return { x: p.x * c - p.y * s, y: p.x * s + p.y * c };
+}
+
+/** Distance from the star of a place; constant over time, since everything moves on circles. */
+export function sunDistance(p: { x: number; y: number }): number {
+  return Math.hypot(p.x, p.y);
 }

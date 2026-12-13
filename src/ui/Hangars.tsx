@@ -22,14 +22,14 @@ export function hangarDistance(state: GameState, key: string, target: string, no
     from = geo.shipPosition(state, now).pos;
   } else {
     const def = rules.structures.find((s) => s.id === "nexus");
-    from = def && geo.stationSite(def);
+    from = def && geo.stationSite(def, now);
   }
   const p = parseLocation(target);
   if (!from || !p) return null;
   let to;
   if (p.kind === "field") {
     const f = rules.fields.find((x) => x.id === p.id);
-    to = f && geo.fieldPosition(f);
+    to = f && geo.fieldPosition(f, now);
   } else if (p.kind === "planet") {
     const planet = geo.system.planets.find((x) => x.id === p.id);
     to = planet && planetPosition(planet, now);
