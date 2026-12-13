@@ -644,7 +644,7 @@ export class SolarSystemMap {
       const label = c.children[2];
       if (label) {
         label.scale.set(1 / z);
-        label.y = 16 / Math.max(z, 1);
+        label.y = -16 / Math.max(z, 1);
         label.visible = z > 0.35;
       }
     }
@@ -685,7 +685,7 @@ export class SolarSystemMap {
       glow.width = glow.height = 50;
       glow.blendMode = "add";
       const label = new Text({ text, style: { fill: warn ? 0xe08a6a : glowColor, fontSize: 11, fontFamily: "Segoe UI, system-ui, sans-serif" } });
-      label.anchor.set(0.5, 0);
+      label.anchor.set(0.5, 1);
       c.addChild(glow, ring, label, body);
       c.eventMode = "static";
       c.cursor = "pointer";
