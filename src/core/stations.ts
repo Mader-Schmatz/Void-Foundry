@@ -10,7 +10,7 @@ import { createRng } from "./rng";
 import { parseLocation } from "./ship";
 import { depositInto, storageCost, storageSlots, storageUnlocked, type StorageStacks } from "./storage";
 import { beltMid, locationRadius } from "./sun";
-import { stationById, systemOf } from "./bays";
+import { isHangar, parseBayKey, stationById, systemOf, targetYield } from "./bays";
 import type { Contract, FeeLevel, GameRules, GameState, ResourceId, ShipLocation, SpaceStation, StationContainer, StationState, StorageItem, StorageKind } from "./types";
 
 export const newStation = (): StationState => ({ fee: "mid", fuelSales: true, repairs: true, rent: false, visits: 0, contracts: [], nextContract: 1 });
@@ -177,6 +177,35 @@ export function containersRoom(list: readonly StationContainer[], stacks: Storag
   let free = 0;
   for (const c of list) for (const s of c.slots) free += !s ? stacks[c.kind] : s.item === item ? Math.max(0, stacks[c.kind] - s.amount) : 0;
   return free;
+}
+
+/** Fill level of a station's storage: amount stored against the whole room of all its containers. */
+export function stationFill(st: SpaceStation, stacks: StorageStacks): { used: number; capacity: number; ratio: number } {
+  let used = 0;
+  let capacity = 0;
+  for (const c of st.containers)
+    for (const s of c.slots) {
+      capacity += stacks[c.kind];
+      if (s) used += s.amount;
+    }
+  return { used, capacity, ratio: capacity > 0 ? Math.min(1, used / capacity) : 0 };
+}
+
+/**
+ * What a station can bring into its storage: ore as soon as it has drones, crystals where its drones'
+ * place yields them. Anything already stored is listed too, so nothing hides.
+ */
+export function stationProduces(state: GameState, rules: GameRules, id: string): StorageItem[] {
+  const st = state.stations.find((s) => s.id === id);
+  const items = new Set<StorageItem>();
+  for (const [key, bay] of Object.entries(state.bays)) {
+    if (parseBayKey(key)?.base !== id || !isHangar(rules, key, bay)) continue;
+    items.add("ore");
+    const y = targetYield(state, rules, bay.target ?? st?.at ?? "");
+    if (y && y.crystals > 0) items.add("crystals");
+  }
+  if (st) for (const item of ["ore", "crystals"] as const) if (containersTotal(st.containers, item) > 0) items.add(item);
+  return (["ore", "crystals"] as const).filter((i) => items.has(i));
 }
 
 /** "Lager voll": no room left for ore (drones pause, nothing is lost). */

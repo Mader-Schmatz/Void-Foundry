@@ -277,9 +277,12 @@ export function buildAurexShip(): AurexShip {
   // Radiators above and below the aft truss: they dump the reactor's heat, edge-on to the star.
   const radMat = new MeshStandardMaterial({ map: radiatorTexture(), metalness: 0.2, roughness: 0.6, side: DoubleSide });
   for (const side of [-1, 1]) {
-    const rad = new Mesh(new BoxGeometry(3.4, 2.6, 0.06), radMat);
-    rad.position.set(-3.2, side * (h + 1.45), 0);
-    root.add(rad);
+    // Separate light fins with gaps, so they never pass for solar panels.
+    for (let f = 0; f < 4; f++) {
+      const fin = new Mesh(new BoxGeometry(0.42, 1.6, 0.05), radMat);
+      fin.position.set(-4.1 + f * 0.6, side * (h + 1.05), 0);
+      root.add(fin);
+    }
     root.add(strut(new Vector3(-3.2, side * h, 0), new Vector3(-3.2, side * (h + 0.2), 0), 0.12, steel));
   }
 
@@ -364,6 +367,9 @@ export class SolarArms {
   private beams: Mesh[] = [];
   private tex = solarTexture();
   private local = new Vector3();
+  private centre = new Vector3();
+  /** Unit direction to the star in world space, the same for every wing of this ship or station. */
+  readonly sun = new Vector3();
   private inv = new Quaternion();
 
   constructor(
@@ -419,12 +425,18 @@ export class SolarArms {
     }
   }
 
-  /** dt in seconds; sun = direction to the star in world space; extended = target state of the wings. */
-  update(dt: number, sun: Vector3, extended: boolean): void {
+  /**
+   * dt in seconds; sunPos = where the star stands in world space; extended = target state of the wings.
+   * The direction to the star is taken ONCE for the whole ship or station (from its centre, in world space)
+   * and used for every wing, so all panels stay exactly parallel, also while the ship turns or moves.
+   */
+  update(dt: number, sunPos: Vector3, extended: boolean): void {
+    this.group.updateWorldMatrix(true, false);
+    this.group.getWorldPosition(this.centre);
+    this.sun.copy(sunPos).sub(this.centre).normalize();
     // The star in ship coordinates: the wings turn about the truss (z) to face it.
-    this.group.updateMatrixWorld();
     this.group.getWorldQuaternion(this.inv).invert();
-    this.local.copy(sun).applyQuaternion(this.inv);
+    this.local.copy(this.sun).applyQuaternion(this.inv);
     // Two axes like the ISS: alpha about the truss, beta about the mast, so the cells face the star exactly.
     // The cells work on both faces, so the wing never turns past 90 degrees: blanket 1 stays on top.
     const flip = this.local.x < 0 ? -1 : 1;
@@ -560,8 +572,18 @@ export function buildTradeStation(crystal: boolean): Group {
   const top = glowSprite(accent, 3, 0.6);
   top.position.y = 2;
   g.add(top);
+  // A short truss on top for its solar wings (SolarArms, aimed at the star like everywhere else).
+  const mast = new Mesh(new CylinderGeometry(0.25, 0.25, 3, 8), std(AUREX.navy));
+  mast.position.y = 3;
+  g.add(mast);
   return g;
 }
+
+/** Solar mounts of the trade station: one wing on each side of the truss on top of the hub. */
+export const TRADE_SOLAR = {
+  anchor: new Vector3(0, 4.6, 0),
+  mounts: [1, -1].map((side) => ({ pos: new Vector3(0.8, 0, side * 3), dir: new Vector3(0, 0, side) })),
+};
 
 export interface NexusModel {
   root: Group;
@@ -573,6 +595,8 @@ export interface NexusModel {
   mounts: { pos: Vector3; dir: Vector3 }[];
   /** Where the SolarArms group sits on the station. */
   solarAnchor: Vector3;
+  /** Container cages, in the order of the station's containers. */
+  crates: CrateView[];
 }
 
 /** Container kinds hanging at a space station: one crate per simple container, a double crate per complex one. */
@@ -679,17 +703,37 @@ export function buildNexus(level: number, opts: { wings?: boolean; containers?: 
     marker.position.set(4 + i * 3.5, -0.9, 0);
     root.add(marker);
   }
-  // Containers hang in a ring on the lower spine: more storage, more crates.
-  const crateMat = std(AUREX.navy, { metalness: 0.45, roughness: 0.5 });
+  // Containers hang in a ring on the lower spine: more storage, more crates. Each is an open cage with its
+  // load inside: empty cages show their dark frame, full ones are packed with ore up to the top.
+  const crateMat = new MeshStandardMaterial({ color: AUREX.navy, metalness: 0.45, roughness: 0.5, transparent: true, opacity: 0.28, depthWrite: false });
   const frameMat = std(AUREX.gold, { metalness: 0.85, roughness: 0.3 });
+  const loadMat = std(0x8a6a48, { metalness: 0.15, roughness: 0.85 });
+  const crates: CrateView[] = [];
   (opts.containers ?? []).forEach((kind, i) => {
     const a = (i / Math.max(4, opts.containers!.length)) * Math.PI * 2 + 0.4;
     const big = kind === "complex";
+    const w = big ? 4.4 : 2.6;
+    const h = big ? 3.2 : 2.6;
     const g = new Group();
-    const crate = new Mesh(new BoxGeometry(big ? 4.4 : 2.6, big ? 3.2 : 2.6, 2.6), crateMat);
+    const crate = new Mesh(new BoxGeometry(w, h, 2.6), crateMat);
     g.add(crate);
-    const band = new Mesh(new BoxGeometry(big ? 4.5 : 2.7, 0.25, 2.7), frameMat);
-    g.add(band);
+    // Cage edges: four posts and the top and bottom bands.
+    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+      const post = new Mesh(new BoxGeometry(0.16, h, 0.16), frameMat);
+      post.position.set((x * (w - 0.16)) / 2, 0, (z * 2.44) / 2);
+      g.add(post);
+    }
+    for (const y of [-1, 1]) {
+      const band = new Mesh(new BoxGeometry(w + 0.1, 0.18, 2.7), frameMat);
+      band.position.y = (y * h) / 2;
+      g.add(band);
+    }
+    // The load: grows from the floor of the cage with the fill level.
+    const load = new Mesh(new BoxGeometry(w - 0.4, h - 0.3, 2.2), loadMat);
+    g.add(load);
+    const lamp = glowSprite(0xffffff, 1.1, 0.9);
+    lamp.position.set(0, h / 2 + 0.5, 0);
+    g.add(lamp);
     const strut = new Mesh(new CylinderGeometry(0.15, 0.15, 5.4, 6), frameMat);
     strut.rotation.z = Math.PI / 2;
     strut.position.x = -(big ? 2.2 : 1.3) - 2.6;
@@ -697,6 +741,9 @@ export function buildNexus(level: number, opts: { wings?: boolean; containers?: 
     g.position.set(Math.cos(a) * (big ? 7.6 : 6.6), -11 - (i % 2) * 3.4, Math.sin(a) * (big ? 7.6 : 6.6));
     g.rotation.y = -a;
     root.add(g);
+    const view: CrateView = { load, lamp, height: h - 0.3 };
+    setCrateFill(view, 0);
+    crates.push(view);
   });
   const mounts: NexusModel["mounts"] = [];
   for (let i = 0; i < 10; i++) {
@@ -708,7 +755,25 @@ export function buildNexus(level: number, opts: { wings?: boolean; containers?: 
     joint.position.set(-0.8, 15, 0);
     root.add(joint);
   }
-  return { root, rings, port: { x: armLength + 2, y: -1.4, z: 0 }, mounts, solarAnchor: new Vector3(0, 15, 0) };
+  return { root, rings, port: { x: armLength + 2, y: -1.4, z: 0 }, mounts, solarAnchor: new Vector3(0, 15, 0), crates };
+}
+
+/** One container cage at a station: its load and its status lamp. */
+export interface CrateView {
+  load: Mesh;
+  lamp: Sprite;
+  height: number;
+}
+
+/** Shows a container's fill (0..1): the load rises from the floor; the lamp turns amber from 90 % and red when full. */
+export function setCrateFill(view: CrateView, ratio: number): void {
+  const r = Math.max(0, Math.min(1, ratio));
+  view.load.visible = r > 0.005;
+  view.load.scale.y = Math.max(0.02, r);
+  view.load.position.y = -view.height / 2 + (view.height * view.load.scale.y) / 2 - 0.05;
+  const color = r >= 0.999 ? 0xe08a6a : r >= 0.9 ? 0xc9a24a : 0x6f9fd8;
+  (view.lamp.material as SpriteMaterial).color.setHex(color);
+  view.lamp.material.opacity = r > 0.005 ? 0.9 : 0.35;
 }
 
 /** One orbiting solar array: a small truss with two blue wings that grow with the level. */

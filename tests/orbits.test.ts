@@ -4,7 +4,7 @@ import { beltRotation, generateSystem, INNER_PERIOD_MIN, onBelt, OUTER_PERIOD_MI
 describe("orbits", () => {
   const sys = generateSystem(42);
 
-  it("inner planet takes about 6 hours, the outermost orbit about 24", () => {
+  it("inner planet takes about 2 hours, the outermost orbit about 8", () => {
     expect(sys.planets[0]!.periodMin).toBeCloseTo(INNER_PERIOD_MIN, 5);
     const outer = Math.max(...sys.planets.map((p) => p.periodMin), sys.belt.periodMin);
     expect(outer).toBeLessThanOrEqual(OUTER_PERIOD_MIN + 1e-6);

@@ -291,3 +291,15 @@ button.primary:disabled { opacity: 0.45; }
 .rarity { font-size: 11px; padding: 1px 6px; border-radius: 8px; background: #262b35; color: #a9b1c2; }
 .rarity.rarity-rare { color: #8fb6ff; }
 .rarity.rarity-epic { color: #d9a8ff; }
+
+/* Station storage: fill level and contents */
+.station-fill { margin: 8px 0 12px; }
+.station-fill .fill-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.station-fill .fill-bar { height: 8px; background: #232833; border-radius: 4px; overflow: hidden; }
+.station-fill .fill-bar span { display: block; height: 100%; background: #6f9fd8; transition: width 0.4s; }
+.station-fill .fill-bar.high span { background: #c9a24a; }
+.station-fill .fill-bar.full span { background: #e08a6a; }
+.station-fill .fill-items { display: grid; grid-template-columns: max-content max-content; gap: 2px 24px; margin: 8px 0 0; }
+.station-fill .fill-items div { display: contents; }
+.station-fill .fill-items dt { color: #9aa3b5; }
+.station-fill .fill-items dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }

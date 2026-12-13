@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   FEES, STORAGE_KINDS, addContainer, baySlots, bayKeys, baysUsed, buildStation, canAddContainer, canBuildStructure, canFulfil, canRelocateTrade, canUpgradeContainer,
   containerMaxLevel, containersTotal, dockedAt, dockedAtTrade, formatDuration, formatNumber, fulfilContract, marketPrice, placePriceFactor, relocateTrade, sellAtMarket,
-  sellAtStation, serviceRates, setStation, stationAt, stationBlock, stationById, stationCost, stationLimit, stationPrice, storageCost, storageFull, storageSlots, storageStacks,
+  sellAtStation, serviceRates, setStation, stationAt, stationBlock, stationById, stationCost, stationLimit, stationPrice, storageCost, stationFill, stationProduces, storageFull, storageSlots, storageStacks,
   storageUnlocked, structureCost, sunFactor, takeFromStation, tradeBuilt, tradeLevel, upgradeContainer, type GameState, type ShipLocation, type StationState, type StructureDef,
 } from "../core";
 import { rules } from "../content/rules";
@@ -81,11 +81,45 @@ function SpaceStationWindow({ state, id }: { state: GameState; id: string }) {
   );
 }
 
+/** Fill level of a station's storage ("340 / 1.000" with a bar) and what lies in it, per resource it can produce. */
+function StationFillView({ state, id }: { state: GameState; id: string }) {
+  const st = stationById(state, id)!;
+  const fill = stationFill(st, storageStacks(rules));
+  const items = stationProduces(state, rules, id);
+  const full = storageFull(st, storageStacks(rules));
+  const level = full ? "full" : fill.ratio >= 0.9 ? "high" : "";
+  return (
+    <div className="station-fill">
+      <div className="fill-head">
+        <span>{t("station.fill")}</span>
+        <strong>
+          {formatNumber(Math.floor(fill.used))} / {formatNumber(fill.capacity)}
+        </strong>
+      </div>
+      <div className={`fill-bar ${level}`}>
+        <span style={{ width: `${Math.round(fill.ratio * 100)}%` }} />
+      </div>
+      {full && <p className="hint warn">{t("station.full")}</p>}
+      {items.length > 0 ? (
+        <dl className="fill-items">
+          {items.map((i) => (
+            <div key={i}>
+              <dt>{t(`resource.${i}`)}</dt>
+              <dd>{formatNumber(Math.floor(containersTotal(st.containers, i)))}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="hint">{t("station.fillNothing")}</p>
+      )}
+    </div>
+  );
+}
+
 function StationOverview({ state, id }: { state: GameState; id: string }) {
   const st = stationById(state, id)!;
   const drones = bayKeys(state, rules, id, "slot").filter((k) => state.bays[k]).length;
   const solar = bayKeys(state, rules, id, "solar").filter((k) => state.bays[k]).length;
-  const full = storageFull(st, storageStacks(rules));
   return (
     <>
       <h3>{locationName(state, st.at)}</h3>
@@ -93,10 +127,7 @@ function StationOverview({ state, id }: { state: GameState; id: string }) {
       <button onClick={() => useGame.getState().setCloseUp({ kind: "station", id })}>{t("close.open")}</button>
       <p>{t("bays.slot.slots", { used: drones, total: baySlots(state, rules, id, "slot") })}</p>
       <p>{t("bays.solar.slots", { used: solar, total: baySlots(state, rules, id, "solar") })} · {t("station.sun", { value: sunFactor(state, rules, id).toFixed(2) })}</p>
-      <p>
-        {t("station.stored", { ore: formatNumber(containersTotal(st.containers, "ore")), crystals: formatNumber(containersTotal(st.containers, "crystals")) })}
-        {full && <span className="hint warn"> · {t("station.full")}</span>}
-      </p>
+      <StationFillView state={state} id={id} />
       <p className="hint">{t("station.help")}</p>
       <HangarControl state={state} base={id} />
     </>
@@ -112,8 +143,8 @@ function Storage({ state, id }: { state: GameState; id: string }) {
     <>
       <h3>{t("station.tab.storage")}</h3>
       {!docked && <p className="notice">{t("station.dockFirst")}</p>}
+      <StationFillView state={state} id={id} />
       <p>
-        {t("station.stored", { ore: formatNumber(ore), crystals: formatNumber(crystals) })}{" "}
         <button className="primary" disabled={!docked || ore + crystals < 1} onClick={() => update((s) => takeFromStation(s, rules, id))}>
           {t("storage.takeAll")}
         </button>

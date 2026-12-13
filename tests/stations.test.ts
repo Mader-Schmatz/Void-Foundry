@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   D, addContainer, applyServices, baySlots, buildStation, buildStructure, buyGenerator, canAddContainer, canBuildStation, canDeploy, canRelocateTrade, cargoCap,
   containersTotal, deploy, deserialize, fulfilContract, marketPrice, newGame, placePriceFactor, rates, refreshContracts, relocateTrade, sellAtMarket, startTravel,
-  stationBlock, stationCost, step, syncWorld, takeFromStation, type GameState,
+  stationBlock, stationCost, stationFill, stationProduces, step, storageStacks, syncWorld, takeFromStation, type GameState,
 } from "../src/core";
 import { rules } from "../src/content/rules";
 
@@ -234,5 +234,23 @@ describe("saves from before space stations (v15)", () => {
     expect(s.bays["ship:slot:0"]?.target ?? null).toBe(null);
     expect(s.trade.at).toMatch(/^field:/);
     expect(s.resources.ore.toNumber()).toBe(100);
+  });
+
+  it("storage shows its fill level and only what the station can produce", () => {
+    let s = withStation();
+    const st = () => s.stations[0]!;
+    const stacks = storageStacks(rules);
+    const empty = stationFill(st(), stacks);
+    expect(empty.used).toBe(0);
+    expect(empty.capacity).toBe(st().containers[0]!.slots.length * stacks.simple);
+    // No drones yet: nothing to show.
+    expect(stationProduces(s, rules, "s1")).toEqual([]);
+    s = buyGenerator(s, def("miningDrone"), rules);
+    expect(stationProduces(s, rules, "s1")).toContain("ore");
+    const slots = st().containers[0]!.slots.map((x, i) => (i === 0 ? { item: "ore" as const, amount: 340 } : x));
+    s = { ...s, stations: [{ ...st(), containers: [{ ...st().containers[0]!, slots }] }] };
+    const f = stationFill(st(), stacks);
+    expect(f.used).toBe(340);
+    expect(f.ratio).toBeCloseTo(340 / f.capacity, 9);
   });
 });

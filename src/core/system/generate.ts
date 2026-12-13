@@ -139,7 +139,7 @@ export function generateSystem(seed: number): SystemDef {
   // Derived without the rng, so existing systems stay the same.
   const edge = Math.max(belt.outer, ...planets.map((p) => p.orbitRadius)) + 160;
   const apAngle = startAngle + 0.3;
-  // Calm, Kepler-like orbits: the innermost planet takes about 6 hours, the outermost orbit about 24 (Julian, 2026-12-13).
+  // Calm, Kepler-like orbits: the innermost planet takes about 2 hours, the outermost orbit about 8 (Julian, 2026-12-13: a bit faster than 6/24 h, so the motion is visible).
   const period = orbitPeriods(planets[0]?.orbitRadius ?? belt.inner, Math.max(belt.outer, ...planets.map((p) => p.orbitRadius)));
   for (const p of planets) p.periodMin = period(p.orbitRadius);
   return {
@@ -155,8 +155,8 @@ export function generateSystem(seed: number): SystemDef {
 }
 
 /** Orbit time in minutes for a radius: INNER_PERIOD_MIN at the innermost orbit, OUTER_PERIOD_MIN at the outermost. */
-export const INNER_PERIOD_MIN = 6 * 60;
-export const OUTER_PERIOD_MIN = 24 * 60;
+export const INNER_PERIOD_MIN = 2 * 60;
+export const OUTER_PERIOD_MIN = 8 * 60;
 function orbitPeriods(innerR: number, outerR: number): (r: number) => number {
   const k = outerR > innerR ? Math.log(OUTER_PERIOD_MIN / INNER_PERIOD_MIN) / Math.log(outerR / innerR) : 1.5;
   return (r) => INNER_PERIOD_MIN * Math.pow(Math.max(r, 1) / innerR, k);

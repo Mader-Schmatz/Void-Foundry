@@ -1,18 +1,18 @@
 import {
   AmbientLight, AdditiveBlending, BoxGeometry, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, Line, LineBasicMaterial,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, SphereGeometry, Vector3,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, SphereGeometry, Sprite, Vector3,
   ACESFilmicToneMapping, BackSide, CanvasTexture, SRGBColorSpace, ShaderMaterial, Vector2, WebGLRenderer,
 } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { createRng, isHangar, parseBayKey, planetPosition, stationAt, stationById, tradeLevel, visitorsPerSecond, type GameRules, type GameState, type StructureDef, type SystemDef, type TextureQuality } from "../../core";
+import { createRng, isHangar, parseBayKey, planetPosition, stationAt, stationById, storageStacks, tradeLevel, visitorsPerSecond, type GameRules, type GameState, type StructureDef, type SystemDef, type TextureQuality } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceMaps } from "../gfx/surfaceClient";
 import type { CloseTarget } from "../map/SolarSystemMap";
 import { SystemGeometry } from "../map/geometry";
 import {
-  asteroidGeometry, buildAccessGate, buildAurexShip, buildNexus, SolarArms, buildDrone, buildTradeStation, cityLights, disposeTree, glowSprite, planetTexture,
+  asteroidGeometry, buildAccessGate, buildAurexShip, buildNexus, SolarArms, buildDrone, buildTradeStation, TRADE_SOLAR, setCrateFill, type CrateView, cityLights, disposeTree, glowSprite, planetTexture,
   type AurexShip, type NexusModel,
 } from "./models";
 
@@ -70,6 +70,12 @@ export class CloseScene {
   /** Direction to the star, from where the target really is on the map: light, glow and solar panels all use it. */
   private sunDir = new Vector3(-1, 0.25, 0.4).normalize();
   private sunDistance = 400;
+  /** Where the visible star stands in the scene; every ship and station aims its panels at it from its own centre. */
+  private sunPos = new Vector3();
+  private sunLight: DirectionalLight | null = null;
+  private sunSprites: Sprite[] = [];
+  private geo: SystemGeometry | null = null;
+  private lastSun = 0;
 
   constructor(
     private host: HTMLElement,
@@ -126,7 +132,7 @@ export class CloseScene {
   /** Map position of what is shown (x/y on the map are x/z here), and from it the direction to the star. */
   private placeSun(): void {
     const state = this.opts.getState();
-    const geo = new SystemGeometry(this.opts.system, this.opts.rules.fields, this.opts.structures);
+    const geo = (this.geo ??= new SystemGeometry(this.opts.system, this.opts.rules.fields, this.opts.structures));
     const now = Date.now();
     let p: { x: number; y: number } | undefined;
     switch (this.target.kind) {
@@ -156,6 +162,10 @@ export class CloseScene {
     this.sunDistance = len;
     // Slightly above the orbital plane, so the star is not hidden behind the scene.
     this.sunDir.set(-p.x / len, 0.18, -p.y / len).normalize();
+    this.sunPos.copy(this.sunDir).multiplyScalar(1500);
+    // Everything at this place moves around the star together: on screen the star wanders, the place stays.
+    this.sunLight?.position.copy(this.sunDir).multiplyScalar(100);
+    for (const s of this.sunSprites) s.position.copy(this.sunPos);
   }
 
   /** Start the camera so that the star is in the picture, a little to the side of the object. */
@@ -197,6 +207,7 @@ export class CloseScene {
     const near = Math.min(2, Math.max(0.5, 420 / this.sunDistance));
     const sun = new DirectionalLight(new Color(star.color), 2.4 + near * 0.6);
     sun.position.copy(sunDir.clone().multiplyScalar(100));
+    this.sunLight = sun;
     // Little fill light: the lit side must clearly face the visible star.
     this.scene.add(sun, new AmbientLight(0x8090c0, 0.32), new HemisphereLight(0xbfd0ff, 0x201810, 0.3));
     const glow = glowSprite(star.glow, 300 * near, 0.95);
@@ -206,6 +217,7 @@ export class CloseScene {
     const white = glowSprite(0xffffff, 40 * near, 1);
     white.position.copy(glow.position);
     this.scene.add(glow, core, white);
+    this.sunSprites = [glow, core, white];
     // Drones unload on the sunward side of a field, where the ship parks (as on the map).
     this.droneHome.copy(sunDir.clone().setY(0).normalize().multiplyScalar(42).add(new Vector3(0, 4, 0)));
   }
@@ -225,7 +237,7 @@ export class CloseScene {
 
   private solarKey = "";
   /** Space stations in the scene with their solar arms (rebuilt when their panels change). */
-  private stationViews: { id: string; arms: SolarArms; key: string }[] = [];
+  private stationViews: { id: string; arms: SolarArms; key: string; crates?: CrateView[] }[] = [];
 
   private shipPanels(state: GameState | null, base = "ship"): { slot: number; level: number }[] {
     if (!state) return [];
@@ -254,8 +266,26 @@ export class CloseScene {
     const arms = new SolarArms(model.mounts, this.shipPanels(state, id));
     arms.group.position.copy(model.solarAnchor);
     model.root.add(arms.group);
-    this.stationViews.push({ id, arms, key: this.panelKey(state, id) });
+    this.stationViews.push({ id, arms, key: this.panelKey(state, id), crates: model.crates });
+    this.updateCrates(state);
     return model;
+  }
+
+  /** Container cages show how full each container is. */
+  private updateCrates(state: GameState | null): void {
+    if (!state) return;
+    const stacks = storageStacks(this.opts.rules);
+    for (const v of this.stationViews) {
+      if (!v.crates) continue;
+      const st = stationById(state, v.id);
+      st?.containers.forEach((c, i) => {
+        const view = v.crates![i];
+        if (!view) return;
+        const room = c.slots.length * stacks[c.kind];
+        const used = c.slots.reduce((a, x) => a + (x?.amount ?? 0), 0);
+        setCrateFill(view, room > 0 ? used / room : 0);
+      });
+    }
   }
 
   /** Docking port of a station model in scene coordinates. */
@@ -349,7 +379,9 @@ export class CloseScene {
           if (!state.ship.travel && state.ship.at === place) this.addShip(port.clone().add(new Vector3(4, -1.6, 0)), 1, Math.PI / 2);
           // Its field or planet beside it; the station's drones fly there from the docking port.
           this.droneHome.copy(port);
-          if (place?.startsWith("field:")) this.addAsteroids(place.slice(6), away.clone().multiplyScalar(95), new Vector3(), 50);
+          // Beside the station, across the line of sight to the star: the camera looks from the dark side.
+          const beside = new Vector3(this.sunDir.z, 0, -this.sunDir.x).normalize();
+          if (place?.startsWith("field:")) this.addAsteroids(place.slice(6), beside.clone().multiplyScalar(95), new Vector3(), 50);
           else if (place?.startsWith("planet:")) {
             const def = this.opts.system.planets.find((x) => x.id === place.slice(7));
             if (def) this.addPlanet(def, away.clone().multiplyScalar(90).add(new Vector3(0, -8, 0)), 30);
@@ -362,6 +394,11 @@ export class CloseScene {
         // The trade station: visitor ships come in and leave again.
         const station = buildTradeStation(false);
         this.scene.add(station);
+        // Two full wings, aimed at the star like on every ship and station (the hub turns, the wings do not).
+        const tradeArms = new SolarArms(TRADE_SOLAR.mounts, [{ slot: 0, level: 4 }, { slot: 1, level: 4 }]);
+        tradeArms.group.position.copy(TRADE_SOLAR.anchor);
+        station.add(tradeArms.group);
+        this.stationViews.push({ id: "trade", arms: tradeArms, key: "fixed" });
         this.spin.push({ obj: station, speed: 0.08, axis: "y" });
         if (state && !state.ship.travel && state.ship.at === place) this.addShip(this.droneHome.clone().multiplyScalar(0.3), 1, 0.6);
         const vph = state ? visitorsPerSecond(state, this.opts.rules) * 3600 : 0;
@@ -497,6 +534,12 @@ export class CloseScene {
   private frame(now: number): void {
     const t = now / 1000;
     const state = this.opts.getState();
+    // The place keeps orbiting while the view is open: once a second the star moves on.
+    if (now - this.lastSun > 1000) {
+      this.lastSun = now;
+      this.placeSun();
+      this.updateCrates(state);
+    }
     for (const s of this.spin) s.obj.rotation[s.axis] = t * s.speed + (s.obj.userData.base ?? (s.obj.userData.base = s.obj.rotation[s.axis]));
     if (this.ship) {
       this.ship.ring.rotation.y = t * 0.15;
@@ -506,18 +549,18 @@ export class CloseScene {
         this.ship.solar?.set(this.shipPanels(state));
       }
       this.ship.root.updateMatrixWorld();
-      this.ship.solar?.update(Math.min(0.1, (now - this.lastFrame) / 1000), this.sunDir, !state?.ship.travel);
+      this.ship.solar?.update(Math.min(0.1, (now - this.lastFrame) / 1000), this.sunPos, !state?.ship.travel);
       const blink = Math.floor(t * 1.5) % 2 === 0;
       this.ship.navLights.forEach((l, i) => (l.visible = i === 2 ? Math.floor(t * 2) % 3 === 0 : blink));
     }
     // Space station arms: rebuilt when their panels change, turned to the star.
     for (const v of this.stationViews) {
-      const key = this.panelKey(state, v.id);
+      const key = v.key === "fixed" ? "fixed" : this.panelKey(state, v.id);
       if (key !== v.key) {
         v.key = key;
         v.arms.set(this.shipPanels(state, v.id));
       }
-      v.arms.update(Math.min(0.1, (now - this.lastFrame) / 1000), this.sunDir, true);
+      v.arms.update(Math.min(0.1, (now - this.lastFrame) / 1000), this.sunPos, true);
     }
     this.lastFrame = now;
     this.updateDrones(state, t);

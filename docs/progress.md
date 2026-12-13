@@ -96,6 +96,13 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 - [x] Abbau nur vor Ort, Drohnenreichweite I/II nach Gürtel-Nachbarn; globale Zuweisung nur noch Übersicht
 - [x] Save v16 (Nexus -> Station am nächsten Feld, Lager zusammengelegt, nichts geht verloren)
 
+## Runde 12: Lageranzeige, Paneele, Umlauf (2026-12-13)
+- [x] Stationslager zeigt Füllstand „340 / 1.000“ mit Balken (ab 90 % gelb, voll rot + „Lager voll“) und Inhalt nur für Ressourcen, die die Station erzeugen kann
+- [x] Container an der Station sind offene Käfige: Ladung steigt mit dem Füllstand, Lampe blau/gelb/rot
+- [x] Sonnenrichtung einmal pro Schiff/Station aus dem Objekt-Mittelpunkt in Weltkoordinaten, jede Sekunde aus der echten Umlaufposition neu; Test prüft, dass alle Paneele parallel stehen
+- [x] Handelsstation mit nachgeführten Solarflügeln; Radiatoren als getrennte helle Lamellen
+- [x] Umläufe schneller: innerster Planet 2 h, äußerste Bahn 8 h (vorher 6/24 h)
+
 ## Offene Punkte
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).
