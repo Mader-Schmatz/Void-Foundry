@@ -338,7 +338,7 @@ export function buildAurexShip(): AurexShip {
   const mounts: AurexShip["mounts"] = [];
   for (let i = 0; i < 10; i++) {
     const side = i % 2 === 0 ? 1 : -1;
-    mounts.push({ pos: new Vector3(-0.8, 0, side * (2.6 + Math.floor(i / 2) * 3.6)), dir: new Vector3(0, 0, side) });
+    mounts.push({ pos: new Vector3(-0.8, 0, side * (7 + Math.floor(i / 2) * 4.6)), dir: new Vector3(0, 0, side) });
   }
   const joint = new Mesh(new BoxGeometry(1.2, 1.2, 1.9), steel);
   joint.position.set(-0.8, 0, 0);
@@ -422,7 +422,9 @@ export class SolarArms {
     this.group.updateMatrixWorld();
     this.group.getWorldQuaternion(this.inv).invert();
     this.local.copy(sun).applyQuaternion(this.inv);
-    const angle = Math.atan2(this.local.y, this.local.x);
+    // Two axes like the ISS: alpha about the truss, beta about the mast, so the cells face the star exactly.
+    const alpha = Math.atan2(this.local.y, this.local.x);
+    const beta = Math.atan2(-this.local.z, Math.hypot(this.local.x, this.local.y));
     const goal = extended ? 1 : 0.04;
     const reach = [0, 0];
     for (const w of this.wings) {
@@ -432,7 +434,7 @@ export class SolarArms {
       const out = Math.max(0, pos.z * dir.z - 1);
       const z = dir.z * (1 + out * Math.min(1, w.ext * 1.6));
       w.root.position.set(pos.x, pos.y, z);
-      w.root.rotation.set(0, 0, angle);
+      w.root.rotation.set(0, beta, alpha, "ZYX");
       // Blankets unfold after the truss is out.
       const unfold = Math.max(0.03, Math.min(1, (w.ext - 0.35) / 0.65));
       for (const b of w.blankets) {
