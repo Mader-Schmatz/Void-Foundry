@@ -1,4 +1,4 @@
-import { canSurvey, fieldLocation, formatDuration, surveyMs, type FieldDef, type GameState } from "../core";
+import { canSurvey, dangerAllowed, defense, fieldLocation, formatDuration, surveyMs, type FieldDef, type GameState } from "../core";
 import { FieldStorages, FlyButton } from "./ShipPanels";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -19,6 +19,11 @@ export function FieldInfo({ field, state, onClose }: { field: FieldDef; state: G
           ×
         </button>
       </div>
+      {field.danger && (
+        <div className={`hint ${dangerAllowed(state, rules, field) ? "" : "warn"}`}>
+          {t("field.danger", { defense: field.danger.defense, have: defense(state, rules), bonus: Math.round((field.danger.bonus - 1) * 100) })}
+        </div>
+      )}
       {scouted ? (
         <>
           <div>{t("field.yield", { value: field.oreMultiplier.toLocaleString("de-DE") })}</div>
@@ -34,7 +39,7 @@ export function FieldInfo({ field, state, onClose }: { field: FieldDef; state: G
         <>
           <div className="hint">{t("field.unknown")}</div>
           {field.survey && (
-            <button disabled={!canSurvey(state, field)} onClick={() => survey(field)}>
+            <button disabled={!canSurvey(state, field, rules)} onClick={() => survey(field)}>
               {t("field.survey", { cost: field.survey.amount, resource: t(`resource.${field.survey.resource}`), time: formatDuration(surveyMs(state, rules)) })}
             </button>
           )}

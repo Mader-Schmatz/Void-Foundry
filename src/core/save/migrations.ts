@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 type RawSave = Record<string, unknown>;
 
@@ -54,6 +54,8 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     }
     return { ...rest, bays, depot: {} };
   },
+  // v15: ship configuration (hull, modules, travelling traders); parseVessel() fills in a fresh ship.
+  14: (save) => ({ ...save, vessel: null }),
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

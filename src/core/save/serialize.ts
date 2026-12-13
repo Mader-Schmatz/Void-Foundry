@@ -1,13 +1,14 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type NexusContainer, type StationState, type Contract } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type NexusContainer, type StationState, type Contract } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 import { parseSettings } from "../settings";
 import { newStation } from "../nexus";
+import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV14 {
-  version: 14;
+interface SaveV15 {
+  version: 15;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -28,13 +29,14 @@ interface SaveV14 {
   storages: Record<string, FieldStorage>;
   bays: Record<string, Bay>;
   depot: Record<string, number>;
+  vessel: VesselState;
   nexusStorage: NexusContainer[];
   station: StationState;
 }
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV14 = {
+  const save: SaveV15 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -55,6 +57,7 @@ export function serialize(state: GameState, savedAt: number): string {
     storages: state.storages,
     bays: state.bays,
     depot: state.depot,
+    vessel: state.vessel,
     nexusStorage: state.nexusStorage,
     station: state.station,
   };
@@ -113,6 +116,7 @@ export function deserialize(json: string): GameState {
     depot: parseLevels(save.depot ?? {}),
     nexusStorage: parseContainers(save.nexusStorage),
     station: parseStationState(save.station),
+    vessel: parseVessel(save.vessel),
   };
 }
 
@@ -279,5 +283,37 @@ function parseClaude(value: unknown): ClaudeState {
       sessions: num(totals.sessions),
       cores: num(totals.cores),
     },
+  };
+}
+
+function parseModule(v: unknown): ShipModule | null {
+  if (!isRecord(v) || typeof v.id !== "number" || !MODULE_CATEGORIES.includes(v.category as ShipModule["category"]) || !RARITIES.includes(v.rarity as ShipModule["rarity"])) return null;
+  return { id: v.id, category: v.category as ShipModule["category"], rarity: v.rarity as ShipModule["rarity"] };
+}
+
+function parseOffer(v: unknown): ModuleOffer | null {
+  const m = isRecord(v) ? parseModule({ ...v, id: 0 }) : null;
+  if (!m || !isRecord(v) || typeof v.key !== "string" || typeof v.price !== "number") return null;
+  return { key: v.key, category: m.category, rarity: m.rarity, price: v.price };
+}
+
+function parseVessel(value: unknown): VesselState {
+  const fresh = newVessel();
+  if (!isRecord(value)) return fresh;
+  const list = (x: unknown) => (Array.isArray(x) ? x.map(parseModule).filter((m): m is ShipModule => m !== null) : []);
+  const tr = value.trader;
+  const trader =
+    isRecord(tr) && typeof tr.arrivedAt === "number" && Array.isArray(tr.offers)
+      ? { arrivedAt: tr.arrivedAt, offers: tr.offers.map(parseOffer).filter((o): o is ModuleOffer => o !== null) }
+      : null;
+  const hull = typeof value.hull === "number" && Number.isFinite(value.hull) ? Math.min(1, Math.max(0, value.hull)) : 1;
+  return {
+    hull,
+    modules: list(value.modules),
+    cargo: list(value.cargo),
+    trader: trader && trader.offers.length > 0 ? trader : null,
+    nextTraderAt: typeof value.nextTraderAt === "number" ? value.nextTraderAt : 0,
+    nextId: typeof value.nextId === "number" ? value.nextId : 1,
+    bought: strings(value.bought),
   };
 }

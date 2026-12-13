@@ -37,6 +37,8 @@ export interface GameState {
   bays: Record<string, Bay>;
   /** Owned units that sit in no slot (removed or no room): kept, never lost. */
   depot: Record<GeneratorId, number>;
+  /** Hull, modules and the travelling trader. */
+  vessel: VesselState;
   /** Containers docked at the Nexus. */
   nexusStorage: NexusContainer[];
   /** Nexus services: visitors, fees, contracts. */
@@ -214,6 +216,12 @@ export interface FieldDef {
   angleOffset: number;
   /** Across the belt: -1 inner edge (towards the star) .. +1 outer edge. Outer fields yield more. */
   radial?: number;
+  /**
+   * Dangerous field: needs this much defence to fly there, scout and mine. While the ship is parked there
+   * the hull takes damage (% of max per minute at the required defence, less with more); with at least half
+   * the hull left the field yields `bonus` times more.
+   */
+  danger?: { defense: number; damagePerMinute: number; bonus: number };
   oreMultiplier: number;
   /** Crystals per drone and second. */
   crystalRate: number;
@@ -299,6 +307,57 @@ export interface Bay {
   stay: boolean;
 }
 
+export type ModuleCategory = "mining" | "hull" | "defense";
+export type Rarity = "common" | "rare" | "epic";
+
+export interface ShipModule {
+  id: number;
+  category: ModuleCategory;
+  rarity: Rarity;
+}
+
+export interface ModuleOffer {
+  /** Unique per offer, so it can be bought only once. */
+  key: string;
+  category: ModuleCategory;
+  rarity: Rarity;
+  price: number;
+}
+
+export interface VesselState {
+  /** Hull integrity as a share of the maximum (0..1; max = base + hull modules). */
+  hull: number;
+  /** Installed modules (at most the module slots). */
+  modules: ShipModule[];
+  /** Bought but not installed. */
+  cargo: ShipModule[];
+  /** A travelling trader waiting for the player, or null. */
+  trader: { arrivedAt: number; offers: ModuleOffer[] } | null;
+  nextTraderAt: number;
+  nextId: number;
+  /** Offer keys already bought (recent ones). */
+  bought: string[];
+}
+
+export interface VesselBalance {
+  hullBase: number;
+  defenseBase: number;
+  moduleSlots: number;
+  slotsPerExpansion: number;
+  maxModuleSlots: number;
+  /** Bonus per module by rarity (common, rare, epic): mining as a share (0.015 = +1.5 %). */
+  values: Record<ModuleCategory, readonly number[]>;
+  caps: Record<ModuleCategory, number>;
+  prices: readonly number[];
+  rarityChance: { rare: number; epic: number };
+  /** Share of max hull per minute. */
+  repairPerMinute: number;
+  /** Dangerous fields pay their bonus only above this share of max hull. */
+  bonusHullShare: number;
+  traderMinutes: number;
+  shopHours: number;
+}
+
 export type FeeLevel = "low" | "mid" | "high";
 
 export interface Contract {
@@ -382,4 +441,5 @@ export interface GameRules {
   layout: LayoutBalance;
   bays: BayBalance;
   station: StationBalance;
+  vessel: VesselBalance;
 }

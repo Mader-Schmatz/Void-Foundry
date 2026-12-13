@@ -8,6 +8,7 @@ import { depositInto, storageStacks } from "./storage";
 import { baysInSync, hasBayRoom, parseBayKey, placeInBay, slotTypeAt, syncBays } from "./bays";
 import { applyServices, depositNexus, newStation, refreshContracts, syncNexusStorage } from "./nexus";
 import { DEFAULT_SETTINGS } from "./settings";
+import { newVessel, stepHull, stepTrader } from "./vessel";
 import type { BaseId, Difficulty, GameRules, GameState, GeneratorDef } from "./types";
 
 
@@ -83,7 +84,7 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
     },
     fields,
   };
-  const served = refreshContracts(applyServices(syncNexusStorage(next, rules), rules, seconds), rules, end);
+  const served = stepTrader(stepHull(refreshContracts(applyServices(syncNexusStorage(next, rules), rules, seconds), rules, end), rules, seconds), rules, end);
   return finishTravel(finishProbe(served, rules, end), end);
 }
 
@@ -169,5 +170,6 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     depot: {},
     nexusStorage: [],
     station: newStation(),
+    vessel: newVessel(),
   };
 }

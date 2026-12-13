@@ -22,7 +22,7 @@ export function FlyButton({ state, to }: { state: GameState; to: ShipLocation })
   const plan = travelPlan(state, to);
   const seconds = Math.ceil(plan.durationMs / 1000);
   return (
-    <button disabled={!canTravel(state, to)} onClick={() => travelTo(to)} title={plan.emergency ? t("ship.emergency.hint") : t("ship.fuel.hint")}>
+    <button disabled={!canTravel(state, to, rules)} onClick={() => travelTo(to)} title={plan.emergency ? t("ship.emergency.hint") : t("ship.fuel.hint")}>
       {plan.emergency ? t("ship.flyEmergency", { seconds }) : t("ship.flyTo", { seconds, fuel: plan.fuel })}
     </button>
   );

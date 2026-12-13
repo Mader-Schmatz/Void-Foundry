@@ -1,4 +1,4 @@
-import type { Difficulty, DifficultyDef, StorageBalance, LayoutBalance, BayBalance, StationBalance } from "../core/types";
+import type { Difficulty, DifficultyDef, StorageBalance, LayoutBalance, BayBalance, StationBalance, VesselBalance } from "../core/types";
 import type { ActivityBalance } from "../core/activity";
 import type { ClaudeBalance } from "../core/claude";
 
@@ -64,6 +64,23 @@ export const bays: BayBalance = {
   solarPerRing: 2,
   rangeSeconds: 8,
   planets: { rocky: { ore: 1.2, crystals: 0 }, lava: { ore: 2, crystals: 0 }, ice: { ore: 0.3, crystals: 0.006 } },
+};
+
+/** Ship configuration: hull, defence, modules, traders (Julian approved 2026-12-13, "erstmal testen"). TODO(balance). */
+export const vessel: VesselBalance = {
+  hullBase: 500,
+  defenseBase: 10,
+  moduleSlots: 3,
+  slotsPerExpansion: 1,
+  maxModuleSlots: 6,
+  values: { mining: [0.015, 0.03, 0.05], hull: [50, 100, 200], defense: [5, 10, 20] },
+  caps: { mining: 0.25, hull: 1000, defense: 60 },
+  prices: [2000, 8000, 30000],
+  rarityChance: { rare: 0.25, epic: 0.06 },
+  repairPerMinute: 0.01,
+  bonusHullShare: 0.5,
+  traderMinutes: 45,
+  shopHours: 4,
 };
 
 /** Nexus services and containers (Julian approved 2026-12-12). TODO(balance). */

@@ -1,4 +1,5 @@
 import { recallShipDrones } from "./bays";
+import { dangerAllowed } from "./vessel";
 import type { GameRules, GameState, ShipLocation } from "./types";
 
 export const fieldLocation = (id: string): ShipLocation => `field:${id}`;
@@ -27,11 +28,12 @@ export function travelMs(rules: GameRules, distance: number): number {
 }
 
 /** Only known places: scouted fields, planets, built stations. */
-export function canTravel(state: GameState, to: ShipLocation): boolean {
+export function canTravel(state: GameState, to: ShipLocation, rules?: GameRules): boolean {
   if (state.ship.travel || state.ship.at === to) return false;
   const p = parseLocation(to);
   if (!p) return false;
-  if (p.kind === "field") return state.fields.scouted.includes(p.id);
+  // Dangerous fields need enough defence.
+  if (p.kind === "field") return state.fields.scouted.includes(p.id) && (!rules || dangerAllowed(state, rules, rules.fields.find((f) => f.id === p.id)));
   if (p.kind === "station") return (state.structures[p.id] ?? 0) > 0;
   return true;
 }

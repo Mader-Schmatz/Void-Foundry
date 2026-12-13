@@ -101,6 +101,11 @@ export function App() {
         </div>
         <StatusBar />
         <div className="menu-buttons">
+          {state.vessel.trader && (
+            <button className="has-unread" onClick={() => useGame.getState().setShipWindow("modules")}>
+              {t("trader.waiting")}
+            </button>
+          )}
           <button onClick={() => toggle("log")} aria-pressed={panel === "log"} className={unread > 0 ? "has-unread" : ""}>
             {unread > 0 ? t("menu.logUnread", { count: unread }) : t("menu.log")}
           </button>

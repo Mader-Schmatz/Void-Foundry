@@ -467,6 +467,8 @@ export class SolarSystemMap {
       const scouting = state?.fields.scouting?.id === f.def.id;
       const r = 32;
       f.ring.clear();
+      // Dangerous fields: a red outer ring.
+      if (f.def.danger) f.ring.circle(0, 0, r + 6).stroke({ width: 1.5 / z, color: 0xd96a5a, alpha: 0.6 });
       if (active) f.ring.circle(0, 0, r).stroke({ width: 2 / z, color: 0xd9c38a, alpha: 0.75 });
       else if (scouted) f.ring.circle(0, 0, r).stroke({ width: 1.5 / z, color: 0x9fb4d8, alpha: 0.5 });
       else {

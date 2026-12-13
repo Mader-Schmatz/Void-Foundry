@@ -75,6 +75,15 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 - [x] Dienste B1–B8: Anlegegebühren, Treibstoffverkauf, Werft, Börse mit schwankenden Preisen, Aufträge, Lagermiete, Helion-Besucher mit Story, sichtbare Besucherschiffe
 - [x] Save v13 (alte Drohnen bauen am aktiven Feld weiter ab)
 
+## Runde 9: Schiff, Module, Solar, Orbits, Sicht (2026-12-13)
+- [x] Alles bewegt sich: Umläufe aus der Uhrzeit (innen ~6 h, außen ~24 h), Felder/Nexus/Stationen drehen mit dem Gürtel, Access Point fest; Kamera folgt dem gewählten Objekt
+- [x] Nahansicht nutzt dieselbe Sonnenposition wie die Karte (Sonne sichtbar, Licht passt); am Feld zeigt die Schiffsansicht die Asteroiden
+- [x] Bauplattform entfernt: Innenraum mit 5 Slots (Schiffserweiterung +1, max. 3), ein Typ pro Slot, max. 10, Depot, Nachbarboni links/rechts
+- [x] Solar: große Paneele an ausfahrbaren Armen, drehen zur Sonne; 3 × 1,3^(Stufe−1), Sonnenfaktor 0,5–2; äußere Felder +30 % Erz und Kristalle
+- [x] Neues Schiffsmodell (Antrieb, Tanks, Gitter, Radiatoren, Wohnmodul, Hangar)
+- [x] Schiffsfenster (Klick aufs Schiff): Hülle, Abwehr, Module (gewöhnlich/selten/episch), Stationsladen, reisende Händler (warten), Trümmerzone Epsilon (gefährlich, Bonus bei halber Hülle)
+- [x] Save v15 (Plattform und Hangars wandern in den Innenraum, Rest ins Depot)
+
 ## Offene Punkte
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).

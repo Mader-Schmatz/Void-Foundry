@@ -3,6 +3,7 @@ import { tradePostMultiplier } from "./colonies";
 import { D, type Decimal } from "./decimal";
 import { baysInSync, bayType, deliveryOf, layoutExtra, parseBayKey, placedCount, syncBays, targetYield } from "./bays";
 import { panelEnergy, sunFactor } from "./sun";
+import { miningBonus } from "./vessel";
 import type { GameRules, GameState, GeneratorDef, Requirement, UpgradeTarget } from "./types";
 
 /** Global production multiplier: 1 + today's Claude boost + station bonuses. */
@@ -108,7 +109,7 @@ export function rates(input: GameState, rules: GameRules): Rates {
         const y = targetYield(state, rules, bay.target);
         const dest = deliveryOf(state, key, bay);
         if (!y || !dest) continue;
-        const ore = (def.produces?.rate ?? 0) * bay.level * oreM * y.ore;
+        const ore = (def.produces?.rate ?? 0) * bay.level * oreM * y.ore * miningBonus(state, rules);
         const crystals = bay.level * y.crystals * crystalM;
         r.deployed[bay.target] = (r.deployed[bay.target] ?? 0) + bay.level;
         if (dest === "hold") {

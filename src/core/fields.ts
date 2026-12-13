@@ -1,7 +1,9 @@
 import type { FieldDef, GameRules, GameState } from "./types";
+import { dangerAllowed } from "./vessel";
 
-export function canSurvey(state: GameState, field: FieldDef): boolean {
+export function canSurvey(state: GameState, field: FieldDef, rules?: GameRules): boolean {
   if (!field.survey || state.fields.scouted.includes(field.id) || state.fields.scouting) return false;
+  if (rules && !dangerAllowed(state, rules, field)) return false;
   return state.resources[field.survey.resource].gte(field.survey.amount);
 }
 
@@ -13,7 +15,7 @@ export function surveyMs(state: GameState, rules: GameRules): number {
 }
 
 export function startSurvey(state: GameState, field: FieldDef, nowMs: number, rules: GameRules): GameState {
-  if (!canSurvey(state, field) || !field.survey) return state;
+  if (!canSurvey(state, field, rules) || !field.survey) return state;
   const { resource, amount } = field.survey;
   return {
     ...state,

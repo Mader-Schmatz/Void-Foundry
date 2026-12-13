@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import {
+  buyModule, defense, dismissTrader, installModule, maxHull, miningBonus, moduleSlots, moduleValue, parseLocation, removeModule, stationOffers,
+  type ModuleOffer, type ShipModule,
   bayKeys, bayType, canBuy, depotCount, formatNumber, generatorAvailable, generatorCost, layoutStrength, maxLevel, moveBay, panelEnergy, parseBayKey, slotBonus,
   slotFromDepot, slotTypeAt, sunFactor, unslot, type GameState, type GeneratorDef,
 } from "../core";
@@ -23,7 +25,7 @@ export const LOOK: Record<string, { color: string; mark: string }> = {
   powerNode: { color: "#5b8fd9", mark: "ϟ" },
 };
 
-const TABS: readonly ShipTab[] = ["overview", "interior", "hangar", "solar"];
+const TABS: readonly ShipTab[] = ["overview", "interior", "modules", "hangar", "solar"];
 const genName = (kind: string) => t(rules.generators.find((g) => g.id === kind)?.nameKey ?? kind);
 
 /** The ship's window (click on the ship): overview, interior slots, hangars and solar arms. */
@@ -61,6 +63,7 @@ export function ShipWindow({ state }: { state: GameState }) {
             {tab === "interior" && <Interior state={state} />}
             {tab === "hangar" && <HangarList state={state} />}
             {tab === "solar" && <Solar state={state} />}
+            {tab === "modules" && <Modules state={state} />}
           </div>
         </div>
       </div>
@@ -76,6 +79,29 @@ function Overview({ state }: { state: GameState }) {
     <>
       <h3>{t("ship.tab.overview")}</h3>
       <p>{state.ship.at ? t("ship.window.at", { place: locationName(state, state.ship.at) }) : t("ship.window.travelling")}</p>
+      <div className="ship-stats ship-stats-main">
+        <div>
+          <span className="hint">{t("ship.stat.hull")}</span>
+          <strong>
+            {formatNumber(state.vessel.hull * maxHull(state, rules))} / {formatNumber(maxHull(state, rules))}
+          </strong>
+          <div className="bar">
+            <span style={{ width: `${Math.round(state.vessel.hull * 100)}%` }} className={state.vessel.hull < rules.vessel.bonusHullShare ? "low" : ""} />
+          </div>
+        </div>
+        <div>
+          <span className="hint">{t("ship.stat.defense")}</span>
+          <strong>{formatNumber(defense(state, rules))}</strong>
+        </div>
+        <div>
+          <span className="hint">{t("ship.stat.modules")}</span>
+          <strong>
+            {state.vessel.modules.length} / {moduleSlots(state, rules)}
+          </strong>
+          {miningBonus(state, rules) > 1 && <span className="hint">{t("module.miningTotal", { value: ((miningBonus(state, rules) - 1) * 100).toFixed(1) })}</span>}
+        </div>
+      </div>
+      <p className="hint">{t("ship.hullHelp")}</p>
       <div className="ship-stats">
         <div>
           <span className="hint">{t("ship.stat.slots")}</span>
@@ -306,6 +332,84 @@ function Solar({ state }: { state: GameState }) {
             {t("solar.mountFromDepot")}
           </button>
         </p>
+      )}
+    </>
+  );
+}
+
+const moduleText = (m: Pick<ShipModule, "category" | "rarity">) =>
+  t(`module.effect.${m.category}`, { value: m.category === "mining" ? (moduleValue(rules, m) * 100).toFixed(1) : formatNumber(moduleValue(rules, m)) });
+
+function ModuleCard({ m, children }: { m: Pick<ShipModule, "category" | "rarity">; children?: React.ReactNode }) {
+  return (
+    <div className={`module-card rarity-${m.rarity}`}>
+      <div>
+        <strong>{t(`module.${m.category}`)}</strong> <span className={`rarity rarity-${m.rarity}`}>{t(`rarity.${m.rarity}`)}</span>
+        <div className="hint">{moduleText(m)}</div>
+      </div>
+      <div className="row">{children}</div>
+    </div>
+  );
+}
+
+/** Installed modules, the cargo hold, the shop of the station the ship is docked at, and a waiting trader. */
+function Modules({ state }: { state: GameState }) {
+  const slots = moduleSlots(state, rules);
+  const full = state.vessel.modules.length >= slots;
+  const at = state.ship.at ? parseLocation(state.ship.at) : null;
+  const shopStation = at?.kind === "station" && rules.structures.find((s) => s.id === at.id && s.site === "space");
+  const offers = shopStation ? stationOffers(state, rules, shopStation.id, state.lastTickAt).filter((o) => !state.vessel.bought.includes(o.key)) : [];
+  const trader = state.vessel.trader;
+  const offerButton = (o: ModuleOffer) => (
+    <button disabled={state.resources.credits.lt(o.price)} onClick={() => update((s) => buyModule(s, o))}>
+      {t("module.buy")} · {formatNumber(o.price)} {t("resource.credits")}
+    </button>
+  );
+  return (
+    <>
+      <h3>{t("module.installed", { used: state.vessel.modules.length, total: slots })}</h3>
+      <p className="hint">{t("module.help")}</p>
+      {state.vessel.modules.length === 0 && <p className="hint">{t("module.none")}</p>}
+      {state.vessel.modules.map((m) => (
+        <ModuleCard key={m.id} m={m}>
+          <button onClick={() => update((s) => removeModule(s, m.id))}>{t("module.remove")}</button>
+        </ModuleCard>
+      ))}
+      {state.vessel.cargo.length > 0 && <h3>{t("module.cargo")}</h3>}
+      {state.vessel.cargo.map((m) => (
+        <ModuleCard key={m.id} m={m}>
+          <button disabled={full} title={full ? t("module.full") : ""} onClick={() => update((s) => installModule(s, rules, m.id))}>
+            {t("module.install")}
+          </button>
+        </ModuleCard>
+      ))}
+      {trader && (
+        <>
+          <h3>{t("trader.title")}</h3>
+          <p className="hint">{t("trader.help")}</p>
+          {trader.offers.map((o) => (
+            <ModuleCard key={o.key} m={o}>
+              {offerButton(o)}
+            </ModuleCard>
+          ))}
+          <button onClick={() => update((s) => dismissTrader(s, rules, Date.now()))}>
+            {t("trader.dismiss")}
+          </button>
+        </>
+      )}
+      <h3>{t("module.shop")}</h3>
+      {shopStation ? (
+        offers.length > 0 ? (
+          offers.map((o) => (
+            <ModuleCard key={o.key} m={o}>
+              {offerButton(o)}
+            </ModuleCard>
+          ))
+        ) : (
+          <p className="hint">{t("module.soldOut")}</p>
+        )
+      ) : (
+        <p className="hint">{t("module.shopWhere")}</p>
       )}
     </>
   );
