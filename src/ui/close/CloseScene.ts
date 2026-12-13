@@ -1,6 +1,6 @@
 import {
-  AmbientLight, AdditiveBlending, BoxGeometry, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, Line, LineBasicMaterial,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, SphereGeometry, Sprite, Vector3,
+  AmbientLight, AdditiveBlending, BoxGeometry, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight,
+  Mesh, MeshBasicMaterial, Object3D, MeshStandardMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, SphereGeometry, Sprite, Vector3,
   ACESFilmicToneMapping, BackSide, CanvasTexture, SRGBColorSpace, ShaderMaterial, Vector2, WebGLRenderer,
 } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -11,8 +11,9 @@ import { createRng, isHangar, parseBayKey, planetPosition, stationAt, stationByI
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceMaps } from "../gfx/surfaceClient";
 import type { CloseTarget } from "../map/SolarSystemMap";
 import { SystemGeometry } from "../map/geometry";
+import { MinerSwarm, minerMaterials, type MinerMaterials } from "./miner";
 import {
-  asteroidGeometry, buildAccessGate, buildAurexShip, buildNexus, SolarArms, buildDrone, buildTradeStation, TRADE_SOLAR, setCrateFill, type CrateView, cityLights, disposeTree, glowSprite, planetTexture,
+  asteroidGeometry, buildAccessGate, buildAurexShip, buildNexus, SolarArms, buildTradeStation, TRADE_SOLAR, setCrateFill, type CrateView, cityLights, disposeTree, glowSprite, planetTexture,
   type AurexShip, type NexusModel,
 } from "./models";
 
@@ -22,10 +23,13 @@ const CYCLE_S = 26;
 const EXIT_WHEEL = 240;
 
 interface DroneView {
-  obj: Group;
-  pod: Group | Mesh | undefined;
+  /** Transform only (not in the scene): the miner itself is drawn by the instanced swarm. */
+  obj: Object3D;
+  /** Ore in the hopper (on the way home). */
+  ore: boolean;
+  /** The drill turns while it works. */
+  drilling: boolean;
   rock: Vector3;
-  laser: Line;
   offset: number;
 }
 
@@ -52,6 +56,8 @@ export class CloseScene {
   private ship: AurexShip | null = null;
   private spin: { obj: Group | Mesh; speed: number; axis: "x" | "y" | "z" }[] = [];
   private drones: DroneView[] = [];
+  private swarm: MinerSwarm | null = null;
+  private minerMats: MinerMaterials | null = null;
   private droneKey = "";
   private droneHome = new Vector3(-60, 6, -20);
   private rocks: Vector3[] = [];
@@ -602,7 +608,7 @@ export class CloseScene {
       this.setDrones(total, nHeavy);
     }
     const home = this.droneHome;
-    for (const d of this.drones) {
+    this.drones.forEach((d, i) => {
       const p = (t / CYCLE_S + d.offset) % 1;
       const work = d.rock;
       if (p < 0.3) {
@@ -610,50 +616,49 @@ export class CloseScene {
         d.obj.position.lerpVectors(home, work, k);
         d.obj.position.y += Math.sin(k * Math.PI) * 3;
         d.obj.lookAt(work);
-        d.laser.visible = false;
-        if (d.pod) d.pod.visible = false;
+        d.drilling = false;
+        d.ore = false;
       } else if (p < 0.72) {
-        // Hover and mine: the laser flickers.
-        d.obj.position.copy(work).add(new Vector3(Math.sin(t * 1.3 + d.offset * 9) * 0.3, 1.2, Math.cos(t + d.offset * 5) * 0.3));
+        // Hover at the rock, drill turning; the hopper fills up.
+        d.obj.position.copy(work).add(new Vector3(Math.sin(t * 1.3 + d.offset * 9) * 0.2, 0.9, Math.cos(t + d.offset * 5) * 0.2));
         d.obj.lookAt(work);
-        d.laser.visible = Math.sin(t * 25 + d.offset * 40) > -0.6;
-        const pos = d.laser.geometry.attributes.position!;
-        pos.setXYZ(0, d.obj.position.x, d.obj.position.y - 0.2, d.obj.position.z);
-        pos.setXYZ(1, work.x, work.y - 0.3, work.z);
-        pos.needsUpdate = true;
-        if (d.pod) d.pod.visible = p > 0.5;
+        d.drilling = true;
+        d.ore = p > 0.5;
       } else {
         const k = smooth((p - 0.72) / 0.28);
         d.obj.position.lerpVectors(work, home, k);
         d.obj.position.y += Math.sin(k * Math.PI) * 3;
         d.obj.lookAt(home);
-        d.laser.visible = false;
-        if (d.pod) d.pod.visible = true;
+        d.drilling = false;
+        d.ore = true;
       }
       // Inside the ship's hangar the drone is hidden.
-      d.obj.visible = !(this.target.kind === "ship" && d.obj.position.distanceTo(home) < 1.5);
-    }
+      const visible = !(this.target.kind === "ship" && d.obj.position.distanceTo(home) < 1.5);
+      this.swarm?.set(i, d.obj.position, d.obj.position.clone().add(d.obj.getWorldDirection(this.dir)), d.obj.scale.x, d.drilling ? t * 14 + d.offset * 7 : d.offset * 7, d.ore, visible);
+    });
+    this.swarm?.commit();
   }
+  private dir = new Vector3();
 
   private setDrones(total: number, heavy: number): void {
-    for (const d of this.drones) {
-      this.scene.remove(d.obj, d.laser);
-      disposeTree(d.obj);
-      disposeTree(d.laser);
+    // All miners are one instanced swarm: a few draw calls, however many there are.
+    if (this.swarm) {
+      this.scene.remove(this.swarm.group);
+      this.swarm.dispose();
     }
+    this.minerMats ??= minerMaterials();
+    this.swarm = new MinerSwarm(total, this.minerMats);
+    this.scene.add(this.swarm.group);
     this.drones = [];
     const rng = createRng(total * 31 + heavy);
+    const size = this.target.kind === "ship" ? 0.55 : 0.7;
     for (let i = 0; i < total; i++) {
-      const obj = buildDrone(i < heavy);
-      obj.scale.setScalar(this.target.kind === "ship" ? 1 : 1.3);
-      const geo = new BufferGeometry();
-      geo.setAttribute("position", new Float32BufferAttribute([0, 0, 0, 0, 0, 0], 3));
-      const laser = new Line(geo, new LineBasicMaterial({ color: 0xff9a4d, transparent: true, opacity: 0.9, blending: AdditiveBlending }));
-      laser.visible = false;
+      const obj = new Object3D();
+      // Heavy drones are the same miner, a size bigger.
+      obj.scale.setScalar(i < heavy ? size * 1.4 : size);
       const rock = this.rocks[Math.floor(rng() * this.rocks.length)]!.clone();
       if (this.target.kind === "ship") rock.add(new Vector3((rng() - 0.5) * 30, (rng() - 0.5) * 10, (rng() - 0.5) * 30));
-      this.scene.add(obj, laser);
-      this.drones.push({ obj, pod: obj.getObjectByName("pod") as Mesh | undefined, rock, laser, offset: i / Math.max(1, total) });
+      this.drones.push({ obj, ore: false, drilling: false, rock, offset: i / Math.max(1, total) });
     }
   }
 

@@ -472,32 +472,6 @@ export class SolarArms {
   }
 }
 
-/** Mining drone: compact body in house colors, four rotor arms and a work light. */
-export function buildDrone(heavy = false): Group {
-  const g = new Group();
-  const s = heavy ? 1.6 : 1;
-  const body = new Mesh(new BoxGeometry(0.6 * s, 0.25 * s, 0.4 * s), std(AUREX.ivory, { roughness: 0.4 }));
-  g.add(body);
-  const stripe = new Mesh(new BoxGeometry(0.62 * s, 0.06 * s, 0.42 * s), std(AUREX.gold, { metalness: 0.9, roughness: 0.3 }));
-  g.add(stripe);
-  const armMat = std(AUREX.navy);
-  for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
-    const arm = new Mesh(new BoxGeometry(0.5 * s, 0.05 * s, 0.05 * s), armMat);
-    arm.position.set(x * 0.3 * s, 0, z * 0.25 * s);
-    arm.rotation.y = x * z * 0.8;
-    g.add(arm);
-  }
-  const light = glowSprite(0xbfe6ff, 0.6 * s, 0.9);
-  light.position.set(0.32 * s, 0, 0);
-  g.add(light);
-  // Ore pod shown on the way home.
-  const pod = new Mesh(new IcosahedronGeometry(0.18 * s, 0), std(0xb08a5a, { roughness: 0.9, metalness: 0.1 }));
-  pod.position.set(0, -0.22 * s, 0);
-  pod.name = "pod";
-  g.add(pod);
-  return g;
-}
-
 /**
  * Asteroid: a closed icosphere (shared vertices, so nothing can tear open), shaped only by
  * functions of the position: a few big dents, fractal noise and craters. Colors follow the
