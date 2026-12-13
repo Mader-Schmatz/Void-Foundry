@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, BoxGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial,
-  TorusGeometry, Quaternion, Vector3, type BufferGeometry, type Material, type Object3D,
+  TorusGeometry, Quaternion, Vector3, Box3, type BufferGeometry, type Material, type Object3D,
 } from "three";
 import { createRng, type PlanetKind } from "../../core";
 import { fbm, makeNoise3 } from "../gfx/noise";
@@ -354,6 +354,8 @@ interface WingView {
   blankets: Mesh[];
   mount: { pos: Vector3; dir: Vector3 };
   ext: number;
+  /** Hidden because it would cut into a station (while docked). */
+  hidden: boolean;
 }
 
 /**
@@ -421,8 +423,30 @@ export class SolarArms {
       const box = new Mesh(new BoxGeometry(0.5, 0.6, 3.4), std(AUREX.ivory, { metalness: 0.3, roughness: 0.4 }));
       root.add(box);
       this.group.add(root);
-      this.wings.push({ root, blankets, mount, ext: old.get(mount) ?? 0.02 });
+      this.wings.push({ root, blankets, mount, ext: old.get(mount) ?? 0.02, hidden: false });
     }
+  }
+
+  /** Number of wings built. */
+  get count(): number {
+    return this.wings.length;
+  }
+
+  /** World-space box of wing i (mast and blankets), also while it is hidden. */
+  wingBox(i: number, into = new Box3()): Box3 {
+    const w = this.wings[i];
+    if (!w) return into.makeEmpty();
+    const was = w.root.visible;
+    w.root.visible = true;
+    into.setFromObject(w.root);
+    w.root.visible = was;
+    return into;
+  }
+
+  /** Hides wing i (it would cut into something), or shows it again. */
+  setHidden(i: number, hidden: boolean): void {
+    const w = this.wings[i];
+    if (w) w.hidden = hidden;
   }
 
   /**
@@ -459,6 +483,8 @@ export class SolarArms {
         b.scale.y = unfold;
         b.position.y = (b.userData.up as number) * (len * unfold / 2 + 0.3);
       }
+      w.root.visible = !w.hidden;
+      if (w.hidden) continue;
       const i = dir.z > 0 ? 0 : 1;
       reach[i] = Math.max(reach[i]!, Math.abs(z) + 1.8);
     }
@@ -535,6 +561,8 @@ export interface NexusModel {
   solarAnchor: Vector3;
   /** Container cages, in the order of the station's containers. */
   crates: CrateView[];
+  /** Solid parts as boxes in the station's own coordinates (to keep docked ships' wings out of them). */
+  solids: Box3[];
 }
 
 /** Container kinds hanging at a space station: one crate per simple container, a double crate per complex one. */

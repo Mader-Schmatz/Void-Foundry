@@ -14,7 +14,7 @@
  * six docking arms with lights, cargo racks on the ring and a beacon mast on top.
  */
 import {
-  BoxGeometry, BufferGeometry, CapsuleGeometry, CylinderGeometry, Euler, Group, Matrix4, Mesh, Quaternion, SphereGeometry,
+  Box3, BoxGeometry, BufferGeometry, CapsuleGeometry, CylinderGeometry, Euler, Group, Matrix4, Mesh, Quaternion, SphereGeometry,
   TorusGeometry, Vector3, type Material,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -29,8 +29,12 @@ const place = (g: BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 
 /** Collects geometry per material and merges it into one mesh each. */
 class Kit {
   private parts = new Map<Mat, BufferGeometry[]>();
+  /** Bounding box of every part (local), for collision checks. */
+  readonly boxes: Box3[] = [];
   constructor(readonly mats: MinerMaterials) {}
   add(mat: Mat, g: BufferGeometry): void {
+    g.computeBoundingBox();
+    if (g.boundingBox) this.boxes.push(g.boundingBox.clone());
     const list = this.parts.get(mat) ?? [];
     list.push(g.index ? g.toNonIndexed() : g);
     this.parts.set(mat, list);
@@ -180,6 +184,7 @@ export function buildSpaceStation(opts: { containers?: readonly ContainerKind[] 
   k.build(root);
 
   const crates: CrateView[] = [];
+  const solids: Box3[] = [...k.boxes];
   (opts.containers ?? []).forEach((kind, i) => {
     const c = crate(mats, kind);
     // Two rows, one on each side of the keel; complex containers are longer.
@@ -187,6 +192,8 @@ export function buildSpaceStation(opts: { containers?: readonly ContainerKind[] 
     c.group.position.set(x + (kind === "complex" ? 1 : 0), keelY, i % 2 ? -1.5 : 1.5);
     root.add(c.group);
     crates.push(c.view);
+    c.group.updateMatrix();
+    solids.push(new Box3().setFromObject(c.group));
   });
 
   // A dish antenna that slowly turns (the scene spins "rings").
@@ -204,7 +211,7 @@ export function buildSpaceStation(opts: { containers?: readonly ContainerKind[] 
     const side = i % 2 === 0 ? 1 : -1;
     mounts.push({ pos: new Vector3(0, 0, side * (14 + Math.floor(i / 2) * 4.6)), dir: new Vector3(0, 0, side) });
   }
-  return { root, rings: [dish], port: { x: port.x, y: port.y, z: port.z }, mounts, solarAnchor: new Vector3(0.8, ty, 0), crates };
+  return { root, rings: [dish], port: { x: port.x, y: port.y, z: port.z }, mounts, solarAnchor: new Vector3(0.8, ty, 0), crates, solids };
 }
 
 /** Where the trade station's solar truss sits, and its two wings. */
