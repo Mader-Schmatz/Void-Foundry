@@ -1,8 +1,150 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Nächster Schritt: Julians Antworten auf die offenen Fragen am Ende, dann Umsetzung von M7 beginnend mit Spec 7.1.
+> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). Nächster Schritt: Plan für M7 (Abschnitt 0.3) von Julian bestätigen lassen, dann M7 umsetzen.
+> **Wo Julians Antworten dem Rest dieser Datei widersprechen, gelten seine Antworten (Abschnitt 0).**
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
+
+---
+
+## 0. Entscheidungen von Julian (2026-12-19)
+
+Julians Antworten stehen wörtlich in `docs/roadmap-antworten.md`. Hier die Folgen für diese Roadmap. Abschnitte 1–8 bleiben als Analyse stehen, die Punkte unten haben Vorrang.
+
+### 0.1 Was sich an der Roadmap ändert
+
+| Thema | Entscheidung | betrifft |
+|---|---|---|
+| Rechenkerne (A1) | Kerne verkürzen die Sondenflugzeit zum Access Point, höchstens 50 %. Jeder Knoten bleibt ohne Kerne erreichbar. Kerne aus Aurex-Aufträgen zählen nur hierfür, nie für den Tagesboost. | R5 entfällt in dieser Form, B14 |
+| Lagergröße (A2, C3) | Ein Container hält etwa 45 min Förderung der Station und wächst mit ihr. Danach Überlauf-Export zu 40 %, ohne Schalter. Drohnen pausieren nie. | R2, Spec 7.2 |
+| Angebote und Aufträge (A3) | Angebote haben eine großzügige Annahmefrist. Angenommene Aufträge laufen nie ab, können gegen Kosten abgebrochen werden. Höchstens 5 gleichzeitig. | R8, B10 |
+| Reisekosten (A4) | Kein Forschungsfaktor mehr. Treibstoff hängt am Schiffsgewicht (Paneele, Abteile, Drohnen …), wächst langsamer als das Einkommen, Anzeige in der Schiffskonfiguration. Notreise ohne Treibstoff ist immer möglich. | R15, B2 |
+| Leistung (A5) | Alte Grenzen aus CLAUDE.md gelten nicht mehr: so viel RAM/CPU wie für flüssiges Spielen nötig. Standard bleibt 60 fps, starke Drosselung ohne Fokus und minimiert, 3D pausiert ohne Bewegung, `syncWorld` raus aus dem heißen Pfad. | R17, B16 entfällt |
+| Texte (A6) | Alle veralteten Texte an die gewählte Story anpassen. | R18 |
+| Architektur (A7) | Claude entscheidet frei, größere Umbauten vorher als Plan. Saves gehen nie kaputt: jede Version mit Migration und Fixture. | alle |
+| Start (B1) | Spec 7.1 umsetzen, höchste Priorität, Test über 500 Seeds × alle Schwierigkeiten × Alpha/Beta. | R1 |
+| Felder (B2) | Alle Felder kosten anfangs gleich viel, jede Vermessung verteuert die nächste. Ertragsfaktor zufällig (seeded, im Save), etwa 70–140 % des Basiswerts, erst nach der Vermessung sichtbar. Kristall- und Gefahrenfelder behalten ihren Typ. | neu in M7 |
+| Story (C1) | Variante A „Das Echo“, Bordcomputer TALLY aus C als Stimme, ≤ 50 Wörter je Eintrag. | R18 |
+| Reihenfolge (C2) | Sprungtor vor Expeditionen. CLAUDE.md angepasst. | Pakete |
+| Sternenstaub (C4) | Schwellen-Boni (50/100/200/400) **und** ein Laden. Bonus und Schwellen hängen am insgesamt verdienten Sternenstaub, der Laden zieht nur vom Guthaben ab. | R3, Spec 7.3 |
+| Sprung überlebt (C5) | Sternenstaub, Statistiken, Claude-Daten, Einstellungen, **eingebaute Schiffsmodule, Schiffsfarben und Optik**. | R3 |
+| Wachstum (C6) | Mk II/III für Drohnen, Raffinerien, Solar **und** gelegentlich neue Slots über Forschung/Prestige. Moderate Faktoren, Test „10 Prestiges < 1e15/s“ Pflicht. | R6 |
+| Aufräumen (C7) | Energieverteiler wie B6 umbauen. Kristalle werden Forschungswährung (höhere Knoten, Torsegmente, Mk-Aufrüstung), Verkaufspreis sinkt deutlich. **Lagermiete und Besucher-Dienste bleiben.** | B6, B9 entfällt, R16 |
+| Expeditionen (C8) | Eigenes Expeditionsschiff über Forschung, das Hauptschiff baut weiter ab. | R9 |
+| Forschung (C9) | Der Bauplan-Baum bleibt das Forschungssystem. **Kein Labor (R5) vorerst**, erst wieder vorschlagen, falls nach M8 Wachstum fehlt. | R5 zurückgestellt |
+| Schwierigkeit (C10) | Wird bei jedem Sprung neu gewählt, zusammen mit dem Zielsystem. | R20 |
+
+### 0.2 Neue Pakete
+
+| Paket | Inhalt |
+|---|---|
+| **M7 – Fundament** | R1 (B1), Reisekosten nach Gewicht (A4), Lager 45 min + Export (A2/C3, R2), Felder mit Zufallsertrag (B2), Aufträge mit Annahmefrist (A3), Rechenkerne für Sonden (A1), Energieverteiler (C7/B6), Leistung (A5, R17), Zielleiste (R4), Geometrie im Core (R13), Flow-Test und Fixtures (R19) |
+| **M8 – Sprungtor** | R3 mit Schwellen und Laden (C4) und Übertrag (C5), R11-Basiszähler, R18 Story „Das Echo“ + TALLY mit Textkorrekturen (C1, A6), R20 mit Systemwahl und Schwierigkeit pro Sprung (C10) |
+| **M9 – Wachstum** | Mk-Generationen und neue Slots (C6, R6), Kristalle als Forschungswährung inkl. neuem Preis-Balancing (C7), R7 Legierung falls nötig, R14 Komfort |
+| **M10 – Expeditionen und Events** | R8 Inbox mit Annahmefristen (A3), R9 mit eigenem Expeditionsschiff (C8), R16 nur Module (Dienste bleiben), R10 Shuttles |
+| **M11 – Statistiken und Achievements** | R11-Ansicht, R12 |
+
+Hinweis zu C7: Der Kristall-Preis und die Kristallkosten der Knoten hängen eng mit A1 (Sonden) zusammen. Ich ziehe deshalb den Teil „Kristalle bezahlen höhere Knoten, Verkaufspreis sinkt“ nach M7 vor. Mk-Aufrüstung und Torsegmente kommen mit M8/M9 dazu.
+
+### 0.3 Plan für M7 (wartet auf Julians OK)
+
+Die Rechnungen zu A2, A4 und C7 stehen hier. Jede Save-Version bekommt eine eigene Migration und eine Fixture-Datei aus der Version davor.
+
+**Reihenfolge und Save-Versionen**
+
+| Schritt | Inhalt | Save |
+|---|---|---|
+| 1 | Fixture `v16.json` anlegen; `SystemGeometry` nach `src/core/geometry.ts` (R13); Flow-Bot als Test (R19, erst nur messen) | – |
+| 2 | Sicherer Start (Spec 7.1): Access Point tankt gratis, Starthilfe bei 0 Drohnen, Test 500 Seeds × 3 Schwierigkeiten × Alpha/Beta | v17 |
+| 3 | Reisekosten nach Gewicht, Anzeige in der Schiffskonfiguration, Notreise immer möglich | – (wird berechnet) |
+| 4 | Felder: gleiche Startkosten, steigend; Zufallsertrag im Save; sichtbar nach Vermessung | v18 |
+| 5 | Container 45 min, Überlauf-Export, Drohnen pausieren nie | v19 |
+| 6 | Aufträge: Annahmefrist, angenommen ohne Ablauf, Abbruch gegen Kosten, max. 5 | v20 |
+| 7 | Rechenkerne verkürzen Sonden; Kristalle als Zusatzkosten ab Stufe 6, neuer Kristallpreis | v21 |
+| 8 | Energieverteiler pro Einheit (B6) | – |
+| 9 | Zielleiste (R4) | v22 (erledigte Ziele) |
+| 10 | Leistung: `syncWorld` nur beim Laden und nach Aktionen, 3D-Pause ohne Bewegung, Drosselung ohne Fokus | – |
+| 11 | Flow-Test scharf schalten mit Zielkorridoren, `docs/progress.md` | – |
+
+**A2 – Rechnung zur Lagergröße**
+
+Förderung einer Station = Drohnen-Einheiten × Erz je Einheit × Feldfaktor × Lizenzen × Produktionsbonus (ohne Claude-Boost, damit die Größe nicht täglich schwankt).
+
+| Zeitpunkt | Station | Förderung | 45 min | heute (einfacher Container) |
+|---|---|---|---|---|
+| ~15 min, erste Station | 10 Minen-Drohnen, Feld 1,0, Bonus 1,15 | 11,5 Erz/s | 31.000 | 4.000 (≈ 6 min) |
+| ~1 h | 50 schwere Drohnen × 8, Feld 1,0, Firmware 1,5, 2 Stationen 1,3 | 780 Erz/s | 2,1 Mio | 4.000 (≈ 5 s) |
+| ~2–3 h | wie oben, äußeres Feld 1,3 × Zufall 1,4, 3 Stationen 1,45 | 1.580 Erz/s | 4,3 Mio | 4.000 (≈ 3 s) |
+| M9, Mk III (Faktor 2,5 je Generation) | 50 Einheiten Mk III | ~10.000 Erz/s | 27 Mio | – |
+
+Formel: `Kapazität(einfacher Container, Stufe 1) = max(4.000, Förderung × 2.700 s)`, verteilt auf seine 4 Plätze (Stapelgröße = Kapazität / 4). Jede Ausbaustufe bringt wie heute weitere Plätze mit derselben Stapelgröße, also +45 min je 4 Plätze. Komplexe Container haben dieselbe Stapelgröße und starten mit 24 Plätzen (4,5 h). Werden Drohnen abgezogen, schrumpft die Kapazität, der Inhalt bleibt aber vollständig liegen (nur neues Material geht dann in den Export).
+
+**A4 – Formel für die Reisekosten**
+
+```
+Gewicht (t) = 100 (Rumpf)
+            + 1 je Minen-Drohne, 3 je schwerer Drohne, 6 je Raffinerie, 2 je Energieverteiler (im Schiff)
+            + 2 je Solar-Einheit, 10 Solarring, 25 je Schiffserweiterung, 5 je Frachtraum-Stufe, 3 je Modul
+Treibstoff = ceil( Entfernung / 50 × sqrt(Gewicht / 100) )   // Erz
+gratis ab Access Point, eigener Raumstation und Handelsstation
+zu wenig Erz → Notreise ohne Treibstoff, 3× langsamer (immer möglich)
+```
+
+| Zeitpunkt | Gewicht | Faktor | ein Sprung im Gürtel (700–1.400 Einheiten) | Einkommen | Kosten in Sekunden Einkommen |
+|---|---|---|---|---|---|
+| Start | 100 t | 1,00 | 14–28 Erz | – | (Access Point gratis) |
+| ~15 min | ~160 t | 1,27 | 18–36 Erz | ~35 Erz/s | ~1 s |
+| ~1 h, Schiff voll | ~650 t | 2,55 | 36–72 Erz | ~600 Erz/s | ~0,1 s |
+
+Die Wurzel sorgt dafür, dass doppeltes Gewicht nur +41 % Treibstoff kostet, während das Einkommen linear mit den Einheiten wächst. Der Ausbau fühlt sich also nie wie eine Strafe an. Gewicht und Kosten zum gewählten Ziel stehen in der Schiffskonfiguration.
+
+**C7 – Kristall-Balancing**
+
+Kristallförderung je Drohnen-Einheit: Gamma 0,002/s, Delta 0,004/s, Epsilon 0,006/s (× 1,5 bei halber Hülle), Eisplanet 0,006/s.
+
+| Quelle | Kristalle/h |
+|---|---|
+| 30 Einheiten am Schiff, Gamma (ab ~40 min) | 216 |
+| Station mit 50 Einheiten an Gamma | 360 |
+| Station mit 50 Einheiten an Delta | 720 |
+| typisch ab Stunde 2 (Schiff + 2 äußere Stationen) | ~1.000–1.300 |
+
+Neue Kristallkosten (zusätzlich zu den heutigen Kosten der Knoten):
+
+| Stufe | Knoten | Kristalle je Knoten | Summe |
+|---|---|---|---|
+| 1–5 | 15 | 0 | 0 (Kristalle gibt es erst ab ~40 min) |
+| 6 | 5 | 25 | 125 |
+| 7 | 5 | 80 | 400 |
+| 8 | 4 | 200 | 800 |
+| Sprungtor-Knoten und Segmente (M8) | – | 300 + 500 | 800 |
+
+Gesamt ~2.100 Kristalle zwischen Minute 40 und Stunde 3,5. Bei ~200 bis ~1.300 Kristallen pro Stunde passt das in das Ziel „erstes Tor nach 2–4 h“. Der Flow-Test sichert es ab.
+
+Neue Preise (bisher Börse 450, Kristallhandel 400, Export geplant 180):
+
+| | alt | neu |
+|---|---|---|
+| Börse (Grundpreis, ±35 %) | 450 Cr | 60 Cr |
+| Kristallhandel (automatisch) | 400 Cr | 50 Cr |
+| Überlauf-Export (40 %) | (180) | 24 Cr |
+| Auftrags-Referenzpreis | 450 Cr | 60 Cr, Liefermenge 2 → 15 |
+
+Wirkung: 0,1 Kristalle/s brachten bisher ~45 Cr/s (mehr als der ganze Metallhandel), jetzt ~5 Cr/s. Kristalle sind damit Forschungsstoff, Überschuss bleibt verkaufbar.
+
+**A1 – Rechenkerne für Sonden**
+
+`1 Kern = 5 s kürzere Flugzeit`, höchstens 50 % der Flugzeit, einsetzbar beim Start oder während des Flugs. Mit den heutigen Flugzeiten (10 s bis 240 s) spart man höchstens 2 min pro Sonde, das ist kaum spürbar. **Vorschlag:** Flugzeiten ab Stufe 5 verlängern (Stufe 5: 2 min, 6: 5 min, 7: 10 min, 8: 20 min, Sprungtor: 30 min). Dann spart ein voller Claude-Tag (60–290 Kerne) bis zu 24 min, und die Sonde läuft in langen Claude-Phasen sinnvoll im Hintergrund. Sie läuft wie bisher auch offline weiter.
+
+**A3 – Aufträge**
+
+Angebote: 3 sichtbar, Annahmefrist 8 h (bisher 1,5–2,5 h Laufzeit). Angenommene Aufträge: höchstens 5, laufen nie ab. Abbruch kostet 10 % der Belohnung in Credits (mindestens 100). Der Zufall läuft über einen Zähler im Save (deterministisch).
+
+**B2 – Felder**
+
+Vermessung: `20 Erz × 4^(bereits vermessene Felder)`, also 20, 80, 320, 1.280, 5.120 Erz. Ertragsfaktor: Basis 1,6 für alle normalen Felder, äußere Felder behalten +30 % und Kristalle, Epsilon behält Gefahr und Basis 3. Zufall: Mittelwert aus zwei Zufallszahlen im Bereich 0,7–1,4 (häufiger mittlere Werte, keine Ausreißer), aus dem System-Seed, beim Spielstart erzeugt und gespeichert. Alte Spielstände behalten ihre bisherigen Werte.
+
+**Tests, die mit M7 dazukommen:** Start über 500 Seeds × 3 × 2; Reisekosten wachsen langsamer als das Einkommen; Notreise immer möglich; Feldfaktoren im Bereich und reproduzierbar; Container = 45 min ± 5 %; Export statt Pausieren, Chunk-Invarianz, Offline-Korridor ≥ 80 %; Angebote laufen ab, angenommene nie, max. 5, Abbruchkosten; Kerne kürzen höchstens 50 %, jeder Knoten ohne Kerne erreichbar; Kristallpreis < Forschungswert; Verteiler-Slot ≥ Raffinerie-Slot; Migrationen v17–v22 mit Fixtures.
 
 ---
 
@@ -273,12 +415,14 @@ Sortiert nach Wirkung aufs Spiel. „P“ verweist auf die Probleme aus Abschnit
 - **Risiko:** Die Sicherung darf sich nicht ausnutzen lassen (nur wenn 0 Drohnen besessen, einmal pro Spiel oder mit Abklingzeit). Test über viele Seeds und alle Schwierigkeiten.
 
 ### R2 – Überlauf statt Stillstand (Offline-Fortschritt retten)
+> **Entschieden (A2, C3):** Container für ~45 min Förderung, danach Export zu 40 %, kein Schalter. Rechnung in Abschnitt 0.3.
 - **Was:** Was nicht mehr in Laderaum oder Container passt, geht nicht „ins Gestein“, sondern wird automatisch an Aurex-Frachter abgegeben („Export“) und zu einem reduzierten Preis (z. B. 40 % des Börsenpreises) in Credits gutgeschrieben. Stationsdrohnen pausieren nie mehr. Das Offline-Popup zeigt den Export als eigene Zeile.
 - **Warum:** P3, P5. Abwesenheit wird wieder belohnt, der Claude-Boost wirkt wieder (mehr Förderung = mehr Export). Erz und Metall bekommen nach dem Plateau einen Zweck.
 - **Kategorie:** Gameplay / Balancing · **Aufwand:** mittel · **Abhängigkeiten:** keine
 - **Risiko:** Export darf den aktiven Handel nicht überflüssig machen (Preisabschlag deutlich unter Handelspreis). Credits können explodieren, wenn der Preis zu hoch ist → Test „Export-Credits/h < Handel-Credits/h bei gleicher Menge“. Save-Migration für einen neuen Zähler `stats.exported`.
 
 ### R3 – Sprungtor-Prestige (M5)
+> **Entschieden (C4, C5):** Schwellen-Boni und Laden; Bonus nach insgesamt verdientem Sternenstaub. Module, Farben und Optik überleben den Sprung.
 - **Was:** Ein Endziel pro System: Am Access Point wird ein Sprungtor aus Bauteilen errichtet (Metall, Kristalle, Credits, später Legierung). Ist es fertig, kann der Spieler springen: Das System wird zurückgesetzt, er erhält Sternenstaub nach einer zentralen Formel und behält permanente Boni. Zweites System mit Modifikatoren.
 - **Warum:** P2, P6. Gibt Stunde 2–4 ein sichtbares Ziel, beendet den toten Spätspiel-Zustand und macht den zweiten Durchlauf schneller und anders.
 - **Kategorie:** Gameplay · **Aufwand:** groß · **Abhängigkeiten:** R4 (Zielleiste) hilft, R11 (Statistiken) liefert Daten für die Formel
@@ -291,12 +435,14 @@ Sortiert nach Wirkung aufs Spiel. „P“ verweist auf die Probleme aus Abschnit
 - **Risiko:** Darf nicht drängeln (kein Timer, keine Animation). Ziele müssen auch im Offline-Fall stimmen (Bedingungen prüfen, nicht Ereignisse zählen).
 
 ### R5 – Forschung mit Wirkung, Kristalle und Rechenkerne (M3 fertig machen)
+> **Zurückgestellt (C9):** Kein Labor. Der Bauplan-Baum bleibt die Forschung, Rechenkerne verkürzen die Sonden (A1), Kristalle bezahlen höhere Knoten (C7). Erst nach M8 wieder vorschlagen, falls Wachstum fehlt.
 - **Was:** Neben dem Bauplan-Baum ein Forschungslabor: eine Forschung zur Zeit, kostet Kristalle und Zeit (10 min bis 8 h), läuft offline weiter und gibt dauerhafte Prozent-Boni in Ästen (Abbau, Energie, Logistik, Handel, Schiff, Stationen). Rechenkerne verkürzen die Restzeit (z. B. 1 Kern = 1 min, gedeckelt auf 50 % der Dauer). Der Bauplan-Baum bleibt für Freischaltungen.
 - **Warum:** P5, P7. Rechenkerne und Kristalle bekommen einen Zweck, Claude wird zum echten Booster, Zahlen wachsen wieder.
 - **Kategorie:** Gameplay · **Aufwand:** groß · **Abhängigkeiten:** R2 (sonst wirken Prozent-Boni wieder nicht)
 - **Risiko:** Rechenkerne dürfen nie Pflicht sein (jede Forschung ist auch ohne Kerne fertig). Kein Anreiz zu Token-Verschwendung: Tageskerne bleiben gedeckelt. Kristallmenge muss zur Forschungslänge passen.
 
 ### R6 – Wachstum statt Plateau: Drohnen-Generationen
+> **Entschieden (C6):** Mk II/III **und** gelegentlich neue Slots über Forschung und Prestige. Faktor je Generation moderat (Vorschlag 2,5).
 - **Was:** Die Slot-Grenze bleibt (sie ist schön greifbar), aber Einheiten bekommen Generationen: Ein voller Slot (10 Drohnen) kann gegen Metall und Kristalle zu „Mk II“ (×3), „Mk III“ (×9) aufgerüstet werden. Gleiches für Raffinerien und Solarpaneele. Kosten wachsen exponentiell, Wirkung multiplikativ.
 - **Warum:** P4. Nach 45 Minuten wächst die Produktion heute nicht mehr. So bleibt die Platzentscheidung erhalten und das Idle-Wachstum kommt zurück.
 - **Kategorie:** Gameplay / Balancing · **Aufwand:** mittel · **Abhängigkeiten:** R2
@@ -309,12 +455,14 @@ Sortiert nach Wirkung aufs Spiel. „P“ verweist auf die Probleme aus Abschnit
 - **Risiko:** Laderaum-Grenzen gelten auch für Legierung → R2 muss sie abdecken.
 
 ### R8 – Event-Inbox ohne Verfall (M4, Teil 1)
+> **Geändert (A3):** Angebote haben eine großzügige Annahmefrist und dürfen danach verschwinden. Angenommenes läuft nie ab und kann gegen Kosten abgebrochen werden. Höchstens 5 gleichzeitig.
 - **Was:** Eine Inbox sammelt alles, was auf den Spieler wartet: reisende Händler, Aufträge, Anomalien, Notrufe, Funde. Nichts läuft ab. Neue Einträge kommen nach seeded RNG mit gespeichertem RNG-State, höchstens N gleichzeitig (danach kommen keine neuen, es geht keiner verloren).
 - **Warum:** P6 (kurze, sinnvolle Entscheidungen für Stunde 2+), behebt den Regelverstoß „Aufträge verfallen“ (1.3 Nr. 3).
 - **Kategorie:** Interaktion / Gameplay · **Aufwand:** mittel · **Abhängigkeiten:** keine
 - **Risiko:** Inbox darf nicht zur Pflichtliste werden. Höchstens 5 offene Einträge, ruhiges Badge ohne Blinken.
 
 ### R9 – Expeditionen (M4, Teil 2)
+> **Entschieden (C8):** eigenes Expeditionsschiff über Forschung, das Hauptschiff baut weiter ab.
 - **Was:** Das Schiff (später zusätzliche Sonden-Schiffe) fliegt auf Missionen von 5 min bis 8 h: Kometen, Wracks, Nachbarsystem-Rand, Anomalien. Anforderungen an Hülle, Abwehr, Laderaum. Ergebnis wird beim nächsten Öffnen eingesammelt, kein Ablaufdatum.
 - **Warum:** P6, P7. Hülle, Abwehr und Module bekommen einen Zweck, lange Claude-Sessions werden belohnt („schick das Schiff los, bevor du einen großen Prompt startest“).
 - **Kategorie:** Gameplay · **Aufwand:** groß · **Abhängigkeiten:** R8 (Ergebnisse in die Inbox), R13 (Geometrie im Core)
@@ -351,24 +499,28 @@ Sortiert nach Wirkung aufs Spiel. „P“ verweist auf die Probleme aus Abschnit
 - **Risiko:** Auto-Kauf darf keine Ressourcen verbrauchen, die der Spieler für ein Ziel spart → Schwelle einstellbar (z. B. „nur Überschuss über 50 %“).
 
 ### R15 – Treibstoff vereinfachen
+> **Ersetzt durch A4:** Treibstoff nach Schiffsgewicht, Formel in Abschnitt 0.3.
 - **Was:** Treibstoff hängt nur an der Entfernung, nicht mehr an der Zahl der Knoten. Flüge ab einer eigenen Station oder der Handelsstation bleiben gratis.
 - **Warum:** 1.3 Nr. 4 (Fortschritt wird bestraft), Teil von R1.
 - **Kategorie:** Balancing · **Aufwand:** klein · **Abhängigkeiten:** mit R1 zusammen
 - **Risiko:** gering.
 
 ### R16 – Module und Dienste entrümpeln
+> **Geändert (C7):** Nur die Module werden aufgewertet. Lagermiete und Besucher-Dienste bleiben, wie sie sind.
 - **Was:** Abbau-Module ×4 stärker (+6/12/20 %), Deckel +50 %. Lagermiete streichen. Besucher-Dienste auf einen Schalter „Gebühr niedrig/mittel/hoch“ reduzieren, Treibstoff- und Reparaturverkauf immer an.
 - **Warum:** 2.7. Systeme ohne spürbare Wirkung kosten Aufmerksamkeit und UI-Platz.
 - **Kategorie:** Balancing · **Aufwand:** klein · **Abhängigkeiten:** vor R9, damit Module dort sinnvoll sind
 - **Risiko:** Save-Migration, die bestehende Lagermiete-Einstellung ignoriert.
 
 ### R17 – Simulation entlasten und CPU-Budget einhalten
+> **Geändert (A5):** Kein festes Budget mehr, Standard bleibt 60 fps. Drosselung ohne Fokus, 3D-Pause ohne Bewegung, `syncWorld` aus dem heißen Pfad.
 - **Was:** `syncWorld` aus `stepChunk` herausnehmen (nur beim Laden und nach Aktionen), `rates` pro Chunk cachen, Standard-fps auf 30 senken und CLAUDE.md und Einstellungen in Einklang bringen. In der 3D-Ansicht Rendern pausieren, wenn sich nichts bewegt.
 - **Warum:** 1.3 Nr. 5 und 8. Das Spiel soll Claude Code nicht ausbremsen.
 - **Kategorie:** Technik · **Aufwand:** mittel · **Abhängigkeiten:** keine
 - **Risiko:** Ältere Saves, die `syncWorld` jeden Tick „reparierte“ → einmalige Reparatur beim Laden mit Test.
 
 ### R18 – Story-Bogen umsetzen und Texte aktualisieren
+> **Entschieden (C1):** Variante A „Das Echo“ mit TALLY als Bordcomputer, ≤ 50 Wörter je Eintrag.
 - **Was:** Veraltete Texte korrigieren (1.3 Nr. 6) und den gewählten Story-Bogen aus Abschnitt 4 als Logbuch-Einträge und Funksprüche einbauen, mit Triggern an Zielen, Sprungtor und Expeditionen.
 - **Warum:** Gibt den Zielen (R3, R4) einen Grund, ohne Textwände.
 - **Kategorie:** Story · **Aufwand:** klein (Texte) bis mittel (neue Trigger) · **Abhängigkeiten:** Julians Wahl in Abschnitt 4, R3
@@ -381,12 +533,15 @@ Sortiert nach Wirkung aufs Spiel. „P“ verweist auf die Probleme aus Abschnit
 - **Risiko:** Langsamer Test → Bot in groben Schritten (60 s), Ziel < 2 s Laufzeit.
 
 ### R20 – Zweites System und Systemmodifikatoren
+> **Entschieden (C10):** Beim Sprung wählt man Zielsystem und Schwierigkeit neu.
 - **Was:** Das System nach dem ersten Sprung bekommt einen Modifikator (z. B. „Blasser Stern“: Solar −30 %, Kristalle +50 %). Spieler wählen beim Sprung aus 2–3 Zielen. Siehe Abschnitt 5.
 - **Warum:** Zweiter Durchlauf fühlt sich anders an (Abschnitt 2.4).
 - **Kategorie:** Gameplay · **Aufwand:** mittel · **Abhängigkeiten:** R3
 - **Risiko:** Jeder Modifikator muss ohne Softlock spielbar sein → R19-Bot über alle Modifikatoren laufen lassen.
 
 ### Pakete
+
+> **Überholt:** Die gültigen Pakete stehen in Abschnitt 0.2.
 
 Jedes Paket ist in sich spielbar und endet mit grünen Tests und einem Build auf Julians PC.
 
@@ -706,21 +861,24 @@ Bewertung: Container und Laderaum sind um Größenordnungen zu klein für die F�
 | # | Wert | alt | neu | Begründung |
 |---|---|---|---|---|
 | B1 | Treibstoff des ersten Flugs vom Access Point | 25–50 Erz | 0 | Softlock (R1) |
-| B2 | `storage.fuel.perTech` | 0,3 | 0 | Fortschritt soll Fliegen nicht verteuern (R15) |
+| B2 | `storage.fuel.perTech` | 0,3 | entfällt, Treibstoff nach Schiffsgewicht (A4) | Fortschritt soll Fliegen nicht verteuern |
 | B3 | Starthilfe bei 0 Drohnen und < 20 Erz | – | +20 Erz von Aurex | Sicherheitsnetz (R1) |
-| B4 | Überlauf-Exportpreis | Überschuss verfällt | 40 % des Börsen-Grundpreises (Erz 0,4 · Metall 2 · Kristalle 180 Cr) | Offline wieder belohnen (R2) |
+| B4 | Überlauf-Exportpreis | Überschuss verfällt | 40 % des Börsen-Grundpreises (Erz 0,4 · Metall 2 · Kristalle 24 Cr nach C7) | Offline wieder belohnen (R2) |
 | B5 | Stationsdrohnen bei vollem Lager | pausieren | fördern weiter, Überschuss geht in den Export | Regel 1 |
 | B6 | Energieverteiler | +15 % je Nachbarslot | +5 % je Verteiler-Einheit im Nachbarslot (10 Einheiten = +50 % = Deckel) | ein voller Verteilerslot bringt dann so viel wie ein Raffinerieslot (2 × 5 Äquivalente), mit Layout-Optimierer mehr. Stufen zählen |
 | B7 | Minen-Drohne nach schwerer Drohne | bleibt im Slot | „Umrüsten“: 8 Minen-Drohnen eines Slots → 1 schwere Drohne, gratis | toter Platz weg, oder später durch Mk-Generationen ersetzen |
 | B8 | Abbau-Module | +1,5 / 3 / 5 %, Deckel 25 % | +6 / 12 / 20 %, Deckel 50 % | sonst wirkungslos (R16) |
-| B9 | Lagermiete | 0,01 Cr/s je freiem Platz | streichen | ohne spürbare Wirkung |
-| B10 | Aufträge `expiresAt` | 1,5–2,5 h | kein Verfall, ersetzt nur bei „ablehnen“ | Regel 1 |
+| B9 | Lagermiete | 0,01 Cr/s je freiem Platz | ~~streichen~~ bleibt (C7) | Julian: Dienste bleiben |
+| B10 | Aufträge `expiresAt` | 1,5–2,5 h | Annahmefrist 8 h, angenommen nie Ablauf, Abbruch 10 % (A3) | Julians Regel |
 | B11 | Bonus je Station | +15 % flach, additiv | bleibt bis Station 4, im Forschungsbaum Ausbau statt mehr Prozent | gut, so lassen |
 | B12 | Trümmerzone: Hüllenschaden | 2 %/min bei Mindestabwehr | Schaden nur bis 50 % Hülle (Untergrenze), der Bonus bleibt dann aktiv | Abwesenheit kostet sonst den Bonus |
 | B13 | Metallhandel-Rate | 0,5 Metall/s je Stufe | 2 Metall/s je Stufe | Handel soll mit der Produktion mithalten (ca. 30 % von 65/s) |
 | B14 | Claude-Kerne pro Session | Log pro Session | unverändert, aber Kerne aus Aufträgen gehen in eine eigene Zeile „Kerne (Aufträge)“, die nur Forschung beschleunigt, nicht den Tagesboost | Boost bleibt an echte Claude-Aktivität gebunden |
 | B15 | Ankunftstext | ~90 Wörter | ≤ 40 Wörter, Rest in die Zielleiste (R4) | 2.1 |
-| B16 | Standard-fps | 60 | 30 (Auswahl bleibt) | CPU-Budget (R17) |
+| B16 | Standard-fps | 60 | ~~30~~ bleibt 60 (A5) | Julian |
+| B17 | Kristallpreise | Börse 450, Handel 400 | Börse 60, Handel 50, Export 24 | Kristalle als Forschungswährung (C7) |
+| B18 | Container-Kapazität | 4.000 fest | max(4.000, Förderung × 45 min) | A2 |
+| B19 | Vermessungskosten | 20/35/1.200 Erz, 300/800 Metall | 20 × 4^n Erz | B2 |
 
 **Prestige-Formel (Vorschlag, Details in Abschnitt 7):**
 
@@ -948,6 +1106,10 @@ Vorerst niedrige Priorität. Ausnahmen, die Gameplay sichtbar machen, stehen in 
 ---
 
 ## Offene Fragen an Julian
+
+> **Alle beantwortet am 2026-12-19.** Antworten in Abschnitt 0.1 und in `docs/roadmap-antworten.md` (Abschnitt C). Kurz: 1 A + TALLY · 2 ja · 3 Export 40 %, kein Schalter · 4 beides, Bonus nach Gesamt-Sternenstaub · 5 plus Module, Farben, Optik · 6 beides · 7 nur Verteiler umbauen, Dienste bleiben · 8 eigenes Expeditionsschiff · 9 Forschungswährung · 10 Baum bleibt, kein Labor · 11 60 fps, kein festes Budget, 3D pausiert · 12 pro Sprung neu.
+
+**Neue offene Punkte (Plan 0.3):** Sondenflugzeiten ab Stufe 5 verlängern, damit Rechenkerne spürbar wirken? Komplexe Container mit 24 Plätzen = 4,5 h in Ordnung?
 
 1. **Story:** Welche Variante soll es werden: A „Das Echo“ (geheimnisvoll), B „Schicht im Gürtel“ (Arbeiter-Alltag) oder C „Formular 7B“ (humorvoll)? Meine Empfehlung: A mit dem trockenen Bordcomputer aus C.
 2. **Reihenfolge:** Darf das Sprungtor (M5) vor den Expeditionen (M4) kommen? Ich empfehle das, weil dem Spiel heute vor allem ein Ziel und ein Ende fehlen. CLAUDE.md sieht M4 vor M5 vor.
