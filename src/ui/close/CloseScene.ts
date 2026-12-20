@@ -66,8 +66,16 @@ export interface CloseSceneOptions {
   getState: () => GameState | null;
   onExit: () => void;
   maxFps: number;
+  /** Lower the frame rate while the window has no focus. */
+  throttleBackground: boolean;
   quality: TextureQuality;
 }
+
+/** Without focus the 3D view draws only this often (like the map). */
+const FPS_BACKGROUND = 5;
+/** After this long without input only slow things move (orbits, drones), so a lower rate is enough. */
+const IDLE_AFTER_MS = 10_000;
+const FPS_IDLE = 30;
 
 const mapToScene = (p: Point, y = 0) => new Vector3(p.x * S, y, p.y * S);
 
@@ -107,6 +115,7 @@ export class CloseScene {
   private probe: Mesh | null = null;
   private frameId = 0;
   private last = 0;
+  private lastInput = Date.now();
   private wheelPast = 0;
   private drag: { x: number; y: number; az: number; el: number } | null = null;
   private cleanups: (() => void)[] = [];
@@ -153,15 +162,23 @@ export class CloseScene {
     const loop = (t: number) => {
       this.frameId = requestAnimationFrame(loop);
       if (document.hidden) return;
-      if (t - this.last < 1000 / this.opts.maxFps - 1) return;
+      if (t - this.last < 1000 / this.currentFps() - 1) return;
       this.last = t;
       this.frame(Date.now());
     };
     this.frameId = requestAnimationFrame(loop);
   }
 
-  setFps(fps: number): void {
+  setFps(fps: number, throttleBackground: boolean): void {
     this.opts.maxFps = fps;
+    this.opts.throttleBackground = throttleBackground;
+  }
+
+  /** Full rate while the player looks around; less when idle, much less without focus (A5). */
+  private currentFps(): number {
+    if (this.opts.throttleBackground && !document.hasFocus()) return Math.min(FPS_BACKGROUND, this.opts.maxFps);
+    if (Date.now() - this.lastInput > IDLE_AFTER_MS) return Math.min(FPS_IDLE, this.opts.maxFps);
+    return this.opts.maxFps;
   }
 
   dispose(): void {
@@ -835,6 +852,10 @@ export class CloseScene {
       o.dist = Math.max(o.min, Math.min(o.max, o.dist * Math.exp(e.deltaY * 0.0016)));
     };
     const resize = () => this.resize();
+    const touched = () => (this.lastInput = Date.now());
+    for (const ev of ["pointerdown", "pointermove", "wheel", "keydown"] as const) el.addEventListener(ev, touched, { passive: true });
+    window.addEventListener("keydown", touched);
+    this.cleanups.push(() => window.removeEventListener("keydown", touched));
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);

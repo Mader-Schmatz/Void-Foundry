@@ -40,7 +40,8 @@ export function CloseView({ target, system }: { target: CloseTarget; system: Sys
           rules,
           getState: () => useGame.getState().state,
           onExit: () => useGame.getState().setCloseUp(null),
-          maxFps: useGame.getState().state?.settings.maxFps ?? 30,
+          maxFps: useGame.getState().state?.settings.maxFps ?? 60,
+          throttleBackground: useGame.getState().state?.settings.throttleBackground ?? true,
           quality,
         });
       })
@@ -53,8 +54,9 @@ export function CloseView({ target, system }: { target: CloseTarget; system: Sys
     };
     window.addEventListener("keydown", onKey);
     const unsub = useGame.subscribe((s, prev) => {
-      const fps = s.state?.settings.maxFps;
-      if (fps && fps !== prev.state?.settings.maxFps) scene.current?.setFps(fps);
+      const a = s.state?.settings;
+      const b = prev.state?.settings;
+      if (a && (a.maxFps !== b?.maxFps || a.throttleBackground !== b?.throttleBackground)) scene.current?.setFps(a.maxFps, a.throttleBackground);
     });
     return () => {
       disposed = true;

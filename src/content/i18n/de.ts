@@ -428,7 +428,7 @@ export const de = {
   "settings.fps": "Bildrate der Karte",
   "settings.fps.desc": "Nur die Darstellung: Die Produktion läuft bei jeder Bildrate gleich schnell. Höher sieht flüssiger aus, braucht aber mehr CPU und Grafikleistung neben Claude Code.",
   "settings.throttle": "Im Hintergrund drosseln",
-  "settings.throttle.desc": "Ohne Fokus zeichnet die Karte nur 5 Bilder pro Sekunde. Minimiert pausiert sie immer.",
+  "settings.throttle.desc": "Ohne Fokus zeichnen Karte und 3D-Ansicht nur 5 Bilder pro Sekunde. Minimiert pausieren sie immer. Die 3D-Ansicht zeichnet außerdem nach 10 s ohne Eingabe höchstens 30 Bilder pro Sekunde.",
   "settings.notify.desc": "Standardmäßig aus, damit das Spiel ruhig bleibt.",
   "settings.hooks.unavailable": "Nur in der Desktop-App verfügbar.",
   "status.list.working": "arbeitet",
