@@ -487,8 +487,8 @@ export interface CargoBalance {
 }
 
 export interface LayoutBalance {
-  /** Refinery bonus per adjacent power distributor (neighbouring interior slot). */
-  distributor: number;
+  /** Refinery bonus per power distributor unit in a neighbouring interior slot (B6: 10 units = +50 %). */
+  distributorPerUnit: number;
   /** Cap of the summed bonus of one slot. */
   capPerModule: number;
 }

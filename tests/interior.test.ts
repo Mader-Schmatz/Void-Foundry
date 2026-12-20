@@ -47,17 +47,27 @@ describe("ship interior", () => {
     expect(syncBays(s, rules)).toEqual({ ...s, depot: {} });
   });
 
-  it("power distributor next to a refinery: +15 % each, only left and right", () => {
+  it("power distributor next to a refinery: +5 % per distributor unit, only left and right, at most +50 %", () => {
     let s = buy(rich(), "refinery", 2, "ship:slot:1");
-    s = buy(s, "powerNode", 1, "ship:slot:0");
+    s = buy(s, "powerNode", 3, "ship:slot:0");
     expect(layoutExtra(s, rules, "refinery")).toBeCloseTo(2 * 0.15);
     s = buy(s, "powerNode", 1, "ship:slot:2");
-    expect(layoutExtra(s, rules, "refinery")).toBeCloseTo(2 * 0.3);
+    expect(layoutExtra(s, rules, "refinery")).toBeCloseTo(2 * 0.2);
     // Moving the refinery away from both loses the bonus; next to one again gives it back.
     s = moveBay(s, rules, "ship:slot:1", "ship:slot:4");
     expect(layoutExtra(s, rules, "refinery")).toBe(0);
     s = moveBay(s, rules, "ship:slot:4", "ship:slot:3");
-    expect(layoutExtra(s, rules, "refinery")).toBeCloseTo(0.15 * 2);
+    expect(layoutExtra(s, rules, "refinery")).toBeCloseTo(0.05 * 2);
+  });
+
+  it("a full distributor slot between two full refinery slots is worth at least a third refinery slot", () => {
+    let s = buy(rich(), "refinery", 10, "ship:slot:0");
+    s = buy(s, "refinery", 10, "ship:slot:2");
+    s = buy(s, "powerNode", 10, "ship:slot:1");
+    expect(layoutExtra(s, rules, "refinery")).toBeGreaterThanOrEqual(10 - 1e-9);
+    // More distributors next door do not go beyond the cap.
+    s = buy(s, "powerNode", 10, "ship:slot:3");
+    expect(layoutExtra(s, rules, "refinery")).toBeCloseTo(2 * 10 * rules.layout.capPerModule);
   });
 
   it("older saves: platform modules and hangars move into the interior, the rest into the depot", () => {

@@ -47,7 +47,8 @@ export const difficulty: Readonly<Record<Difficulty, DifficultyDef>> = {
 
 /** Neighbourhood bonuses between interior slots (Julian approved 2026-12-12/13). TODO(balance). */
 export const layout: LayoutBalance = {
-  distributor: 0.15,
+  // Per unit, so levels count: a full distributor slot between two full refinery slots is worth a refinery slot (B6).
+  distributorPerUnit: 0.05,
   capPerModule: 0.5,
 };
 

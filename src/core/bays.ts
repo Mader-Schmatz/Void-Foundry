@@ -160,13 +160,13 @@ export function slotNeighbours(key: string): string[] {
   return [bayKey(k.base, "slot", k.index - 1), bayKey(k.base, "slot", k.index + 1)];
 }
 
-/** Bonus of a slot (0..cap) before layout strength: a refinery gains per power distributor next door. */
+/** Bonus of a slot (0..cap) before layout strength: a refinery gains per power distributor unit next door. */
 export function slotBonus(state: GameState, rules: GameRules, key: string, bay: Bay | { kind: GeneratorId } | undefined = state.bays[key]): number {
   if (!bay || bay.kind !== "refinery") return 0;
   let b = 0;
   for (const n of slotNeighbours(key)) {
     const other = state.bays[n];
-    if (other && isSupport(other.kind, rules)) b += rules.layout.distributor;
+    if (other && isSupport(other.kind, rules)) b += rules.layout.distributorPerUnit * other.level;
   }
   return Math.min(rules.layout.capPerModule, b);
 }
