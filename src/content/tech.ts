@@ -30,6 +30,9 @@ const nodes: readonly TechNode[] = [
   { id: "longRangeRelay", nameKey: "upgrade.longRangeRelay", descKey: "tech.longRangeRelay", tier: 7, row: 0, prerequisites: ["droneFirmware"], cost: { resource: "credits", amount: 3000 }, unlocks: { kind: "upgrade", id: "longRangeRelay" } },
   { id: "aurexContacts", nameKey: "upgrade.aurexContacts", descKey: "tech.aurexContacts", tier: 7, row: 1, prerequisites: ["smelterPatent"], requires: { kind: "stations", count: 1 }, cost: { resource: "credits", amount: 6000 }, unlocks: { kind: "upgrade", id: "aurexContacts" } },
   { id: "planetLanding", nameKey: "tech.planetLanding.name", descKey: "tech.planetLanding", tier: 7, row: 2, prerequisites: ["tradeCrystals"], requires: { kind: "stations", count: 2 }, cost: { resource: "credits", amount: 8000 }, unlocks: { kind: "colonies" } },
+  // Mk generations of full slots (M9, roadmap 0.5): Mk II mid game, Mk III after the second station.
+  { id: "mk2", nameKey: "tech.mk2.name", descKey: "tech.mk2", tier: 6, row: 4, prerequisites: ["heavyDrone", "smelterPatent"], cost: { resource: "credits", amount: 5000 }, unlocks: { kind: "generation", mk: 2 } },
+  { id: "mk3", nameKey: "tech.mk3.name", descKey: "tech.mk3", tier: 8, row: 4, prerequisites: ["mk2", "stationBuild2"], cost: { resource: "credits", amount: 40000 }, unlocks: { kind: "generation", mk: 3 } },
   // The jump gate: after stations II and planet landing, not the whole tree, so it fits 2-4 h (M8 plan).
   { id: "jumpGate", nameKey: "tech.jumpGate.name", descKey: "tech.jumpGate", tier: 9, row: 2, prerequisites: ["stationBuild2", "planetLanding"], cost: { resource: "credits", amount: 50000 }, unlocks: { kind: "gate" } },
   { id: "planetTrade", nameKey: "tech.planetTrade.name", descKey: "tech.planetTrade", tier: 8, row: 2, prerequisites: ["planetLanding", "aurexContacts"], cost: { resource: "credits", amount: 15000 }, unlocks: { kind: "tradePosts" } },

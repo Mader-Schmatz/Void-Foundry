@@ -15,6 +15,7 @@ function rich(): GameState {
       "ship:solar:0": { kind: "solarArray", level: 10, target: null },
     },
     resources: { ...s.resources, ore: D(1e6), metal: D(1e6), crystals: D(1e4), credits: D(1e7) },
+    tech: { ...s.tech, unlocked: ["mk2", "mk3"] },
   };
 }
 
@@ -32,6 +33,17 @@ describe("Mk generations (M9 step 1)", () => {
     expect(slotMk(s, "ship:slot:0")).toBe(3);
     expect(generationBlock(s, rules, "ship:slot:0")).toBe("max");
     expect(upgradeGeneration(s, rules, "ship:slot:0")).toBe(s);
+  });
+
+  it("Mk II and Mk III each need their blueprint", () => {
+    const none = { ...rich(), tech: { unlocked: [], probe: null } };
+    expect(generationBlock(none, rules, "ship:slot:0")).toBe("locked");
+    const two = { ...rich(), tech: { unlocked: ["mk2"], probe: null } };
+    const up = upgradeGeneration(two, rules, "ship:slot:0");
+    expect(slotMk(up, "ship:slot:0")).toBe(2);
+    expect(generationBlock(up, rules, "ship:slot:0")).toBe("locked");
+    const mk3 = rules.tech.find((n) => n.id === "mk3")!;
+    expect(mk3.prerequisites).toEqual(["mk2", "stationBuild2"]);
   });
 
   it("solar panels pay half", () => {
