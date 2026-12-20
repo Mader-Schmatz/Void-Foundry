@@ -59,7 +59,7 @@ export function baySlots(state: GameState, rules: GameRules, base: BaseId, type:
     return b.ship.slots + b.slotsPerExpansion * (state.structures.segment ?? 0) + shopEffect(state, rules, "shipSlots");
   }
   if (!stationById(state, base)) return 0;
-  return type === "solar" ? b.station.solar : b.station.slots;
+  return type === "solar" ? b.station.solar : b.station.slots + (state.structures.stationExpansion ?? 0) + shopEffect(state, rules, "stationSlots");
 }
 
 export function bayKeys(state: GameState, rules: GameRules, base: BaseId, type: BayType): string[] {

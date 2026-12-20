@@ -40,6 +40,16 @@ export const structures: readonly StructureDef[] = [
     effect: { kind: "shipSlots" },
   },
   {
+    // Two levels: 5 -> 7 interior slots in every space station (M9, roadmap 0.5).
+    id: "stationExpansion",
+    nameKey: "structure.stationExpansion",
+    descKey: "structure.stationExpansion.desc",
+    site: "interior",
+    maxLevel: 2,
+    cost: { resource: "credits", base: 50_000, growth: 4 },
+    effect: { kind: "stationSlots" },
+  },
+  {
     id: "cargoHold",
     nameKey: "structure.cargoHold",
     descKey: "structure.cargoHold.desc",

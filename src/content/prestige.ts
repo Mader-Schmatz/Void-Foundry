@@ -16,4 +16,5 @@ export const shop: readonly ShopItem[] = [
   { id: "stationCost", nameKey: "shop.stationCost", descKey: "shop.stationCost.desc", cost: 25, max: 3, effect: "stationCost", value: 0.1 },
   { id: "probe", nameKey: "shop.probe", descKey: "shop.probe.desc", cost: 20, max: 3, effect: "probeTime", value: 0.1 },
   { id: "shipSlot", nameKey: "shop.shipSlot", descKey: "shop.shipSlot.desc", cost: 100, max: 1, effect: "shipSlots", value: 1 },
+  { id: "stationSlot", nameKey: "shop.stationSlot", descKey: "shop.stationSlot.desc", cost: 150, max: 1, effect: "stationSlots", value: 1 },
 ];

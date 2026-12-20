@@ -308,6 +308,8 @@ export interface StructureDef {
     | { kind: "shipSlots" }
     /** More solar slots around the ship. */
     | { kind: "solarSlots" }
+    /** One more interior slot per level in every space station. */
+    | { kind: "stationSlots" }
     /** Bigger cargo hold. */
     | { kind: "cargo" };
   requires?: Requirement;
@@ -446,7 +448,7 @@ export interface StardustPerk {
   value: number;
 }
 
-export type ShopEffect = "startOre" | "cargo" | "surveyTime" | "stationCost" | "probeTime" | "shipSlots";
+export type ShopEffect = "startOre" | "cargo" | "surveyTime" | "stationCost" | "probeTime" | "shipSlots" | "stationSlots";
 
 /** Stardust shop item: permanent, bought with unspent stardust, never lowers the bonus (C4). */
 export interface ShopItem {

@@ -95,3 +95,28 @@ describe("Mk generations (M9 step 1)", () => {
     expect(old.slotMk).toEqual({});
   });
 });
+
+describe("new slots (M9 step 3)", () => {
+  it("station expansion: +1 slot per level in every station, 50k then 200k credits, max 2", async () => {
+    const { baySlots, buildStructure, structureCost } = await import("../src/core");
+    const def = rules.structures.find((d) => d.id === "stationExpansion")!;
+    expect(structureCost(def, 0).toNumber()).toBe(50_000);
+    expect(structureCost(def, 1).toNumber()).toBe(200_000);
+    let s: GameState = { ...rich(), stations: [{ id: "s1", at: "field:beta", containers: [] }], tech: { unlocked: ["stationExpansion"], probe: null } };
+    expect(baySlots(s, rules, "s1", "slot")).toBe(5);
+    s = buildStructure(s, def, rules);
+    s = buildStructure(s, def, rules);
+    expect(baySlots(s, rules, "s1", "slot")).toBe(7);
+    expect(buildStructure(s, def, rules)).toBe(s);
+    expect(baySlots(s, rules, "ship", "slot")).toBe(5);
+  });
+
+  it("stardust shop: one more slot in every station", async () => {
+    const { baySlots, buyShop } = await import("../src/core");
+    let s: GameState = { ...rich(), stations: [{ id: "s1", at: "field:beta", containers: [] }] };
+    s = { ...s, meta: { ...s.meta, stardust: 200, stardustTotal: 200 } };
+    s = buyShop(s, rules, "stationSlot");
+    expect(s.meta.stardust).toBe(50);
+    expect(baySlots(s, rules, "s1", "slot")).toBe(6);
+  });
+});
