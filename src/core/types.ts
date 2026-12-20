@@ -56,6 +56,8 @@ export interface GameState {
   depot: Record<GeneratorId, number>;
   /** Generation (Mk) per slot key, only entries above 1. Belongs to the slot, whatever stands in it. */
   slotMk: Record<string, number>;
+  /** Event inbox (M10): offers, running boni and what events gave for this system. */
+  inbox: InboxState;
   /** Hull, modules and the travelling trader. */
   vessel: VesselState;
   /** Space stations (outposts) at fields and planets, at most one per place. */
@@ -351,7 +353,9 @@ export type StoryTrigger =
   | { kind: "goal"; id: string }
   /** Finished jump gate segments. */
   | { kind: "gate"; segments: number }
-  | { kind: "jumps"; count: number };
+  | { kind: "jumps"; count: number }
+  /** Never by itself: an event or an expedition adds the entry. */
+  | { kind: "manual" };
 
 /** Condition of a goal in the goal bar: always a check of the state, never a counted event, so it works offline too. */
 export type GoalCondition =
@@ -657,6 +661,83 @@ export interface LayoutBalance {
   capPerModule: number;
 }
 
+// ---------- inbox and events (M10) ----------
+
+export type BuffKind = "solar" | "field";
+
+/** A bonus that runs for game time from the moment it is taken (offline too). */
+export interface Buff {
+  kind: BuffKind;
+  factor: number;
+  /** Field target ("field:x") for field boni. */
+  target?: string;
+  leftMs: number;
+}
+
+/** What an event does when the player takes it. Amounts marked "scaled" are fixed when the event arrives. */
+export type EventEffect =
+  /** Sell a chosen share of the ore in the hold for base price x (1 + premium). */
+  | { kind: "sellOre"; premium: number }
+  /** Pay crystals (scaled) for a module of this rarity, category seeded. */
+  | { kind: "crystalTrade"; rarity: Rarity; crystals: number }
+  /** A timed bonus from acceptance on; field boni need a field with drones. */
+  | { kind: "buff"; buff: BuffKind; factor: number; minutes: number }
+  /** Give metal (minutes of metal output, at least `min`) for a lasting fee bonus in this system. */
+  | { kind: "donate"; minutes: number; min: number; feeBonus: number }
+  /** The next probe flight is shorter by this share. */
+  | { kind: "probeDiscount"; share: number }
+  /** One chosen interior slot works better for the rest of this system. */
+  | { kind: "slotBonus"; value: number }
+  /** Compute cores (count for probes only, like contract cores). */
+  | { kind: "cores"; amount: number }
+  /** A story entry for the logbook. */
+  | { kind: "story"; entry: string };
+
+/** What the world must have before an event can come. */
+export type EventNeed = "deployed" | "solar" | "trade" | "metal" | "crystals";
+
+export interface EventDef {
+  id: string;
+  titleKey: string;
+  bodyKey: string;
+  weight: number;
+  needs?: readonly EventNeed[];
+  effect: EventEffect;
+}
+
+export interface InboxItem {
+  id: number;
+  event: string;
+  arrivedAt: number;
+  /** Offers vanish after this time; null: waits forever (results). */
+  expiresAt: number | null;
+  /** Scaled amount fixed on arrival (metal to donate, crystals to pay); 0 if unused. */
+  amount: number;
+  /** Seed for anything random when it is taken (module category). */
+  seed: number;
+}
+
+export interface InboxState {
+  items: InboxItem[];
+  /** Counter for ids and seeds. */
+  next: number;
+  /** Game time when the next event arrives. */
+  nextAt: number;
+  buffs: Buff[];
+  /** Lasting effects in this system: fee bonus, bonus per slot key, probe discount for the next flight. */
+  feeBonus: number;
+  slotBonus: Record<string, number>;
+  probeDiscount: number;
+}
+
+export interface InboxBalance {
+  /** Minutes between two events (seeded in between). */
+  minMinutes: number;
+  maxMinutes: number;
+  maxOpen: number;
+  offerHours: number;
+}
+
 /** Mk generations of a full slot (R6, C6). */
 export interface GenerationBalance {
   /** Output factor per generation above Mk I (Mk n = factor^(n-1)). */
@@ -700,6 +781,8 @@ export interface GameRules {
   mass: MassBalance;
   start: StartBalance;
   generations: GenerationBalance;
+  events: readonly EventDef[];
+  inbox: InboxBalance;
 }
 
 /** Ship weight in tonnes. */

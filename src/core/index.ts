@@ -30,6 +30,7 @@ export * from "./sun";
 export * from "./vessel";
 export * from "./bays";
 export * from "./generations";
+export * from "./inbox";
 export * from "./stations";
 export * from "./solarLimits";
 export * from "./geometry";

@@ -62,7 +62,9 @@ export function launchProbe(state: GameState, rules: GameRules, node: TechNode, 
   return {
     ...state,
     resources: paid,
-    tech: { ...state.tech, probe: { node: node.id, departAt: nowMs, returnAt: nowMs + Math.round(probeSeconds(rules, node) * 1000 * probeTimeFactor(state, rules)), boostMs: 0 } },
+    tech: { ...state.tech, probe: { node: node.id, departAt: nowMs, returnAt: nowMs + Math.round(probeSeconds(rules, node) * 1000 * probeTimeFactor(state, rules) * (1 - state.inbox.probeDiscount)), boostMs: 0 } },
+    // A salvaged probe (inbox event) shortens this one flight.
+    inbox: state.inbox.probeDiscount > 0 ? { ...state.inbox, probeDiscount: 0 } : state.inbox,
   };
 }
 

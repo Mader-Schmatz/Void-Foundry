@@ -91,7 +91,9 @@ export const slotMk = (state: GameState, key: string): number => state.slotMk[ke
 /** Output factor of a slot from its generation: Mk n = factor^(n-1). */
 export function genFactor(state: GameState, rules: GameRules, key: string): number {
   const mk = slotMk(state, key);
-  return mk <= 1 ? 1 : rules.generations.factor ** (mk - 1);
+  // Drone veterans (inbox event): a lasting bonus on this slot for the rest of the system.
+  const vet = 1 + (state.inbox.slotBonus[key] ?? 0);
+  return (mk <= 1 ? 1 : rules.generations.factor ** (mk - 1)) * vet;
 }
 
 /** Units of a kind in slots, weighted by their slot's generation (what actually works). */

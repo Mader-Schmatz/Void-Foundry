@@ -1,16 +1,17 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type GoalState, type MetaState, type SystemRecord, type GateState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type GoalState, type MetaState, type SystemRecord, type GateState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract, type InboxState, type InboxItem, type Buff } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 import { parseSettings } from "../settings";
 import { newStation } from "../stations";
 import { newMeta } from "../prestige";
 import { newGate } from "../gate";
+import { newInbox } from "../inbox";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV28 {
-  version: 28;
+interface SaveV29 {
+  version: 29;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -36,6 +37,7 @@ interface SaveV28 {
   bays: Record<string, Bay>;
   depot: Record<string, number>;
   slotMk: Record<string, number>;
+  inbox: InboxState;
   vessel: VesselState;
   stations: SpaceStation[];
   trade: { at: string | null };
@@ -44,7 +46,7 @@ interface SaveV28 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV28 = {
+  const save: SaveV29 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -70,6 +72,7 @@ export function serialize(state: GameState, savedAt: number): string {
     bays: state.bays,
     depot: state.depot,
     slotMk: state.slotMk,
+    inbox: state.inbox,
     vessel: state.vessel,
     stations: state.stations,
     trade: state.trade,
@@ -138,6 +141,7 @@ export function deserialize(json: string): GameState {
     bays: parseBays(save.bays),
     depot: parseLevels(save.depot ?? {}),
     slotMk: parseSlotMk(save.slotMk),
+    inbox: parseInbox(save.inbox, typeof save.lastTickAt === "number" ? save.lastTickAt : 0),
     stations: parseStations(save.stations),
     trade: { at: isRecord(save.trade) && typeof save.trade.at === "string" && /^(field|planet|station):/.test(save.trade.at) ? save.trade.at : null },
     station: parseStationState(save.station),
@@ -278,6 +282,31 @@ function parseStation(value: unknown): StorageStation | undefined {
     isRecord(s) && (s.item === "ore" || s.item === "crystals") && typeof s.amount === "number" && s.amount > 0 ? { item: s.item, amount: s.amount } : null,
   );
   return { level: Math.floor(value.level), slots };
+}
+
+const finite = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
+
+/** Inbox: anything broken is dropped (an offer less), never the whole save. */
+function parseInbox(value: unknown, nowMs: number): InboxState {
+  const fresh = newInbox(nowMs);
+  if (!isRecord(value)) return fresh;
+  const items: InboxItem[] = Array.isArray(value.items)
+    ? value.items.flatMap((i): InboxItem[] =>
+        isRecord(i) && typeof i.event === "string" && typeof i.id === "number"
+          ? [{ id: i.id, event: i.event, arrivedAt: finite(i.arrivedAt), expiresAt: typeof i.expiresAt === "number" ? i.expiresAt : null, amount: finite(i.amount), seed: finite(i.seed) }]
+          : [],
+      )
+    : [];
+  const buffs: Buff[] = Array.isArray(value.buffs)
+    ? value.buffs.flatMap((b): Buff[] =>
+        isRecord(b) && (b.kind === "solar" || b.kind === "field") && finite(b.leftMs) > 0
+          ? [{ kind: b.kind, factor: finite(b.factor, 1), leftMs: finite(b.leftMs), ...(typeof b.target === "string" ? { target: b.target } : {}) }]
+          : [],
+      )
+    : [];
+  const slotBonus: Record<string, number> = {};
+  if (isRecord(value.slotBonus)) for (const [k, v] of Object.entries(value.slotBonus)) if (typeof v === "number" && v > 0) slotBonus[k] = v;
+  return { items, buffs, slotBonus, next: Math.max(1, Math.floor(finite(value.next, 1))), nextAt: finite(value.nextAt, fresh.nextAt), feeBonus: Math.max(0, finite(value.feeBonus)), probeDiscount: Math.min(0.5, Math.max(0, finite(value.probeDiscount))) };
 }
 
 /** Generations above Mk I per slot key; anything odd is dropped (that slot is Mk I again). */

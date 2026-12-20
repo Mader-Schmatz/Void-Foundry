@@ -1,6 +1,7 @@
 import { claudeBoost } from "./claude";
 import { tradePostMultiplier } from "./colonies";
 import { D, type Decimal } from "./decimal";
+import { buffFactor } from "./inbox";
 import { baysInSync, bayType, deliveryOf, effectiveCount, genFactor, layoutExtra, parseBayKey, placedCount, syncBays, targetYield } from "./bays";
 import { panelEnergy, sunFactor } from "./sun";
 import { miningBonus } from "./vessel";
@@ -60,7 +61,7 @@ export function energyBalance(input: GameState, rules: GameRules): EnergyBalance
     const def = rules.generators.find((g) => g.id === bay.kind);
     const k = parseBayKey(key);
     if (!def?.energy || def.energy <= 0 || !k || bayType(def) !== "solar") continue;
-    supply += panelEnergy(rules, def.energy, bay.level) * genFactor(state, rules, key) * sunFactor(state, rules, k.base) * systemEffects(state, rules).solar;
+    supply += panelEnergy(rules, def.energy, bay.level) * genFactor(state, rules, key) * sunFactor(state, rules, k.base) * systemEffects(state, rules).solar * buffFactor(state, "solar");
   }
   // Only units in a slot work; the depot just keeps them.
   for (const def of rules.generators) {
@@ -119,7 +120,7 @@ export function rates(input: GameState, rules: GameRules): Rates {
         const dest = deliveryOf(state, key, bay);
         if (!y || !dest) continue;
         const units = bay.level * genFactor(state, rules, key);
-        const ore = (def.produces?.rate ?? 0) * units * oreM * y.ore * miningBonus(state, rules);
+        const ore = (def.produces?.rate ?? 0) * units * oreM * y.ore * miningBonus(state, rules) * buffFactor(state, "field", bay.target);
         const crystals = units * y.crystals * crystalM;
         r.deployed[bay.target] = (r.deployed[bay.target] ?? 0) + bay.level;
         if (dest === "hold") {

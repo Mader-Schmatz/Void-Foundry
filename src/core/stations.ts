@@ -342,7 +342,7 @@ export const allContainers = (state: GameState): StationContainer[] => state.sta
 export function serviceRates(state: GameState, rules: GameRules) {
   const vps = visitorsPerSecond(state, rules);
   const s = rules.station;
-  const fees = vps * s.fees[state.station.fee].credits;
+  const fees = vps * s.fees[state.station.fee].credits * (1 + state.inbox.feeBonus);
   const fuel = state.station.fuelSales && containersTotal(allContainers(state), "ore") >= 1 ? vps * s.fuel.amount * s.fuel.price : 0;
   const repairs = state.station.repairs && state.resources.metal.gte(s.repair.metal) ? vps * s.repair.credits : 0;
   const rent = state.station.rent && tradeBuilt(state) ? freeSlots(allContainers(state)) * s.rentPerSlotSecond : 0;
@@ -454,7 +454,7 @@ export function applyServices(state: GameState, rules: GameRules, seconds: numbe
   if (vps === 0) return state;
   const s = rules.station;
   const visitors = vps * seconds;
-  let credits = visitors * s.fees[state.station.fee].credits;
+  let credits = visitors * s.fees[state.station.fee].credits * (1 + state.inbox.feeBonus);
   let stations = state.stations;
   if (state.station.fuelSales) {
     let want = visitors * s.fuel.amount;

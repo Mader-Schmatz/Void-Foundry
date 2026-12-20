@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 28;
+export const SAVE_VERSION = 29;
 
 type RawSave = Record<string, unknown>;
 
@@ -129,6 +129,11 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   26: (save) => ({ ...save, slotMk: {} }),
   // v28: slots may fill themselves (Aurex automation, bay.auto); every slot so far is manual, nothing to change.
   27: (save) => ({ ...save }),
+  // v29: event inbox (M10); the first event comes 45 min after loading.
+  28: (save) => {
+    const at = typeof save.lastTickAt === "number" ? save.lastTickAt : 0;
+    return { ...save, inbox: { items: [], next: 1, nextAt: at + 45 * 60_000, buffs: [], feeBonus: 0, slotBonus: {}, probeDiscount: 0 } };
+  },
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

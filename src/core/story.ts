@@ -28,6 +28,8 @@ function triggered(state: GameState, t: StoryTrigger): boolean {
       return state.gate.segment >= t.segments;
     case "jumps":
       return state.meta.jumps >= t.count;
+    case "manual":
+      return false;
   }
 }
 
@@ -37,6 +39,12 @@ export function checkStory(state: GameState, entries: readonly StoryEntry[], now
   const fresh = entries.filter((e) => !known.has(e.id) && triggered(state, e.trigger));
   if (fresh.length === 0) return state;
   return { ...state, story: { ...state.story, log: [...state.story.log, ...fresh.map((e) => ({ id: e.id, at: nowMs }))] } };
+}
+
+/** Adds a log entry now (events, expeditions); nothing if it is already there. */
+export function addStory(state: GameState, id: string, nowMs: number): GameState {
+  if (state.story.log.some((l) => l.id === id)) return state;
+  return { ...state, story: { ...state.story, log: [...state.story.log, { id, at: nowMs }] } };
 }
 
 export function markStoryRead(state: GameState): GameState {
