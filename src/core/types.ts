@@ -25,6 +25,7 @@ export interface GameState {
   systemSeed: number;
   fields: FieldState;
   story: StoryState;
+  goals: GoalState;
   /** Level per structure id (0 or missing: not built). */
   structures: Record<string, number>;
   /** Bought upgrade ids. */
@@ -323,6 +324,37 @@ export type StoryTrigger =
   /** Aurex's start aid arrived. */
   | { kind: "aid" };
 
+/** Condition of a goal in the goal bar: always a check of the state, never a counted event, so it works offline too. */
+export type GoalCondition =
+  | { kind: "scouted"; count: number }
+  /** Ship parked at a scouted field. */
+  | { kind: "atField" }
+  | { kind: "tech"; id: string }
+  /** Every node of the tree. */
+  | { kind: "techAll" }
+  | { kind: "owned"; generator: GeneratorId; count: number }
+  /** Drone units working at a field or planet. */
+  | { kind: "deployed"; count: number }
+  | { kind: "produced"; resource: "ore" | "metal"; amount: number }
+  | { kind: "stations"; count: number }
+  | { kind: "tradeStation" }
+  | { kind: "resource"; resource: ResourceId; amount: number };
+
+export interface GoalDef {
+  id: string;
+  textKey: string;
+  done: GoalCondition;
+  /** Small thank-you from Aurex when the goal is reached. */
+  reward?: { resource: ResourceId; amount: number };
+}
+
+export interface GoalState {
+  /** Reached goals in order. */
+  done: string[];
+  /** False in saves from before the goal bar: goals already met then count as done without a reward. */
+  seeded: boolean;
+}
+
 export interface StoryEntry {
   id: string;
   from: "aurex" | "helion" | "ship";
@@ -497,6 +529,7 @@ export interface GameRules {
   generators: readonly GeneratorDef[];
   fields: readonly FieldDef[];
   story: readonly StoryEntry[];
+  goals: readonly GoalDef[];
   structures: readonly StructureDef[];
   upgrades: readonly UpgradeDef[];
   colonies: ColonyBalance;

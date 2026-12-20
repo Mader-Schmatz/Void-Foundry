@@ -1,14 +1,14 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type GoalState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 import { parseSettings } from "../settings";
 import { newStation } from "../stations";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV21 {
-  version: 21;
+interface SaveV22 {
+  version: 22;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -20,6 +20,7 @@ interface SaveV21 {
   systemSeed: number;
   fields: FieldState;
   story: StoryState;
+  goals: GoalState;
   structures: Record<string, number>;
   upgrades: string[];
   planets: Record<string, PlanetColony>;
@@ -37,7 +38,7 @@ interface SaveV21 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV21 = {
+  const save: SaveV22 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -49,6 +50,7 @@ export function serialize(state: GameState, savedAt: number): string {
     systemSeed: state.systemSeed,
     fields: state.fields,
     story: state.story,
+    goals: state.goals,
     structures: state.structures,
     upgrades: state.upgrades,
     planets: state.planets,
@@ -109,6 +111,7 @@ export function deserialize(json: string): GameState {
     systemSeed: parseSeed(save.systemSeed),
     fields: parseFields(save.fields),
     story: parseStory(save.story),
+    goals: parseGoals(save.goals),
     structures: parseLevels(save.structures),
     upgrades: strings(save.upgrades),
     planets: parsePlanets(save.planets),
@@ -171,6 +174,11 @@ function parseFields(value: unknown): FieldState {
   const fixedYield: Record<string, number> = {};
   for (const [id, v] of Object.entries(fy)) if (typeof v === "number" && Number.isFinite(v) && v > 0) fixedYield[id] = v;
   return { scouted, active, scouting, fixedYield };
+}
+
+function parseGoals(value: unknown): GoalState {
+  if (!isRecord(value)) return { done: [], seeded: false };
+  return { done: strings(value.done), seeded: value.seeded === true };
 }
 
 function parseStory(value: unknown): StoryState {

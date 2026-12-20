@@ -16,6 +16,7 @@ export * from "./rng";
 export * from "./system/generate";
 export * from "./fields";
 export * from "./story";
+export * from "./goals";
 export * from "./structures";
 export * from "./colonies";
 export * from "./tech";

@@ -10,7 +10,8 @@ const def = (id: string) => rules.generators.find((g) => g.id === id)!;
 const allTech = { unlocked: rules.tech.map((n) => n.id), probe: null };
 const base = (): GameState => {
   const s = newGame(0, 0, 1);
-  return { ...s, fields: { ...s.fields, scouted: ["alpha", "beta", "gamma", "delta"] }, tech: allTech, resources: { ...s.resources, ore: D(4000), metal: D(4000), credits: D(1e9) } };
+  // Goals all done, so their small rewards do not mix into the amounts checked here.
+  return { ...s, goals: { done: rules.goals.map((g) => g.id), seeded: true }, fields: { ...s.fields, scouted: ["alpha", "beta", "gamma", "delta"] }, tech: allTech, resources: { ...s.resources, ore: D(4000), metal: D(4000), credits: D(1e9) } };
 };
 const at = (s: GameState, loc: string): GameState => ({ ...s, ship: { at: loc, travel: null } });
 /** A state with one station at alpha (ship parked there). */

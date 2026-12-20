@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 21;
+export const SAVE_VERSION = 22;
 
 type RawSave = Record<string, unknown>;
 
@@ -105,6 +105,8 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     const probe = typeof tech.probe === "object" && tech.probe ? { ...tech.probe, boostMs: 0 } : null;
     return { ...save, tech: { ...tech, probe } };
   },
+  // v22: goal bar. Goals already met count as done (without reward) on the first step.
+  21: (save) => ({ ...save, goals: { done: [], seeded: false } }),
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

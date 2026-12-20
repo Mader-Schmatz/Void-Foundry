@@ -13,7 +13,7 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 /* HUD floats over the map; translucent so the system stays visible. */
 .hud { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 10px; align-items: flex-start; pointer-events: none; }
 .hud > * { pointer-events: auto; }
-.hud-block, .panel, .planet-info, .status {
+.hud-block, .panel, .planet-info, .status, .goal-bar {
   background: rgba(10, 14, 22, 0.78);
   border: 1px solid rgba(80, 100, 140, 0.25);
   border-radius: 8px;
@@ -28,6 +28,8 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 .menu-toggle { margin-left: auto; }
 
 .status { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 8px 12px; color: #8a93a6; }
+.goal-bar { display: flex; flex-direction: column; gap: 2px; font-size: 13px; padding: 8px 12px; max-width: 320px; color: #c9d1e0; }
+.goal-bar .label { font-size: 11px; color: #8a93a6; text-transform: uppercase; letter-spacing: 0.04em; }
 .status .dot { width: 8px; height: 8px; border-radius: 50%; background: #4b5a75; }
 .status-waiting { color: #d9c38a; }
 .status-waiting .dot { background: #d9b85c; }

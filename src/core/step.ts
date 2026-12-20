@@ -10,6 +10,7 @@ import { adoptLegacy, applyServices, canPay, cargoCap, collectOnArrival, deposit
 import { DEFAULT_SETTINGS } from "./settings";
 import { newVessel, stepHull, stepTrader } from "./vessel";
 import { applyStarterAid } from "./start";
+import { updateGoals } from "./goals";
 import type { BaseId, Difficulty, GameRules, GameState, GeneratorDef, SpaceStation } from "./types";
 
 
@@ -117,7 +118,7 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
   const arrived = finishTravel(finishProbe(served, rules, end), end);
   // Arriving at a station: its containers are collected into the hold.
   const collected = arrived.ship.at !== served.ship.at ? collectOnArrival(arrived, rules) : arrived;
-  return applyStarterAid(collected, rules);
+  return updateGoals(applyStarterAid(collected, rules), rules);
 }
 
 /**
@@ -188,6 +189,7 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     // Without a first field the ship arrives at the access point and the player scouts one.
     fields: firstField ? { scouted: [firstField], active: firstField, scouting: null } : { scouted: [], active: "", scouting: null },
     story: { introSeen: false, log: [], read: 0 },
+    goals: { done: [], seeded: true },
     structures: {},
     upgrades: [],
     planets: {},

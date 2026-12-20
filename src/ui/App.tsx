@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { claudeBoost, formatNumber, generateSystem, rates, unreadCount } from "../core";
+import { claudeBoost, currentGoal, formatNumber, generateSystem, rates, unreadCount, type GameState } from "../core";
 import { rules } from "../content/rules";
 import { formatDuration, t } from "../content/i18n";
 import { BuildPanel } from "./BuildPanel";
@@ -98,6 +98,7 @@ export function App() {
           {r.energy.efficiency < 1 && <div className="hint warn">{t("energy.short", { value: Math.round(r.energy.efficiency * 100) })}</div>}
         </div>
         <StatusBar />
+        <GoalBar state={state} />
         <div className="menu-buttons">
           {state.vessel.trader && (
             <button className="has-unread" onClick={() => useGame.getState().setShipWindow("modules")}>
@@ -157,6 +158,17 @@ function Res({ label, value, rate, title }: { label: string; value: string; rate
       <span className="label">{label}</span>
       <span className="value">{value}</span>
       <span className={`rate ${rate < 0 ? "warn" : ""}`}>{t("rate.perSecond", { value: (rate < 0 ? "-" : "") + formatNumber(Math.abs(rate)) })}</span>
+    </div>
+  );
+}
+
+/** One next step at a time; calm, no timer, no animation. */
+function GoalBar({ state }: { state: GameState }) {
+  const goal = currentGoal(state, rules);
+  return (
+    <div className="goal-bar" title={goal?.reward ? t("goal.reward", { amount: formatNumber(goal.reward.amount), resource: t(`resource.${goal.reward.resource}`) }) : undefined}>
+      <span className="label">{t("goal.label")}</span>
+      <span>{goal ? t(goal.textKey) : t("goal.allDone")}</span>
     </div>
   );
 }
