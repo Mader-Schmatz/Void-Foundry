@@ -357,8 +357,8 @@ export function sellAtMarket(state: GameState, rules: GameRules, item: "metal" |
   };
 }
 
-const REF_PRICE: Record<Contract["resource"], number> = { ore: 1, metal: 5, crystals: 450 };
-const BASE_AMOUNT: Record<Contract["resource"], number> = { ore: 600, metal: 120, crystals: 2 };
+const REF_PRICE: Record<Contract["resource"], number> = { ore: 1, metal: 5, crystals: 60 };
+const BASE_AMOUNT: Record<Contract["resource"], number> = { ore: 600, metal: 120, crystals: 15 };
 
 function makeContract(state: GameState, rules: GameRules, id: number, nowMs: number): Contract {
   const rng = createRng((state.systemSeed ^ Math.imul(id, 2654435761)) >>> 0);

@@ -106,7 +106,8 @@ export interface StorageBalance {
 export interface TechState {
   unlocked: string[];
   /** A probe on its way to the Aurex access point and back. Unlocks its node on return; never fails. */
-  probe: { node: string; departAt: number; returnAt: number } | null;
+  /** boostMs: time already cut off the trip with compute cores. */
+  probe: { node: string; departAt: number; returnAt: number; boostMs: number } | null;
 }
 
 export type TechUnlock =
@@ -135,7 +136,15 @@ export interface TechNode {
   /** Extra condition besides the prerequisites, e.g. a station level. */
   requires?: Requirement;
   cost: { resource: ResourceId; amount: number };
+  /** Crystals the probe carries on top (higher tiers). */
+  crystals?: number;
   unlocks: TechUnlock;
+}
+
+/** Compute cores shorten a probe trip: msPerCore each, at most maxShare of the trip (Julian, 2026-12-19, A1). */
+export interface ProbeBoostBalance {
+  msPerCore: number;
+  maxShare: number;
 }
 
 export interface PlanetColony {
@@ -494,6 +503,7 @@ export interface GameRules {
   tech: readonly TechNode[];
   /** Probe round trip in seconds per tier (index = tier - 1); the last value is used beyond. */
   probeSeconds: readonly number[];
+  probeBoost: ProbeBoostBalance;
   /** Survey time in seconds by how many fields are already scouted (index); the last value is used beyond. */
   surveySeconds: readonly number[];
   fieldBalance: FieldBalance;

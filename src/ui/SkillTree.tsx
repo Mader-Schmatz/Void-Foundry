@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { canLaunchProbe, formatNumber, techCost, isTechUnlocked, meetsRequirement, probeSeconds, techReachable, type GameState, type Requirement, type TechNode } from "../core";
+import { boostProbe, canLaunchProbe, formatDuration, formatNumber, probeBoostRoom, techCost, techCrystals, isTechUnlocked, meetsRequirement, probeSeconds, techReachable, type GameState, type Requirement, type TechNode } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { useGame } from "./store";
@@ -46,7 +46,12 @@ export function SkillTree({ state }: { state: GameState }) {
   const states = nodeStates(state);
   const visible = rules.tech.filter((n) => states.has(n.id));
   const probe = state.tech.probe;
-  const remaining = probe ? Math.max(0, Math.ceil((probe.returnAt - state.lastTickAt) / 1000)) : 0;
+  const remainingMs = probe ? Math.max(0, probe.returnAt - state.lastTickAt) : 0;
+  const boostCores = probe ? Math.min(probeBoostRoom(state, rules, state.lastTickAt), Math.floor(state.resources.computeCores.toNumber())) : 0;
+  const boost = () => {
+    const s = useGame.getState().state;
+    if (s) useGame.setState({ state: boostProbe(s, rules, boostCores, Date.now()) });
+  };
   const anyOpen = rules.tech.some((n) => canLaunchProbe(state, rules, n));
 
   const tiers = Math.max(...visible.map((n) => n.tier));
@@ -73,7 +78,14 @@ export function SkillTree({ state }: { state: GameState }) {
                 ×
               </button>
             </header>
-            <p className={`skilltree-status ${probe ? "flying" : ""}`}>{probe ? t("tech.inFlight", { seconds: remaining }) : t("tech.hint")}</p>
+            <p className={`skilltree-status ${probe ? "flying" : ""}`}>
+              {probe ? t("tech.inFlight", { time: formatDuration(remainingMs) }) : t("tech.hint")}
+              {probe && boostCores > 0 && (
+                <button className="link" onClick={boost} title={t("tech.boostHelp")}>
+                  {t("tech.boost", { cores: boostCores, time: formatDuration(Math.min(remainingMs, boostCores * rules.probeBoost.msPerCore)) })}
+                </button>
+              )}
+            </p>
             <div className="skilltree-scroll">
               <div className="skilltree-grid" style={{ width, height }}>
                 <svg width={width} height={height} className="skilltree-lines">
@@ -114,6 +126,7 @@ export function SkillTree({ state }: { state: GameState }) {
                       {st === "open" && (
                         <small>
                           {formatNumber(techCost(state, rules, n))} {t(`resource.${n.cost.resource}`)}
+                          {techCrystals(state, rules, n) > 0 && ` + ${formatNumber(techCrystals(state, rules, n))} ${t("resource.crystals")}`}
                         </small>
                       )}
                       {st === "flying" && <small>{t("tech.arrives")}</small>}
@@ -132,7 +145,7 @@ export function SkillTree({ state }: { state: GameState }) {
       )}
       <button className={`skilltree-button ${anyOpen ? "has-unread" : ""}`} onClick={() => setOpen(!open)} aria-pressed={open}>
         {t("tech.open")}
-        {probe && <span className="probe-chip">{remaining} s</span>}
+        {probe && <span className="probe-chip">{formatDuration(remainingMs)}</span>}
       </button>
     </>
   );
@@ -160,7 +173,8 @@ function Tooltip({ node, st, state }: { node: TechNode; st: NodeState; state: Ga
       ) : (
         <>
           <p className="hint">{t("tech.cost", { amount: formatNumber(techCost(state, rules, node)), resource: t(`resource.${node.cost.resource}`) })}</p>
-          <p className="hint">{t("tech.probe", { seconds: probeSeconds(rules, node) })}</p>
+          {techCrystals(state, rules, node) > 0 && <p className="hint">{t("tech.crystals", { amount: formatNumber(techCrystals(state, rules, node)) })}</p>}
+          <p className="hint">{t("tech.probe", { time: formatDuration(probeSeconds(rules, node) * 1000) })}</p>
           {node.requires && <p className={reqMissing ? "warn" : "hint"}>{t("tech.requires", { text: requirementText(node.requires) })}</p>}
           {state.tech.probe && st === "open" && <p className="warn">{t("tech.busy")}</p>}
         </>

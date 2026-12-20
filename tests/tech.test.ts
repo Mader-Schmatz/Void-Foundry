@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { D, catchUp, canBuy, canLaunchProbe, launchProbe, newGame, probeProgress, probeSeconds, reconcileTech, step, techReachable, type GameState } from "../src/core";
+import { D, catchUp, canBuy, canLaunchProbe, launchProbe, boostProbe, probeBoostRoom, newGame, probeProgress, probeSeconds, reconcileTech, step, techReachable, type GameState } from "../src/core";
 import { rules } from "../src/content/rules";
 
 const node = (id: string) => {
@@ -71,7 +71,7 @@ describe("skill tree", () => {
         if (!rules.tech.some((t) => canLaunchProbe(s, rules, t))) break;
         continue;
       }
-      s = step(launchProbe(s, rules, n, s.lastTickAt), 1_000_000, rules);
+      s = step(launchProbe(s, rules, n, s.lastTickAt), 3_600_000, rules);
       s = rich(s);
     }
     expect(new Set(s.tech.unlocked)).toEqual(ids);
@@ -111,5 +111,53 @@ describe("after the probe", () => {
     const s = { ...rich(), structures: { nexus: 5 }, stats: { producedOre: D(1e12), producedMetal: D(1e12), aid: 0, exported: D(0) }, generators: { miningDrone: 100, heavyDrone: 100, refinery: 100 } };
     expect(canBuyUpgrade(s, u, rules)).toBe(false);
     expect(canBuyUpgrade({ ...s, tech: { unlocked: rules.tech.map((n) => n.id), probe: null } }, u, rules)).toBe(true);
+  });
+});
+
+describe("compute cores and crystals (A1, C7)", () => {
+
+  it("from tier 6 nodes cost crystals on top; without them the probe stays home", () => {
+    const n = node("droneFirmware"); // tier 6
+    expect(n.crystals).toBe(25);
+    const unlocked = rules.tech.filter((x) => x.tier < 6).map((x) => x.id);
+    const base = { ...rich(), tech: { unlocked, probe: null } };
+    const poor = { ...base, resources: { ...base.resources, crystals: D(24) } };
+    expect(canLaunchProbe(poor, rules, n)).toBe(false);
+    const s = launchProbe({ ...base, resources: { ...base.resources, crystals: D(25) } }, rules, n, 0);
+    expect(s.resources.crystals.toNumber()).toBe(0);
+    expect(s.tech.probe?.returnAt).toBe(300_000);
+    expect(rules.tech.filter((x) => x.tier < 6).every((x) => !x.crystals)).toBe(true);
+  });
+
+  it("one core cuts 5 s, together at most half the trip; never more cores than needed", () => {
+    const n = node("longRangeRelay"); // tier 7: 10 min
+    const unlocked = rules.tech.filter((x) => x.tier < 7).map((x) => x.id);
+    let s: GameState = { ...rich(), tech: { unlocked, probe: null } };
+    s = { ...s, resources: { ...s.resources, computeCores: D(1000) } };
+    s = launchProbe(s, rules, n, 0);
+    expect(s.tech.probe?.returnAt).toBe(600_000);
+    s = boostProbe(s, rules, 10, 0);
+    expect(s.tech.probe?.returnAt).toBe(550_000);
+    expect(s.resources.computeCores.toNumber()).toBe(990);
+    // Up to half: 300 s = 60 cores in all, 50 more now.
+    expect(probeBoostRoom(s, rules, 0)).toBe(50);
+    s = boostProbe(s, rules, 500, 0);
+    expect(s.tech.probe?.returnAt).toBe(300_000);
+    expect(s.resources.computeCores.toNumber()).toBe(940);
+    expect(boostProbe(s, rules, 5, 0)).toBe(s);
+    // Late in the trip only the time left counts.
+    let late = launchProbe({ ...rich(), tech: { unlocked, probe: null }, resources: { ...rich().resources, computeCores: D(100) } }, rules, n, 0);
+    late = boostProbe(late, rules, 100, 590_000);
+    expect(late.tech.probe?.returnAt).toBe(590_000);
+    expect(late.resources.computeCores.toNumber()).toBe(98);
+    // Without cores nothing changes, and the probe still comes back (every node is reachable without cores).
+    const none = launchProbe({ ...rich(), tech: { unlocked, probe: null } }, rules, n, 0);
+    expect(boostProbe(none, rules, 10, 0)).toBe(none);
+    expect(step(none, 600_000, rules).tech.unlocked).toContain(n.id);
+  });
+
+  it("crystals sell for much less now", () => {
+    expect(rules.station.market.crystals).toBe(60);
+    expect(rules.storage.exportPrice.crystals).toBe(24);
   });
 });

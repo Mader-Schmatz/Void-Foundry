@@ -1,10 +1,10 @@
-import type { TechNode } from "../core/types";
+import type { ProbeBoostBalance, TechNode } from "../core/types";
 
 /**
  * The development tree. Every first unlock goes through a probe to the Aurex access point.
  * Fixed path: e.g. refineries need solar power first. TODO(balance): costs are first estimates.
  */
-export const tech: readonly TechNode[] = [
+const nodes: readonly TechNode[] = [
   { id: "miningDrone", nameKey: "generator.miningDrone", descKey: "tech.miningDrone", tier: 1, row: 1, prerequisites: [], cost: { resource: "ore", amount: 10 }, unlocks: { kind: "generator", id: "miningDrone" } },
   { id: "solarArray", nameKey: "generator.solarArray", descKey: "tech.solarArray", tier: 2, row: 1, prerequisites: ["miningDrone"], cost: { resource: "ore", amount: 60 }, unlocks: { kind: "generator", id: "solarArray" } },
   { id: "refinery", nameKey: "generator.refinery", descKey: "tech.refinery", tier: 3, row: 1, prerequisites: ["solarArray"], cost: { resource: "ore", amount: 200 }, unlocks: { kind: "generator", id: "refinery" } },
@@ -33,5 +33,16 @@ export const tech: readonly TechNode[] = [
   { id: "planetTrade", nameKey: "tech.planetTrade.name", descKey: "tech.planetTrade", tier: 8, row: 2, prerequisites: ["planetLanding", "aurexContacts"], cost: { resource: "credits", amount: 15000 }, unlocks: { kind: "tradePosts" } },
 ];
 
-/** Round trip of the probe in seconds per tier: 10 s at the start, minutes later on. */
-export const probeSeconds: readonly number[] = [10, 16, 24, 40, 60, 90, 150, 240];
+/** Crystals on top of the cost from tier 6 on: crystals are the research currency (roadmap 0.3, C7). TODO(balance). */
+export const crystalsByTier: Readonly<Record<number, number>> = { 6: 25, 7: 80, 8: 200 };
+
+export const tech: readonly TechNode[] = nodes.map((n) => (crystalsByTier[n.tier] ? { ...n, crystals: crystalsByTier[n.tier] } : n));
+
+/**
+ * Round trip of the probe in seconds per tier: 10 s at the start, from tier 5 minutes (2/5/10/20 min), so
+ * compute cores are worth something there (roadmap 0.3, A1). TODO(balance).
+ */
+export const probeSeconds: readonly number[] = [10, 16, 24, 40, 120, 300, 600, 1200];
+
+/** One compute core cuts 5 s off a probe trip, at most half of it. */
+export const probeBoost: ProbeBoostBalance = { msPerCore: 5000, maxShare: 0.5 };

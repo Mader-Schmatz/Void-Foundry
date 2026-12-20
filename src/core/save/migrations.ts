@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 
 type RawSave = Record<string, unknown>;
 
@@ -99,6 +99,12 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   18: (save) => ({ ...save, stats: { ...(typeof save.stats === "object" && save.stats ? save.stats : {}), exported: "0" } }),
   // v20: accepted contracts (never expire). Open offers stay offers.
   19: (save) => ({ ...save, station: { ...(typeof save.station === "object" && save.station ? save.station : {}), accepted: [] } }),
+  // v21: compute cores shorten probes; a probe in flight has not been boosted yet.
+  20: (save) => {
+    const tech = typeof save.tech === "object" && save.tech ? (save.tech as { probe?: unknown }) : {};
+    const probe = typeof tech.probe === "object" && tech.probe ? { ...tech.probe, boostMs: 0 } : null;
+    return { ...save, tech: { ...tech, probe } };
+  },
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

@@ -31,12 +31,22 @@ export function techCost(state: GameState, rules: GameRules, node: TechNode): nu
   return Math.ceil(node.cost.amount * (rules.difficulty[state.difficulty]?.techCost ?? 1));
 }
 
+/** Crystals the probe carries on top, after the difficulty factor. */
+export function techCrystals(state: GameState, rules: GameRules, node: TechNode): number {
+  return node.crystals ? Math.ceil(node.crystals * (rules.difficulty[state.difficulty]?.techCost ?? 1)) : 0;
+}
+
 export function canLaunchProbe(state: GameState, rules: GameRules, node: TechNode): boolean {
+  const crystals = techCrystals(state, rules, node);
+  const main = techCost(state, rules, node);
+  // A node that costs crystals in both parts needs the sum.
+  const needCrystals = crystals + (node.cost.resource === "crystals" ? main : 0);
   return (
     techReachable(state, node) &&
     !state.tech.probe &&
     meetsRequirement(state, node.requires) &&
-    state.resources[node.cost.resource].gte(techCost(state, rules, node))
+    state.resources[node.cost.resource].gte(main) &&
+    state.resources.crystals.gte(needCrystals)
   );
 }
 
@@ -45,10 +55,40 @@ export function launchProbe(state: GameState, rules: GameRules, node: TechNode, 
   if (!canLaunchProbe(state, rules, node)) return state;
   const { resource } = node.cost;
   const amount = techCost(state, rules, node);
+  const paid = { ...state.resources, [resource]: state.resources[resource].sub(amount) };
+  const crystals = techCrystals(state, rules, node);
+  if (crystals > 0) paid.crystals = paid.crystals.sub(crystals);
   return {
     ...state,
-    resources: { ...state.resources, [resource]: state.resources[resource].sub(amount) },
-    tech: { ...state.tech, probe: { node: node.id, departAt: nowMs, returnAt: nowMs + probeSeconds(rules, node) * 1000 } },
+    resources: paid,
+    tech: { ...state.tech, probe: { node: node.id, departAt: nowMs, returnAt: nowMs + probeSeconds(rules, node) * 1000, boostMs: 0 } },
+  };
+}
+
+/**
+ * Compute cores the running probe can still take: each cuts `msPerCore` off the trip, together at most
+ * `maxShare` of the full trip, and never more than the time that is left.
+ */
+export function probeBoostRoom(state: GameState, rules: GameRules, nowMs: number): number {
+  const p = state.tech.probe;
+  if (!p) return 0;
+  const full = p.returnAt + p.boostMs - p.departAt;
+  const allowed = Math.max(0, Math.min(full * rules.probeBoost.maxShare - p.boostMs, p.returnAt - nowMs));
+  return Math.ceil(allowed / rules.probeBoost.msPerCore);
+}
+
+/** Spends up to `cores` compute cores on the running probe. Same object if nothing changes. */
+export function boostProbe(state: GameState, rules: GameRules, cores: number, nowMs: number): GameState {
+  const p = state.tech.probe;
+  if (!p) return state;
+  const use = Math.min(Math.floor(cores), probeBoostRoom(state, rules, nowMs), Math.floor(state.resources.computeCores.toNumber()));
+  if (use <= 0) return state;
+  const full = p.returnAt + p.boostMs - p.departAt;
+  const cut = Math.min(use * rules.probeBoost.msPerCore, full * rules.probeBoost.maxShare - p.boostMs, p.returnAt - nowMs);
+  return {
+    ...state,
+    resources: { ...state.resources, computeCores: state.resources.computeCores.sub(use) },
+    tech: { ...state.tech, probe: { ...p, returnAt: p.returnAt - cut, boostMs: p.boostMs + cut } },
   };
 }
 

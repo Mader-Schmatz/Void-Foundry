@@ -7,8 +7,8 @@ import { newStation } from "../stations";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV20 {
-  version: 20;
+interface SaveV21 {
+  version: 21;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -37,7 +37,7 @@ interface SaveV20 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV20 = {
+  const save: SaveV21 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -134,7 +134,7 @@ function parseTech(value: unknown): TechState {
   const p = value.probe;
   const probe =
     isRecord(p) && typeof p.node === "string" && typeof p.departAt === "number" && typeof p.returnAt === "number"
-      ? { node: p.node, departAt: p.departAt, returnAt: p.returnAt }
+      ? { node: p.node, departAt: p.departAt, returnAt: p.returnAt, boostMs: typeof p.boostMs === "number" && p.boostMs > 0 ? p.boostMs : 0 }
       : null;
   return { unlocked: strings(value.unlocked), probe };
 }

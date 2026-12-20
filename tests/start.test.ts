@@ -72,7 +72,7 @@ describe("safe start", () => {
     expect(starterAidNeed({ ...base, generators: { miningDrone: 1 } }, rules)).toBe(0);
     expect(starterAidNeed({ ...base, generators: { heavyDrone: 1 } }, rules)).toBe(0);
     expect(starterAidNeed({ ...base, depot: { miningDrone: 1 }, generators: { miningDrone: 1 } }, rules)).toBe(0);
-    const flying = { ...base, tech: { unlocked: [], probe: { node: droneNode.id, departAt: T0, returnAt: T0 + 10_000 } } };
+    const flying = { ...base, tech: { unlocked: [], probe: { node: droneNode.id, departAt: T0, returnAt: T0 + 10_000, boostMs: 0 } } };
     expect(starterAidNeed(flying, rules)).toBe(drone.cost.base);
     expect(starterAidNeed({ ...base, tech: { unlocked: [droneNode.id], probe: null } }, rules)).toBe(drone.cost.base);
   });
