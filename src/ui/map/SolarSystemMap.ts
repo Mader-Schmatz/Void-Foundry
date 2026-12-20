@@ -2,7 +2,7 @@ import { Application, Container, Graphics, Sprite, Text, Texture, type Federated
 import type { TextureQuality } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceDisc } from "../gfx/surfaceClient";
 import { SystemGeometry } from "../../core";
-import { beltRotation, createRng, deliveryOf, isHangar, storageFull, storageStacks, tradeLevel, visitorsPerSecond, parseLocation, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
+import { beltRotation, createRng, deliveryOf, isHangar, storageFull, stationStacks, tradeLevel, visitorsPerSecond, parseLocation, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
 import { t } from "../../content/i18n";
 import { rules } from "../../content/rules";
 import { hex, radialTexture, shade } from "./textures";
@@ -628,7 +628,7 @@ export class SolarSystemMap {
   private updateStations(state: GameState | null, now: number, z: number): void {
     if (!state) return;
     const key = [
-      ...state.stations.map((st) => `${st.id}@${st.at}:${st.containers.map((c) => c.kind[0]).join("")}:${storageFull(st, storageStacks(rules)) ? 1 : 0}`),
+      ...state.stations.map((st) => `${st.id}@${st.at}:${st.containers.map((c) => c.kind[0]).join("")}:${storageFull(st, stationStacks(state, rules, st.id)) ? 1 : 0}`),
       `trade@${state.trade.at}:${tradeLevel(state)}`,
     ].join("|");
     if (key !== this.stationKey) {
@@ -708,7 +708,7 @@ export class SolarSystemMap {
       }
       const body = new Graphics().poly([0, -7, 6, -3.5, 6, 3.5, 0, 7, -6, 3.5, -6, -3.5]).fill(0x15203a).stroke({ width: 1.4, color: 0xc9a24a });
       st.containers.forEach((c, i) => body.rect(-9 + i * 5, 9, c.kind === "complex" ? 7 : 4, 4).fill(0x2a4a7a).stroke({ width: 0.8, color: 0xc9a24a }));
-      const full = storageFull(st, storageStacks(rules));
+      const full = storageFull(st, stationStacks(state, rules, st.id));
       add(st.id, 0xd9c38a, body, ring, full ? `${t("station.short", { n: st.id.slice(1) })} · ${t("station.fullShort")}` : t("station.short", { n: st.id.slice(1) }), full);
     }
     if (state.trade.at && tradeLevel(state) > 0) {

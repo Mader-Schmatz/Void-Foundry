@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   FEES, STORAGE_KINDS, addContainer, baySlots, bayKeys, baysUsed, buildStation, canAddContainer, canBuildStructure, canFulfil, canRelocateTrade, canUpgradeContainer,
   containerMaxLevel, containersTotal, dockedAt, dockedAtTrade, formatDuration, formatNumber, fulfilContract, marketPrice, placePriceFactor, relocateTrade, sellAtMarket,
-  sellAtStation, serviceRates, setStation, stationAt, stationBlock, stationById, stationCost, stationLimit, stationPrice, storageCost, stationFill, stationProduces, storageFull, storageSlots, storageStacks,
+  sellAtStation, serviceRates, setStation, stationAt, stationBlock, stationById, stationCost, stationLimit, stationPrice, storageCost, stationFill, stationProduces, storageFull, storageSlots, stationStacks,
   storageUnlocked, structureCost, sunFactor, takeFromStation, tradeBuilt, tradeLevel, upgradeContainer, type GameState, type ShipLocation, type StationState, type StructureDef,
 } from "../core";
 import { rules } from "../content/rules";
@@ -84,9 +84,9 @@ function SpaceStationWindow({ state, id }: { state: GameState; id: string }) {
 /** Fill level of a station's storage ("340 / 1.000" with a bar) and what lies in it, per resource it can produce. */
 function StationFillView({ state, id }: { state: GameState; id: string }) {
   const st = stationById(state, id)!;
-  const fill = stationFill(st, storageStacks(rules));
+  const fill = stationFill(st, stationStacks(state, rules, id));
   const items = stationProduces(state, rules, id);
-  const full = storageFull(st, storageStacks(rules));
+  const full = storageFull(st, stationStacks(state, rules, id));
   const level = full ? "full" : fill.ratio >= 0.9 ? "high" : "";
   return (
     <div className="station-fill">
@@ -99,7 +99,7 @@ function StationFillView({ state, id }: { state: GameState; id: string }) {
       <div className={`fill-bar ${level}`}>
         <span style={{ width: `${Math.round(fill.ratio * 100)}%` }} />
       </div>
-      {full && <p className="hint warn">{t("station.full")}</p>}
+      {full ? <p className="hint warn">{t("station.full")}</p> : <p className="hint">{t("station.fillHelp")}</p>}
       {items.length > 0 ? (
         <dl className="fill-items">
           {items.map((i) => (

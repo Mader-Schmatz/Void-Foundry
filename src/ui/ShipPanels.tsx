@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import {
   STORAGE_KINDS, canTravel, canUpgradeStorage, fieldLocation, formatNumber, parseBayKey, shipAt, stationById, storageCost, storageFull, storageMaxLevel,
-  storageSlots, storageStacks, takeAll, takeSlot, upgradeStorage, type FieldDef, type GameState, type ShipLocation, type StorageKind,
+  storageSlots, stationStacks, takeAll, takeSlot, upgradeStorage, type FieldDef, type GameState, type ShipLocation, type StorageKind,
 } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -44,7 +44,7 @@ export function ShipStatus({ state }: { state: GameState }) {
       const full = Object.entries(state.bays).some(([k, b]) => {
         const base = parseBayKey(k)?.base;
         const st = b.target && base && base !== "ship" ? stationById(state, base) : undefined;
-        return !!st && storageFull(st, storageStacks(rules)) && !(state.ship.at === st.at && !state.ship.travel);
+        return !!st && storageFull(st, stationStacks(state, rules, st.id)) && !(state.ship.at === st.at && !state.ship.travel);
       });
       if (full) {
         droneText += ` · ${t("ship.storageFull")}`;

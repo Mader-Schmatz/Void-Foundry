@@ -10,6 +10,8 @@ export interface OfflineReport {
   metalGained: Decimal;
   crystalsGained: Decimal;
   creditsGained: Decimal;
+  /** Part of the credits that came from overflow export. */
+  exportCredits: Decimal;
 }
 
 /** Catches the state up to nowMs, respecting the offline cap. */
@@ -30,6 +32,7 @@ export function catchUp(
       metalGained: advanced.resources.metal.sub(state.resources.metal).max(0),
       crystalsGained: advanced.resources.crystals.sub(state.resources.crystals).max(0),
       creditsGained: advanced.resources.credits.sub(state.resources.credits),
+      exportCredits: advanced.stats.exported.sub(state.stats.exported).max(0),
     },
   };
 }

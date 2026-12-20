@@ -46,7 +46,8 @@ describe("stations", () => {
     const s: GameState = { ...newGame(0, 0, 1), generators: { miningDrone: 6, solarArray: 1, refinery: 1 }, structures: { tradeMetal: 1 }, trade: { at: "field:alpha" } };
     const { state } = catchUp(s, HOUR, 24 * HOUR, rules);
     // 1 metal/s produced, 0.5/s sold at 4 x 0.8; plus one hour of visitors: 6 x 50 fees and 6 x 40 for repairs.
-    expect(state.resources.credits.toNumber()).toBeCloseTo(3600 * 0.5 * 3.2 + 6 * 50 + 6 * 40, -2);
+    // Ore beyond the hold is exported on top.
+    expect(state.resources.credits.sub(state.stats.exported).toNumber()).toBeCloseTo(3600 * 0.5 * 3.2 + 6 * 50 + 6 * 40, -2);
     expect(rates(state, rules).trade[0]?.rate).toBe(0.5);
   });
 

@@ -131,4 +131,8 @@ export const storage: StorageBalance = {
   // Fuel grows with the ship's weight, not with research (Julian, 2026-12-19): ceil(distance / 50 x sqrt(mass / 100)).
   fuel: { distancePerOre: 50, emergencySlowdown: 3 },
   minTravelSeconds: 3,
+  // Container = 45 min of the station's output, then overflow export at 40 % (Julian, 2026-12-19, A2/C3).
+  bufferSeconds: 2700,
+  // 40 % of the base prices ore 1, metal 5, crystals 60 (crystal price after C7). TODO(balance).
+  exportPrice: { ore: 0.4, metal: 2, crystals: 24 },
 };

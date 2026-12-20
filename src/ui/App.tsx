@@ -142,6 +142,7 @@ export function App() {
             {offline.metalGained.gt(0) && <p>{t("offline.metal", { value: formatNumber(offline.metalGained) })}</p>}
             {offline.crystalsGained.gt(0) && <p>{t("offline.crystals", { value: formatNumber(offline.crystalsGained) })}</p>}
             {offline.creditsGained.gt(0) && <p>{t("offline.credits", { value: formatNumber(offline.creditsGained) })}</p>}
+            {offline.exportCredits.gt(0) && <p className="hint">{t("offline.export", { value: formatNumber(offline.exportCredits) })}</p>}
             <button onClick={dismissOffline}>{t("offline.ok")}</button>
           </div>
         </div>

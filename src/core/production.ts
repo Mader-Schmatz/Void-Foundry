@@ -6,10 +6,11 @@ import { panelEnergy, sunFactor } from "./sun";
 import { miningBonus } from "./vessel";
 import { placePriceFactor } from "./stations";
 import type { GameRules, GameState, GeneratorDef, Requirement, UpgradeTarget } from "./types";
+import type { StorageStacks } from "./storage";
 
 /** Global production multiplier: 1 + today's Claude boost + station bonuses. */
-export function productionMultiplier(state: GameState, rules: GameRules): number {
-  let bonus = claudeBoost(state.claude, rules.claude);
+export function productionMultiplier(state: GameState, rules: GameRules, withClaude = true): number {
+  let bonus = withClaude ? claudeBoost(state.claude, rules.claude) : 0;
   for (const def of rules.structures) {
     const level = state.structures[def.id] ?? 0;
     if (level > 0 && def.effect.kind === "productionBonus") bonus += def.effect.perLevel * level;
@@ -174,4 +175,31 @@ export function offlineCapMs(state: GameState, rules: GameRules, baseMs: number)
   let hours = 0;
   for (const u of rules.upgrades) if (u.effect.kind === "offlineCap" && state.upgrades.includes(u.id)) hours += u.effect.hours;
   return baseMs + hours * 3_600_000;
+}
+
+/**
+ * Ore per second that a station's own drones mine, wherever they deliver right now and without the Claude boost,
+ * so the container size does not change with the day's coding.
+ */
+export function stationOutput(state: GameState, rules: GameRules, stationId: string): number {
+  const oreM = productionMultiplier(state, rules, false) * upgradeMultiplier(state, rules, "ore");
+  let ore = 0;
+  for (const [key, bay] of Object.entries(state.bays)) {
+    if (!bay.target || parseBayKey(key)?.base !== stationId) continue;
+    const def = rules.generators.find((g) => g.id === bay.kind);
+    if (!def?.mining) continue;
+    const y = targetYield(state, rules, bay.target);
+    if (y) ore += (def.produces?.rate ?? 0) * bay.level * oreM * y.ore * miningBonus(state, rules);
+  }
+  return ore;
+}
+
+/**
+ * Stack size per container kind at a station: its 4 start slots hold `bufferSeconds` of its output, at least the
+ * kind's own stack. Complex containers use the same stack. Fewer drones shrink it; stored goods always stay.
+ */
+export function stationStacks(state: GameState, rules: GameRules, stationId: string): StorageStacks {
+  const k = rules.storage.kinds;
+  const perSlot = Math.ceil((stationOutput(state, rules, stationId) * rules.storage.bufferSeconds) / k.simple.startSlots);
+  return { simple: Math.max(k.simple.stack, perSlot), complex: Math.max(k.complex.stack, perSlot) };
 }

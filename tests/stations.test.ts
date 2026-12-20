@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   D, addContainer, applyServices, baySlots, buildStation, buildStructure, buyGenerator, canAddContainer, canBuildStation, canDeploy, canRelocateTrade, cargoCap,
   containersTotal, deploy, deserialize, fulfilContract, marketPrice, newGame, placePriceFactor, rates, refreshContracts, relocateTrade, sellAtMarket, startTravel,
-  stationBlock, stationCost, stationFill, stationProduces, step, storageStacks, syncWorld, takeFromStation, type GameState,
+  stationBlock, stationCost, stationOutput, stationStacks, stationFill, stationProduces, step, storageStacks, syncWorld, takeFromStation, type GameState,
 } from "../src/core";
 import { rules } from "../src/content/rules";
 
@@ -91,12 +91,38 @@ describe("delivery: hold, station storage, cargo limit", () => {
     expect(containersTotal(away.stations[0]!.containers, "ore")).toBeGreaterThan(0);
   });
 
-  it("a full station storage pauses the drones; nothing stored is lost", () => {
+  it("a station container holds ~45 min of its output; beyond that drones keep working and the overflow is exported", () => {
+    let s = at(stationDrones(), "field:beta");
+    const out = stationOutput(s, rules, "s1");
+    expect(out).toBeGreaterThan(0);
+    const stack = stationStacks(s, rules, "s1").simple;
+    expect(stack).toBe(Math.max(rules.storage.kinds.simple.stack, Math.ceil((out * 2700) / 4)));
+    s = step(s, 3 * 3_600_000, rules);
+    const stored = containersTotal(s.stations[0]!.containers, "ore");
+    expect(stored).toBeCloseTo(4 * stack, 3);
+    expect(s.stats.exported.toNumber()).toBeGreaterThan(0);
+    const later = step(s, 3_600_000, rules);
+    expect(containersTotal(later.stations[0]!.containers, "ore")).toBeCloseTo(stored, 3);
+    // A full hour of output goes to export at 40 % of the ore price; nothing pauses.
+    expect(later.stats.exported.sub(s.stats.exported).toNumber()).toBeCloseTo(out * 3600 * rules.storage.exportPrice.ore, 0);
+    expect(later.resources.credits.sub(s.resources.credits).toNumber()).toBeGreaterThanOrEqual(later.stats.exported.sub(s.stats.exported).toNumber() - 1e-6);
+  });
+
+  it("the container shrinks when drones leave, but nothing stored is lost", () => {
     let s = at(stationDrones(), "field:beta");
     s = step(s, 3 * 3_600_000, rules);
     const stored = containersTotal(s.stations[0]!.containers, "ore");
-    expect(stored).toBeCloseTo(4 * rules.storage.kinds.simple.stack, 3);
-    expect(containersTotal(step(s, 3_600_000, rules).stations[0]!.containers, "ore")).toBeCloseTo(stored, 3);
+    const none = { ...s, bays: Object.fromEntries(Object.entries(s.bays).map(([k, b]) => [k, { ...b, target: null }])) };
+    expect(stationStacks(none, rules, "s1").simple).toBe(rules.storage.kinds.simple.stack);
+    expect(containersTotal(step(none, 600_000, rules).stations[0]!.containers, "ore")).toBeCloseTo(stored, 3);
+  });
+
+  it("ore that fits in no hold and no station is exported, not lost", () => {
+    const s = deploy(buyGenerator(at(base(), "field:alpha"), def("miningDrone"), rules, undefined, "ship"), rules, "ship:slot:0", "field:alpha");
+    const full = { ...s, resources: { ...s.resources, ore: D(cargoCap(s, rules)) } };
+    const next = step(full, 60_000, rules);
+    expect(next.resources.ore.toNumber()).toBe(cargoCap(s, rules));
+    expect(next.stats.exported.toNumber()).toBeCloseTo(rates(full, rules).mined.ore * 60 * rules.storage.exportPrice.ore, 6);
   });
 
   it("arriving at the station collects its storage up to the cargo limit; the rest stays", () => {

@@ -7,13 +7,13 @@ import { newStation } from "../stations";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV18 {
-  version: 18;
+interface SaveV19 {
+  version: 19;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
   generators: Record<string, number>;
-  stats: { producedOre: string; producedMetal: string; aid: number };
+  stats: { producedOre: string; producedMetal: string; aid: number; exported: string };
   /** Plain numbers; null in saves migrated from v1. */
   claude: ClaudeState | null;
   settings: Settings;
@@ -37,13 +37,13 @@ interface SaveV18 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV18 = {
+  const save: SaveV19 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
     resources: Object.fromEntries(RESOURCE_IDS.map((id) => [id, state.resources[id].toString()])) as Record<ResourceId, string>,
     generators: { ...state.generators },
-    stats: { producedOre: state.stats.producedOre.toString(), producedMetal: state.stats.producedMetal.toString(), aid: state.stats.aid },
+    stats: { producedOre: state.stats.producedOre.toString(), producedMetal: state.stats.producedMetal.toString(), aid: state.stats.aid, exported: state.stats.exported.toString() },
     claude: state.claude,
     settings: state.settings,
     systemSeed: state.systemSeed,
@@ -102,6 +102,7 @@ export function deserialize(json: string): GameState {
       producedOre: parseDecimal(stats.producedOre ?? "0", "stats.producedOre"),
       producedMetal: parseDecimal(stats.producedMetal ?? "0", "stats.producedMetal"),
       aid: typeof stats.aid === "number" && Number.isInteger(stats.aid) && stats.aid >= 0 ? stats.aid : 0,
+      exported: parseDecimal(stats.exported ?? "0", "stats.exported").max(0),
     },
     claude: parseClaude(save.claude),
     settings: parseSettings(save.settings),

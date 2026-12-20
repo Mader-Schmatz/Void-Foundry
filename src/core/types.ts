@@ -16,6 +16,8 @@ export interface GameState {
     producedMetal: Decimal;
     /** How often Aurex's start aid topped up the ore. */
     aid: number;
+    /** Credits earned by overflow export (what no hold or container could take). */
+    exported: Decimal;
   };
   claude: ClaudeState;
   settings: Settings;
@@ -92,6 +94,13 @@ export interface StorageBalance {
   /** Ore burnt per flight: distance / distancePerOre, times sqrt(ship mass / mass.reference). */
   fuel: { distancePerOre: number; emergencySlowdown: number };
   minTravelSeconds: number;
+  /**
+   * A station's container stacks hold this many seconds of its drones' output (without the Claude boost) per
+   * container start size; never less than the kind's own stack (Julian, 2026-12-19: ~45 min).
+   */
+  bufferSeconds: number;
+  /** What fits nowhere goes to Aurex freighters at these credits per unit (40 % of the base price). */
+  exportPrice: Record<"ore" | "metal" | "crystals", number>;
 }
 
 export interface TechState {

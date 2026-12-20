@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 
 type RawSave = Record<string, unknown>;
 
@@ -95,6 +95,8 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     const fields = typeof save.fields === "object" && save.fields ? save.fields : {};
     return { ...save, fields: { ...fields, fixedYield: { alpha: 1, beta: 1.6, gamma: 1.2, epsilon: 3, delta: 2.4 } } };
   },
+  // v19: overflow export; credits earned by it so far.
+  18: (save) => ({ ...save, stats: { ...(typeof save.stats === "object" && save.stats ? save.stats : {}), exported: "0" } }),
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

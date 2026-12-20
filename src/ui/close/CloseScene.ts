@@ -8,7 +8,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import {
-  beltRotation, createRng, isHangar, stationAt, stationById, storageStacks, tradeLevel, visitorsPerSecond, type GameRules, type GameState,
+  beltRotation, createRng, isHangar, stationAt, stationById, stationStacks, tradeLevel, visitorsPerSecond, type GameRules, type GameState,
   type StructureDef, type SystemDef, type TextureQuality,
 } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceMaps } from "../gfx/surfaceClient";
@@ -537,14 +537,13 @@ export class CloseScene {
   /** Container cages show how full each container is. */
   private updateCrates(state: GameState | null): void {
     if (!state) return;
-    const stacks = storageStacks(this.opts.rules);
     for (const v of this.stationViews) {
       if (!v.crates) continue;
       const st = stationById(state, v.id);
       st?.containers.forEach((c, i) => {
         const view = v.crates![i];
         if (!view) return;
-        const room = c.slots.length * stacks[c.kind];
+        const room = c.slots.length * stationStacks(state, this.opts.rules, st.id)[c.kind];
         const used = c.slots.reduce((a, x) => a + (x?.amount ?? 0), 0);
         setCrateFill(view, room > 0 ? used / room : 0);
       });

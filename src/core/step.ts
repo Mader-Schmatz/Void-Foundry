@@ -1,11 +1,10 @@
 import { enforceSolarLimits } from "./solarLimits";
 import { emptyClaudeState } from "./claude";
 import { D } from "./decimal";
-import { generatorCost, isUnlocked, rates } from "./production";
+import { generatorCost, isUnlocked, rates, stationStacks } from "./production";
 import { hashSeed } from "./rng";
 import { finishProbe, techAllows } from "./tech";
 import { finishTravel } from "./ship";
-import { storageStacks } from "./storage";
 import { baysInSync, hasBayRoom, parseBayKey, placeInBay, recallOutOfReach, slotTypeAt, syncBays } from "./bays";
 import { adoptLegacy, applyServices, canPay, cargoCap, collectOnArrival, depositContainers, dockedStation, newStation, pay, refreshContracts } from "./stations";
 import { DEFAULT_SETTINGS } from "./settings";
@@ -28,15 +27,19 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
   const state = syncWorld(input, rules);
   const seconds = dt / 1000;
   const r = rates(state, rules);
-  const stacks = storageStacks(rules);
   const cap = cargoCap(state, rules);
-  // Drones of a station where the ship is not fill the station's containers; when they are full the drones pause.
+  // Drones of a station where the ship is not fill the station's containers. What fits nowhere goes to Aurex
+  // freighters for credits (overflow export); drones never pause (Julian, 2026-12-19).
+  const exportPrice = rules.storage.exportPrice;
+  let exported = 0;
   let stations: SpaceStation[] = state.stations;
   const intoStation = (id: string, ore: number, crystals: number) => {
     stations = stations.map((st) => {
       if (st.id !== id || (ore <= 0 && crystals <= 0)) return st;
+      const stacks = stationStacks(state, rules, st.id);
       const a = depositContainers(st.containers, stacks, "ore", ore);
       const b = depositContainers(a.list, stacks, "crystals", crystals);
+      exported += a.left * exportPrice.ore + b.left * exportPrice.crystals;
       return { ...st, containers: b.list };
     });
   };
@@ -79,11 +82,10 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
   const oreFinal = capped(state.resources.ore.toNumber(), oreNext);
   const crystalsFinal = capped(state.resources.crystals.toNumber(), crystalsNext);
   const docked = dockedStation(state);
-  if (docked) {
-    const overOre = Math.min(Math.max(0, oreNext - oreFinal), r.mined.ore * seconds);
-    const overCrystals = Math.min(Math.max(0, crystalsNext - crystalsFinal), r.mined.crystals * seconds);
-    intoStation(docked.id, overOre, overCrystals);
-  }
+  const overOre = Math.min(Math.max(0, oreNext - oreFinal), r.mined.ore * seconds);
+  const overCrystals = Math.min(Math.max(0, crystalsNext - crystalsFinal), r.mined.crystals * seconds);
+  if (docked) intoStation(docked.id, overOre, overCrystals);
+  else exported += overOre * exportPrice.ore + overCrystals * exportPrice.crystals;
 
   let fields = state.fields;
   const end = state.lastTickAt + dt;
@@ -100,13 +102,14 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
       ore: D(oreFinal),
       metal: state.resources.metal.add(metalGain - (sold.metal ?? 0)).max(0),
       crystals: D(crystalsFinal),
-      credits: state.resources.credits.add(creditGain),
+      credits: state.resources.credits.add(creditGain + exported),
     },
     stations,
     stats: {
       ...state.stats,
       producedOre: state.stats.producedOre.add(oreGain),
       producedMetal: state.stats.producedMetal.add(metalGain),
+      exported: exported > 0 ? state.stats.exported.add(exported) : state.stats.exported,
     },
     fields,
   };
@@ -178,7 +181,7 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     lastTickAt: nowMs,
     resources: { ore: D(startingOre), metal: D(0), crystals: D(0), credits: D(0), computeCores: D(0) },
     generators: {},
-    stats: { producedOre: D(0), producedMetal: D(0), aid: 0 },
+    stats: { producedOre: D(0), producedMetal: D(0), aid: 0, exported: D(0) },
     claude: emptyClaudeState(),
     settings: { ...DEFAULT_SETTINGS },
     systemSeed,
