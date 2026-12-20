@@ -10,7 +10,7 @@ Der Spieler baut eine Bergbau- und Forschungsstation im Asteroidengürtel aus. D
 Das Spiel läuft immer weiter, und zwischen zwei Prompts trifft man ein paar sinnvolle Entscheidungen.
 
 Diese Regeln sind nicht verhandelbar:
-1. **Es gibt keinen Verlust durch Abwesenheit.** Nichts darf scheitern, ablaufen oder verfallen, weil der Spieler wegtabbt. Abwesenheit wird immer belohnt (Offline-Fortschritt).
+1. **Es gibt keinen Verlust durch Abwesenheit.** Nichts darf scheitern, ablaufen oder verfallen, weil der Spieler wegtabbt. Abwesenheit wird immer belohnt (Offline-Fortschritt). Einzige Ausnahme: **Angebote dürfen ablaufen, angenommene Aufträge nie.** Ein neues Angebot hat eine großzügige Annahmefrist; was der Spieler angenommen hat, bleibt, bis er es erfüllt oder selbst (gegen Kosten) abbricht.
 2. **Das Spiel kommt ohne Echtzeit-Skill aus.** Es gibt keine Reaktionstests und keine Timer, die eine Aktion erzwingen.
 3. **Jede Interaktion dauert höchstens 30–60 Sekunden.** Jede Entscheidung muss in eine Claude-Code-Wartephase passen.
 4. **Claude-Aktivität ist ein Booster und keine Pflicht.** Das Spiel muss ohne Claude Code voll spielbar sein. Es darf **keinen Anreiz geben, Tokens zu verschwenden** (siehe Balancing in Abschnitt 4).
@@ -20,22 +20,25 @@ Diese Regeln sind nicht verhandelbar:
 
 ### Core Loop
 - **Ressourcen:** Erz → Metall (Raffinerie), Energie (Solar/Reaktor), Kristalle (selten, für Forschung) und **Rechenkerne** (nur aus Claude-Code-Aktivität, siehe Abschnitt 4).
-- **Generatoren:** Minen-Drohnen, Raffinerien, Solararrays usw. Die Kosten wachsen exponentiell (`base * growth^owned`), die Produktion linear mit Multiplikatoren.
+- **Generatoren:** Minen-Drohnen, Raffinerien, Solarpaneele usw. Die Kosten wachsen exponentiell (`base * growth^owned`), die Produktion linear mit Multiplikatoren.
 - **Upgrades:** Multiplikatoren, Automatisierung (Auto-Kauf) und Effizienz.
 
 ### Forschung (Tech-Tree)
-- Der Baum wird datengetrieben in `src/content/research/` definiert und hat Abhängigkeiten, Kosten und Effekte.
-- Forschung kostet Zeit und Ressourcen. Sie läuft offline weiter.
-- Rechenkerne beschleunigen die Forschung, sind aber nie die einzige Bezahlmöglichkeit.
+- Die Forschung ist der Bauplan-Baum in `src/content/tech.ts`: Abhängigkeiten, Kosten, Freischaltungen. Eine Sonde fliegt die Ware zum Aurex Access Point und bringt den Bauplan zurück (eine Sonde zur Zeit, läuft offline weiter).
+- Höhere Knoten kosten zusätzlich Kristalle.
+- Rechenkerne verkürzen die Flugzeit der Sonde, höchstens um 50 %. Jeder Knoten ist auch ohne Kerne erreichbar. Kerne aus Aufträgen zählen nur hierfür, nie für den Tagesboost.
+- Ein eigenes Labor mit Prozent-Forschung gibt es vorerst nicht (Entscheidung vom 2026-12-19).
 
 ### Expeditionen und Events
-- Schiffe schickt man auf zeitbasierte Missionen (5 min bis 8 h). Das Ergebnis wird beim nächsten Öffnen eingesammelt, und es gibt **kein Ablaufdatum**.
-- Events (Meteoritenschauer, Händler, Anomalien) sind optional. Sie warten, bis der Spieler reagiert, und lösen nie eine Strafe aus.
+- Ein eigenes Expeditionsschiff (über Forschung freigeschaltet) fliegt zeitbasierte Missionen (5 min bis 8 h); das Hauptschiff baut währenddessen weiter ab. Das Ergebnis wird beim nächsten Öffnen eingesammelt, und es gibt **kein Ablaufdatum**.
+- Events (Meteoritenschauer, Händler, Anomalien) sind optional und lösen nie eine Strafe aus. Angebote haben eine großzügige Annahmefrist; angenommene Aufträge laufen nie ab, können aber gegen Kosten abgebrochen werden. Höchstens 5 Aufträge gleichzeitig.
 - Zufall muss **seeded und reproduzierbar** sein. Der RNG-State liegt im Savegame, damit Save-Scumming nicht trivial ist und Tests deterministisch laufen.
 
 ### Prestige
 - „Sprungtor“: Man setzt die Station zurück und erhält dafür **Sternenstaub** (permanente Währung).
 - Sternenstaub schaltet permanente Boni und neue Sonnensysteme frei. Jedes System bekommt Modifikatoren für Abwechslung.
+- Produktionsbonus und Schwellen-Boni richten sich nach dem **insgesamt verdienten** Sternenstaub. Ein Laden zieht nur vom aktuellen Guthaben ab, Ausgeben senkt den Bonus also nie.
+- Einen Sprung überleben: Sternenstaub, Statistiken, Claude-Daten, Einstellungen, eingebaute Schiffsmodule, Schiffsfarben und Optik. Zielsystem und Schwierigkeit wählt man bei jedem Sprung neu.
 - Die Formel steht zentral in `src/core/prestige.ts` und ist getestet. Ein erster Prestige-Reset ist nach ca. 2–4 h aktiver Spielzeit das Ziel.
 
 ### Achievements und Statistiken
@@ -112,7 +115,7 @@ Vor jedem dieser Schritte gilt: Erst messen, dann umbauen. Kein Schritt kommt au
   - `Decimal`-Werte werden als String serialisiert.
 - **Fenster:** Position und Größe für den Zweitmonitor werden gespeichert. Ist der Monitor beim Start nicht vorhanden, wird das Fenster auf den Primärmonitor zurückgesetzt (`tauri-plugin-window-state` plus Prüfung).
 - **Performance:** Die UI rendert höchstens 10 Mal pro Sekunde. Die Simulation darf öfter laufen, React aber nicht bei jedem Tick neu rendern. Zahlen werden formatiert ausgegeben (1.23e45 bzw. 1,23 Qa, einstellbar).
-- **Ressourcen-Budget:** Im Leerlauf unter 150 MB RAM und unter 1 % CPU. Das Spiel darf Claude Code nicht ausbremsen.
+- **Ressourcen-Budget:** Das Spiel darf so viel RAM und CPU nutzen, wie es für flüssiges Spielen ohne Lags braucht (Julian, 2026-12-19; die alte Grenze von ~450 MB gilt nicht mehr). Standard 60 fps. Ohne Fokus und minimiert drosselt das Spiel stark, die 3D-Ansicht rendert nicht, solange sich nichts bewegt. Die Simulation macht keine unnötige Arbeit im heißen Pfad. Das Spiel darf Claude Code nicht ausbremsen.
 
 ## 6. Konventionen
 
@@ -135,14 +138,14 @@ Voraussetzungen unter Windows 11: Rust (rustup, MSVC-Toolchain), Visual Studio B
 
 ## 8. Meilensteine
 
-Die Reihenfolge ist einzuhalten. Ein Meilenstein ist erst fertig, wenn Tests und Lint grün sind und das Spiel startet.
+Die Reihenfolge ist einzuhalten. Ein Meilenstein ist erst fertig, wenn Tests und Lint grün sind und das Spiel startet. M0–M5 sind umgesetzt (Sprungtor in Roadmap-Paket M8, Expeditionen und Events in M10); wie es weitergeht, steht in `docs/roadmap.md` (Pakete M7–M11, Abschnitt 0). **Prestige (M5) kommt vor Expeditionen (M4)** (Julian, 2026-12-19).
 
 - **M0 – Gerüst:** Tauri + React + Vite + Vitest aufsetzen, Ordnerstruktur aus Abschnitt 3 anlegen, ein leeres Fenster mit Fenster-State, Save/Load samt Versionierung und Backups.
 - **M1 – Core Loop:** Erz, Metall und Energie, 4–5 Generatoren, erste Upgrades, Offline-Fortschritt mit Popup, Zahlenformatierung.
 - **M2 – Claude-Integration:** Spike zum Transcript-Pfad und -Format, Rust-Watcher, Rechenkerne mit Balancing, Statusleiste „arbeitet/wartet“, Hook-Setup-Button mit Fallback-Heuristik.
 - **M3 – Forschung:** Datengetriebener Tech-Tree mit UI (Liste zuerst, Graph-Ansicht später) und einem Test, dass jeder Knoten erreichbar ist.
-- **M4 – Expeditionen und Events:** Schiffe, Missionen, seeded RNG, Event-Inbox ohne Strafen.
-- **M5 – Prestige:** Sprungtor, Sternenstaub, permanente Boni, ein zweites Sonnensystem mit Modifikatoren.
+- **M5 – Prestige:** Sprungtor, Sternenstaub, permanente Boni, ein zweites Sonnensystem mit Modifikatoren. (kommt vor M4, siehe Roadmap-Paket M8)
+- **M4 – Expeditionen und Events:** Expeditionsschiff, Missionen, seeded RNG, Event-Inbox ohne Strafen. (Roadmap-Paket M10)
 - **M6 – Achievements und Statistiken:** Spiel- und Coding-Stats, Achievement-Boni.
 - **Danach:** visuelle Stationsansicht mit PixiJS und weitere Ausbaustufen laut Abschnitt 3.
 
