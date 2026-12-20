@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** **M9 ist umgesetzt (2026-12-20, Saves v27–v28).** Nächster Schritt: Plan für M10 (Expeditionen und Events).
+> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** **M9 ist umgesetzt (2026-12-20, Saves v27–v28).** Plan für M10 (Expeditionen und Events) steht in Abschnitt 0.6 und wartet auf Julians OK.
 > **Wo Julians Antworten dem Rest dieser Datei widersprechen, gelten seine Antworten (Abschnitt 0).**
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
@@ -258,6 +258,70 @@ Grundlage sind C6, C7, R6, R14 und die Bot-Messung aus 0.4: Ab Stunde 2 wächst 
 - Credits-Bestand nach 4 h unter 500.000, solange noch Mk-Stufen offen sind.
 - Erstes Tor weiter in 2–4 h, zweites ≤ 70 % davon (wie M8).
 - 10 Sprünge: weiter unter 1e15/s, kein Softlock. Schätzung: Mk III bringt ~10.000 Erz/s, mit +1.000 % Sternenstaub ~1e5/s.
+
+### 0.6 Plan für M10 – Expeditionen und Events (Vorschlag vom 2026-12-20)
+
+Grundlage sind R8 mit A3, R9 mit C8, R16 (nur Module) und R10. Regel 1 gilt: Angebote dürfen nach ihrer Frist verschwinden, alles Angenommene und jedes Expeditionsergebnis wartet ohne Ablauf. Zufall ist seeded (Zähler im Save), Tests laufen deterministisch.
+
+**Reihenfolge und Save-Versionen**
+
+| Schritt | Inhalt | Save |
+|---|---|---|
+| 1 | Inbox im Core: Einträge mit Annahmefrist, höchstens 5 offen (dann kommen keine neuen), Zeit-Boni „ab Annahme“, die offline weiterlaufen | v29 |
+| 2 | 9 Events als Daten in `src/content/events.ts`, Inbox-Fenster mit X und ruhigem Zähler im HUD (kein Blinken) | – |
+| 3 | Expeditionsschiff: Bauplan, Bau, eigene Hülle/Abwehr und 3 eigene Modulplätze | v30 |
+| 4 | 9 Missionen, Ergebnis landet in der Inbox, Story-Eintrag 4 „Wrack“ aus „Das Echo“ | – |
+| 5 | Module stärker (R16): Abbau +6/12/20 % statt +1,5/3/5 %, Deckel +50 % statt +25 % | – |
+| 6 | Frachtshuttle je Station (R10) | v31 |
+| 7 | Bot und Ablauftests, Doku | – |
+
+**Inbox und Events (Schritt 1–2)**
+
+- Ein neues Event kommt alle 30–60 min (seeded), höchstens 5 offen. Ein Angebot steht 8 h, dann verschwindet es (wie die Aufträge). Was angenommen ist, bleibt.
+- Der reisende Händler erscheint zusätzlich in der Inbox; die Aufträge bleiben an der Handelsstation.
+- Events (aus 5.4, nur solche, die zu vorhandenen Systemen passen):
+
+| Event | Entscheidung | Wirkung |
+|---|---|---|
+| Erzaufkäufer | Menge wählen | Erz zu +30 % verkaufen |
+| Kristallsammler | tauschen oder nicht | Kristalle gegen ein Modul |
+| Meteoritenschauer | annehmen | ein Feld fördert 30 min lang ×3, ab Annahme |
+| Sonnenwind | annehmen | Solar +50 % für 1 h, ab Annahme |
+| Notruf eines Frachters | Metall spenden | dauerhaft +5 % Andockgebühren in diesem System |
+| Verirrte Sonde | bergen | nächster Sondenflug −30 % |
+| Drohnen-Veteranen | Slot wählen | dieser Slot dauerhaft +5 % (in diesem System) |
+| Inspektion Aurex | Bericht abgeben | Rechenkerne, die nur Sonden verkürzen (wie Auftragskerne) |
+| Funkecho | speichern | Story-Fragment |
+
+**Expeditionsschiff und Missionen (Schritt 3–4, C8)**
+
+- Bauplan „Expeditionsschiff“ (Stufe 7, nach Stationsbau I, 10.000 Cr), Bau 20.000 Metall + 50.000 Cr. Das Hauptschiff baut weiter ab. Das Schiff überlebt keinen Sprung, seine Module schon (wie beim Hauptschiff).
+- Eigene Hülle 500 / Abwehr 10 plus 3 eigene Modulplätze. Module vom Händler kann man in eines der beiden Schiffe einbauen.
+- Eine Mission zur Zeit, immer Erfolg. Die Anforderung entscheidet nur, ob man starten darf; Werte deutlich über der Anforderung geben einen zusätzlichen Fundwurf. Belohnungen wachsen mit der aktuellen Förderung (z. B. „20 min Erzförderung“), damit sie nie bedeutungslos werden.
+
+| Mission | Dauer | Anforderung | Belohnung |
+|---|---|---|---|
+| Gürtelrand-Patrouille | 5 min | – | Erz, kleine Kristallchance |
+| Kometenschweif | 20 min | Hülle 600 | Kristalle |
+| Wrack im Gürtel | 45 min | Abwehr 15 | Metall, gewöhnliches Modul, Story „Wrack“ |
+| Mondvermessung | 1 h | – | Credits, nächste Sonde −10 % |
+| Gasriesen-Tauchgang | 2 h | Hülle 800 | Solar +25 % für 4 h, Kristalle |
+| Alte Relaisstation | 2 h | Abwehr 25 | Rechenkerne (nur Sonden), Story-Fragment |
+| Helion-Grenzgebiet | 3 h | Abwehr 35, Hülle 900 | seltenes Modul, Credits |
+| Signalquelle | 6 h | Abwehr 40 | Story-Fragment, 3–5 Sternenstaub |
+| Systemrand-Sprungtest | 8 h | Sprungtor ≥ 50 % | ein Torsegment-Anteil (Metall/Kristalle), großer Kristallfund |
+
+„Trümmerwolke“ (Legierung) und „Scanner“-Anforderungen lasse ich weg, weil es Legierung und Scanner nicht gibt.
+
+**Frachtshuttle (Schritt 6, R10)**
+
+- Pro Raumstation baubar (8.000 Metall + 20.000 Cr). Alle 20 min holt es bis zu 25 % der Laderaum-Größe aus den Containern und bringt es in den Laderaum des Schiffs, wenn dort Platz ist; sonst wartet es. Läuft offline mit. Hinfliegen bleibt nötig für Bau und Ausbau.
+
+**Ablauftests (Schritt 7)**
+
+- Nie mehr als 5 offene Events, nichts Angenommenes verschwindet, Ergebnisse warten auch nach 24 h offline.
+- Gleicher Seed, gleiche Events.
+- Erstes Tor weiter in 2–4 h, 10 Sprünge weiter unter 1e15/s.
 
 ## 1. Bestandsaufnahme
 
