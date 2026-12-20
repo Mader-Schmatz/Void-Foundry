@@ -15,6 +15,7 @@ import { newMeta } from "./prestige";
 import { newGate } from "./gate";
 import { newInbox, stepInbox } from "./inbox";
 import { newExpedition, stepExpedition } from "./expedition";
+import { stepShuttles } from "./shuttle";
 import type { BaseId, Difficulty, GameRules, GameState, GeneratorDef, SpaceStation } from "./types";
 
 
@@ -120,7 +121,7 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
     },
     fields,
   };
-  const served = stepExpedition(stepInbox(stepTrader(stepHull(refreshContracts(applyServices(next, rules, seconds), rules, end), rules, seconds), rules, end), rules, end, dt, r.metal), rules, end);
+  const served = stepShuttles(stepExpedition(stepInbox(stepTrader(stepHull(refreshContracts(applyServices(next, rules, seconds), rules, end), rules, seconds), rules, end), rules, end, dt, r.metal), rules, end), rules, end);
   const arrived = finishTravel(finishProbe(served, rules, end), end);
   // Arriving at a station: its containers are collected into the hold.
   const collected = arrived.ship.at !== served.ship.at ? collectOnArrival(arrived, rules) : arrived;

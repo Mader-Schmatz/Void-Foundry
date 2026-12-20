@@ -11,8 +11,8 @@ import { newExpedition } from "../expedition";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV30 {
-  version: 30;
+interface SaveV31 {
+  version: 31;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -48,7 +48,7 @@ interface SaveV30 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV30 = {
+  const save: SaveV31 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -378,7 +378,8 @@ function parseStations(value: unknown): SpaceStation[] {
   return value.flatMap((v: unknown) => {
     if (!isRecord(v) || typeof v.id !== "string" || !/^s\d+$/.test(v.id) || seen.has(v.id) || typeof v.at !== "string" || !/^(field|planet|station):/.test(v.at)) return [];
     seen.add(v.id);
-    return [{ id: v.id, at: v.at, containers: parseContainers(v.containers) }];
+    const shuttle = isRecord(v.shuttle) && typeof v.shuttle.nextAt === "number" && Number.isFinite(v.shuttle.nextAt) ? { shuttle: { nextAt: v.shuttle.nextAt } } : {};
+    return [{ id: v.id, at: v.at, containers: parseContainers(v.containers), ...shuttle }];
   });
 }
 

@@ -513,6 +513,8 @@ export interface SpaceStation {
   /** "field:<id>" or "planet:<id>". */
   at: ShipLocation;
   containers: StationContainer[];
+  /** Freight shuttle (R10): when it next brings goods to the ship; missing = none built. */
+  shuttle?: { nextAt: number };
 }
 
 /** "ship" or a space station id. */
@@ -840,6 +842,16 @@ export interface GameRules {
   inbox: InboxBalance;
   missions: readonly MissionDef[];
   expedition: ExpeditionBalance;
+  shuttle: ShuttleBalance;
+}
+
+/** Freight shuttle per station (R10, M10). */
+export interface ShuttleBalance {
+  cost: { metal: number; credits: number };
+  /** Minutes between two trips. */
+  minutes: number;
+  /** Load per trip as a share of the cargo hold. */
+  loadShare: number;
 }
 
 /** Ship weight in tonnes. */

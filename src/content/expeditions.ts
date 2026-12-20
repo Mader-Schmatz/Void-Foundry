@@ -1,4 +1,7 @@
-import type { ExpeditionBalance, MissionDef } from "../core/types";
+import type { ExpeditionBalance, MissionDef, ShuttleBalance } from "../core/types";
+
+/** Freight shuttle per station (R10): every 20 min up to a quarter of the hold into the ship. TODO(balance). */
+export const shuttle: ShuttleBalance = { cost: { metal: 8_000, credits: 20_000 }, minutes: 20, loadShare: 0.25 };
 
 /** Expedition ship (M10, roadmap 0.6). TODO(balance). */
 export const expedition: ExpeditionBalance = { cost: { metal: 20_000, credits: 50_000 }, hullBase: 500, defenseBase: 10, moduleSlots: 3, wellEquipped: 1.5, bonus: 1.25 };
