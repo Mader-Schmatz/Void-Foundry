@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** Nächster Schritt: Plan für M9 (Wachstum).
+> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** Plan für M9 (Wachstum) steht in Abschnitt 0.5 und wartet auf Julians OK.
 > **Wo Julians Antworten dem Rest dieser Datei widersprechen, gelten seine Antworten (Abschnitt 0).**
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
@@ -207,6 +207,55 @@ Beim ersten Tor nach ~3,5 h liegt der Laufwert bei ~5–6 Mio., das ergibt ~95�
 **Zielsysteme (R20, C10):** Beim Sprung 3 Systeme zur Wahl (aus altem Seed + Sprungzahl, reproduzierbar), dazu die Schwierigkeit. Modifikatoren für den Anfang, nur aus schon vorhandenen Systemen: Blasser Stern (Solar −30 %, Kristalle +50 %), Doppelstern (Solar +40 %, Flugzeiten +25 %), Helion-Revier (Besucher ×3, Börse +20 %), Kristallnebel (Kristalle ×2, Erz −20 %), Ruhiges System (keiner). Weitere aus Abschnitt 5 kommen, wenn ihre Systeme existieren (z. B. Dichter Gürtel braucht Felder pro System).
 
 **Story (C1):** Bogen „Das Echo“ Einträge 1, 2, 3, 5, 6, 7, 8 als Logbuch, TALLY als trockener Bordcomputer; Eintrag 4 (Wrack-Expedition) kommt mit M10. Neue Trigger `goal`, `gate`, `jumps`.
+
+### 0.5 Plan für M9 – Wachstum (Vorschlag vom 2026-12-20)
+
+Grundlage sind C6, C7, R6, R14 und die Bot-Messung aus 0.4: Ab Stunde 2 wächst nichts mehr (Erz ~1.650/s, Metall ~65/s), Credits stapeln sich auf über 1 Mio. Alle Zahlen sind erste Schätzungen in `balance.ts` und werden in Schritt 5 mit dem Bot nachgestellt.
+
+**Reihenfolge und Save-Versionen**
+
+| Schritt | Inhalt | Save |
+|---|---|---|
+| 1 | Generationen Mk II/III für Slots (Drohnen, Raffinerien, Energieverteiler) und Solarpaneele, Aufrüsten im Schiffs- und Stationsfenster | v27 |
+| 2 | Freischaltung über zwei Baupläne, Kosten mit Kristallen | – |
+| 3 | Neue Slots: Bauplan „Stationsausbau“ (2 Stufen) und Laden-Artikel „Stationsslot“ | – |
+| 4 | Komfort: „Max kaufen“ und Lizenz „Aurex-Automatik“ (Slot füllt sich selbst, nur aus Überschuss) | v28 |
+| 5 | Balancing mit dem Bot, Ablauftests, Doku | – |
+
+**Generationen (Schritt 1–2)**
+
+- Nur ein **voller** Slot (10 Einheiten) lässt sich aufrüsten. Die Generation gehört zum **Slot**, nicht zu den Einheiten: Umstecken bleibt frei, nichts geht verloren, das Depot ändert sich nicht. Beim Sprung beginnt alles bei Mk I.
+- Wirkung je Generation **×2,5** (Mk II ×2,5, Mk III ×6,25): Drohnen fördern mehr Erz und Kristalle, Raffinerien setzen mehr um (und brauchen entsprechend mehr Energie), Paneele liefern mehr Energie. So muss man Solar mitziehen, das macht die Wahl interessant.
+- Kosten je Slot:
+
+| | Metall | Kristalle | Credits | bei ~2 h entspricht das |
+|---|---|---|---|---|
+| Mk II | 30.000 | 100 | 50.000 | ~8 min Metall, ~6 min Kristalle |
+| Mk III | 150.000 | 500 | 300.000 | ~40 min Metall, ~30 min Kristalle |
+| Solarpaneel | halber Preis | | | |
+
+- Baupläne: „Fertigung Mk II“ (Stufe 6, nach Schwerer Drohne und Schmelz-Patent, 5.000 Cr) und „Fertigung Mk III“ (Stufe 8, nach Mk II und Stationsbau II, 40.000 Cr).
+- Das ist die Credit- und Kristallsenke aus C7: Mk III auf ~20 Slots kostet ~6 Mio. Credits und ~10.000 Kristalle.
+
+**Neue Slots (Schritt 3)**
+
+- „Stationsausbau“: Struktur mit 2 Stufen, je +1 Innen-Slot pro Raumstation (5 → 7), 50.000 / 200.000 Cr.
+- Laden: „Stationsslot“ +1 für jede Station (150 Sternenstaub, 1×). Der Schiffsslot (100) bleibt.
+
+**Komfort (Schritt 4, R14)**
+
+- „Max kaufen“ füllt einen Slot in einem Klick, so weit das Geld reicht.
+- „Aurex-Automatik“ (Bauplan Stufe 7, 25.000 Cr): Schalter pro Slot „automatisch füllen“. Gekauft wird nur aus Überschuss: Es bleibt immer ein Rest im Lager (Einstellung, Standard 50 %), damit Sparen für Tor oder Mk nie gestört wird. Läuft offline mit.
+- Neue Drohnen arbeiten schon heute dort, wo ihr Slot eingesetzt ist; das bleibt so.
+
+**Legierung (R7):** Ich schlage vor, sie **nicht** in M9 zu bauen. Mk-Kosten und Tor sind schon Abnehmer für Metall, Kristalle und Credits. Wenn nach Schritt 5 noch Überschuss bleibt, kommt sie als eigener Vorschlag.
+
+**Ablauftests (Schritt 5)**
+
+- Kein Plateau mehr: Erz/s nach 4 h mindestens 3× so hoch wie nach 2 h.
+- Credits-Bestand nach 4 h unter 500.000, solange noch Mk-Stufen offen sind.
+- Erstes Tor weiter in 2–4 h, zweites ≤ 70 % davon (wie M8).
+- 10 Sprünge: weiter unter 1e15/s, kein Softlock. Schätzung: Mk III bringt ~10.000 Erz/s, mit +1.000 % Sternenstaub ~1e5/s.
 
 ## 1. Bestandsaufnahme
 
