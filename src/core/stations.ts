@@ -8,6 +8,7 @@
  */
 import { createRng } from "./rng";
 import { earned } from "./prestige";
+import { systemEffects } from "./systems";
 import { parseLocation } from "./ship";
 import { depositInto, storageCost, storageSlots, storageUnlocked, type StorageStacks } from "./storage";
 import { beltMid, locationRadius } from "./sun";
@@ -317,7 +318,7 @@ export function relocateTrade(state: GameState, rules: GameRules): GameState {
 
 export function visitorsPerSecond(state: GameState, rules: GameRules): number {
   if (!tradeBuilt(state)) return 0;
-  return (rules.station.visitorsPerHour * tradeLevel(state) * rules.station.fees[state.station.fee].traffic) / 3600;
+  return (rules.station.visitorsPerHour * tradeLevel(state) * rules.station.fees[state.station.fee].traffic * systemEffects(state, rules).visitors) / 3600;
 }
 
 export function setStation(state: GameState, patch: Partial<Pick<StationState, "fee" | "fuelSales" | "repairs" | "rent">>): GameState {
@@ -345,7 +346,7 @@ export function marketPrice(state: GameState, rules: GameRules, item: "metal" | 
   const phase = (state.systemSeed % 1000) / 159;
   const slow = Math.sin((2 * Math.PI * nowMs) / (6 * 3_600_000) + phase + (item === "crystals" ? 2 : 0));
   const fast = Math.sin((2 * Math.PI * nowMs) / (47 * 60_000) + phase * 3);
-  return m[item] * (1 + m.swing * (0.7 * slow + 0.3 * fast)) * placePriceFactor(state, rules, item);
+  return m[item] * (1 + m.swing * (0.7 * slow + 0.3 * fast)) * placePriceFactor(state, rules, item) * systemEffects(state, rules).market;
 }
 
 export function sellAtMarket(state: GameState, rules: GameRules, item: "metal" | "crystals", share: number, nowMs: number): GameState {

@@ -306,3 +306,9 @@ button.primary:disabled { opacity: 0.45; }
 .station-fill .fill-items div { display: contents; }
 .station-fill .fill-items dt { color: #9aa3b5; }
 .station-fill .fill-items dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.jump-window { max-width: 760px; }
+.jump-body { display: flex; flex-direction: column; gap: 12px; padding: 18px 24px 24px; }
+.jump-card { height: 170px; padding: 12px; text-align: center; }
+.jump-difficulty { display: flex; gap: 8px; }
+.jump-difficulty button.active { border-color: #7fb0ff; color: #dfe8f5; }
+.jump-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }

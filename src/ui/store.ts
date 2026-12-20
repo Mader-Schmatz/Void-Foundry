@@ -33,8 +33,9 @@ import {
   serialize,
   step,
   generateSystem,
+  jump,
 } from "../core";
-import type { BaseId, ActivityState, Difficulty, ClaudeStatus, ProjectStatus, Settings, FieldDef, GameState, GeneratorDef, OfflineReport, PlanetRef, StructureDef, TechNode, UpgradeDef } from "../core";
+import type { BaseId, ActivityState, Difficulty, JumpTarget, ClaudeStatus, ProjectStatus, Settings, FieldDef, GameState, GeneratorDef, OfflineReport, PlanetRef, StructureDef, TechNode, UpgradeDef } from "../core";
 import { activityBalance, balance } from "../content/balance";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -232,6 +233,20 @@ export async function playSlot(slot: number): Promise<void> {
 export async function createSlot(slot: number, seed: number, difficulty: Difficulty): Promise<void> {
   const state = newGame(Date.now(), rules.difficulty[difficulty].startingOre, seed, null, difficulty);
   enter(slot, state, null, false);
+}
+
+/**
+ * Jumps through the finished gate. The old system is saved first (it becomes a backup with the next save), then
+ * the new one is saved right away (CLAUDE.md: autosave after prestige).
+ */
+export async function jumpGate(target: JumpTarget, difficulty: Difficulty): Promise<void> {
+  const before = useGame.getState().state;
+  if (!before) return;
+  await persist();
+  const after = jump(before, rules, target, difficulty, Date.now());
+  if (after === before) return;
+  useGame.setState({ state: after, closeUp: null, offline: null });
+  await persist();
 }
 
 export async function exitToMenu(): Promise<void> {

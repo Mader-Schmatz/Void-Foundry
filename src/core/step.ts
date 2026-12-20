@@ -192,6 +192,7 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     stats: { producedOre: D(0), producedMetal: D(0), aid: 0, exported: D(0), earnedCredits: D(0), minedCrystals: D(0), playMs: 0 },
     meta: newMeta(),
     gate: newGate(),
+    modifier: "calm",
     claude: emptyClaudeState(),
     settings: { ...DEFAULT_SETTINGS },
     systemSeed,

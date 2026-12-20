@@ -9,8 +9,8 @@ import { newGate } from "../gate";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV24 {
-  version: 24;
+interface SaveV25 {
+  version: 25;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -18,6 +18,7 @@ interface SaveV24 {
   stats: { producedOre: string; producedMetal: string; aid: number; exported: string; earnedCredits: string; minedCrystals: string; playMs: number };
   meta: SavedMeta;
   gate: GateState;
+  modifier: string;
   /** Plain numbers; null in saves migrated from v1. */
   claude: ClaudeState | null;
   settings: Settings;
@@ -42,7 +43,7 @@ interface SaveV24 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV24 = {
+  const save: SaveV25 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -51,6 +52,7 @@ export function serialize(state: GameState, savedAt: number): string {
     stats: { producedOre: state.stats.producedOre.toString(), producedMetal: state.stats.producedMetal.toString(), aid: state.stats.aid, exported: state.stats.exported.toString(), earnedCredits: state.stats.earnedCredits.toString(), minedCrystals: state.stats.minedCrystals.toString(), playMs: state.stats.playMs },
     meta: saveMeta(state.meta),
     gate: state.gate,
+    modifier: state.modifier,
     claude: state.claude,
     settings: state.settings,
     systemSeed: state.systemSeed,
@@ -117,6 +119,7 @@ export function deserialize(json: string): GameState {
     },
     meta: parseMeta(save.meta),
     gate: parseGate(save.gate),
+    modifier: typeof save.modifier === "string" && save.modifier ? save.modifier : "calm",
     claude: parseClaude(save.claude),
     settings: parseSettings(save.settings),
     systemSeed: parseSeed(save.systemSeed),

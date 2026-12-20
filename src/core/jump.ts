@@ -1,0 +1,59 @@
+import { gateComplete } from "./gate";
+import { lifetimeTotals, runValue, stardustFor } from "./prestige";
+import { createRng, hashSeed } from "./rng";
+import { newGame } from "./step";
+import type { Difficulty, GameRules, GameState } from "./types";
+
+export interface JumpTarget {
+  seed: number;
+  modifier: string;
+}
+
+/** How many systems the gate offers. */
+export const JUMP_CHOICES = 3;
+
+/**
+ * The systems the gate can reach: reproducible from the old seed and the number of jumps, each with a different
+ * modifier (the first jump always offers the calm system too, so nobody is forced into a modifier).
+ */
+export function jumpTargets(state: GameState, rules: GameRules): JumpTarget[] {
+  const rng = createRng(hashSeed(state.systemSeed ^ Math.imul(state.meta.jumps + 1, 0x9e3779b1)));
+  const pool = [...rules.systems];
+  const picks: JumpTarget[] = [];
+  if (state.meta.jumps === 0 && pool[0]) picks.push({ seed: hashSeed(rng() * 0xffffffff), modifier: pool.shift()!.id });
+  while (picks.length < JUMP_CHOICES && pool.length > 0) {
+    const m = pool.splice(Math.floor(rng() * pool.length), 1)[0]!;
+    picks.push({ seed: hashSeed(rng() * 0xffffffff), modifier: m.id });
+  }
+  return picks;
+}
+
+/** Stardust the jump would bring now (the value keeps growing while the player waits). */
+export const jumpStardust = (state: GameState, rules: GameRules): number => stardustFor(runValue(state, rules), rules);
+
+/**
+ * Jumps through the finished gate into the chosen system with the chosen difficulty. Kept (C5): stardust and
+ * history, lifetime counters, Claude data, settings, installed ship modules and the log. Everything else starts
+ * anew; what is under way (probe, survey, flight) stays behind. Same object if the gate is not finished.
+ */
+export function jump(state: GameState, rules: GameRules, target: JumpTarget, difficulty: Difficulty, nowMs: number): GameState {
+  if (!gateComplete(state, rules) || !rules.systems.some((m) => m.id === target.modifier)) return state;
+  const value = runValue(state, rules);
+  const stardust = stardustFor(value, rules);
+  const fresh = newGame(nowMs, rules.difficulty[difficulty].startingOre, target.seed, null, difficulty);
+  return {
+    ...fresh,
+    modifier: target.modifier,
+    claude: state.claude,
+    settings: state.settings,
+    story: state.story,
+    vessel: { ...fresh.vessel, modules: state.vessel.modules },
+    meta: {
+      stardust: state.meta.stardust + stardust,
+      stardustTotal: state.meta.stardustTotal + stardust,
+      jumps: state.meta.jumps + 1,
+      systems: [...state.meta.systems, { seed: state.systemSeed, value, stardust, at: nowMs }],
+      lifetime: lifetimeTotals(state),
+    },
+  };
+}

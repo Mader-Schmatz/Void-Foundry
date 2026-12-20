@@ -1,4 +1,5 @@
 import { recallShipDrones } from "./bays";
+import { systemEffects } from "./systems";
 import { dangerAllowed } from "./vessel";
 import type { GameRules, GameState, ShipLocation } from "./types";
 
@@ -64,7 +65,7 @@ export function flightPlan(state: GameState, rules: GameRules, distance: number)
   // Free at the access point, own space stations and the trade station.
   const at = state.ship.travel ? null : state.ship.at;
   const fuel = freeFuelAt(state, at) ? 0 : travelFuel(state, rules, distance);
-  const durationMs = travelMs(rules, distance);
+  const durationMs = travelMs(rules, distance) * systemEffects(state, rules).travel;
   if (state.resources.ore.gte(fuel)) return { fuel, durationMs, emergency: false };
   return { fuel: 0, durationMs: durationMs * rules.storage.fuel.emergencySlowdown, emergency: true };
 }

@@ -65,7 +65,10 @@ export function App() {
 
       <header className="hud">
         <div className="hud-block">
-          <div className="system-name">{t("map.system", { name: system.name })}</div>
+          <div className="system-name">
+            {t("map.system", { name: system.name })}
+            {state.modifier !== "calm" && <span className="hint"> · {t(rules.systems.find((m) => m.id === state.modifier)?.nameKey ?? "system.calm")}</span>}
+          </div>
           <Res
             label={t("resource.ore")}
             value={formatNumber(state.resources.ore)}

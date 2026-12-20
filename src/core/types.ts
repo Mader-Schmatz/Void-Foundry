@@ -29,6 +29,8 @@ export interface GameState {
   meta: MetaState;
   /** Jump gate under construction at the access point: segments done and what lies in the current one. */
   gate: GateState;
+  /** Modifier of this system (R20); "calm" has none. */
+  modifier: string;
   claude: ClaudeState;
   settings: Settings;
   /** Seed of the procedurally generated solar system; fixed for a playthrough. */
@@ -362,6 +364,24 @@ export interface GoalDef {
   reward?: { resource: ResourceId; amount: number };
 }
 
+/** Factors of a system modifier; 1 (or missing) means unchanged. */
+export interface SystemEffects {
+  solar: number;
+  ore: number;
+  crystals: number;
+  /** Flight times. */
+  travel: number;
+  visitors: number;
+  market: number;
+}
+
+export interface SystemModifierDef {
+  id: string;
+  nameKey: string;
+  descKey: string;
+  effects: Partial<SystemEffects>;
+}
+
 export type GateGood = "metal" | "crystals" | "credits";
 
 export interface GateState {
@@ -603,6 +623,7 @@ export interface GameRules {
   goals: readonly GoalDef[];
   prestige: PrestigeBalance;
   gate: readonly GateSegmentDef[];
+  systems: readonly SystemModifierDef[];
   structures: readonly StructureDef[];
   upgrades: readonly UpgradeDef[];
   colonies: ColonyBalance;

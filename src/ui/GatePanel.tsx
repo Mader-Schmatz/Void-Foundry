@@ -3,6 +3,8 @@ import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { FlyButton } from "./ShipPanels";
 import { useGame } from "./store";
+import { JumpDialog } from "./JumpDialog";
+import { useState } from "react";
 
 const update = (fn: (s: GameState) => GameState) => {
   const s = useGame.getState().state;
@@ -11,6 +13,7 @@ const update = (fn: (s: GameState) => GameState) => {
 
 /** The access point: the jump gate construction site. */
 export function GatePanel({ state, onClose }: { state: GameState; onClose: () => void }) {
+  const [jumping, setJumping] = useState(false);
   const unlocked = gateUnlocked(state, rules);
   const done = gateComplete(state, rules);
   const seg = rules.gate[state.gate.segment];
@@ -33,7 +36,13 @@ export function GatePanel({ state, onClose }: { state: GameState; onClose: () =>
           </div>
           <p className="hint">{t("gate.progress", { pct: Math.floor(gateProgress(state, rules) * 100) })}</p>
           {done || !seg ? (
-            <p>{t("gate.done")}</p>
+            <>
+              <p>{t("gate.done")}</p>
+              <button className="primary" onClick={() => setJumping(true)}>
+                {t("jump.open")}
+              </button>
+              {jumping && <JumpDialog state={state} onClose={() => setJumping(false)} />}
+            </>
           ) : (
             <>
               <div>{t("gate.segment", { n: state.gate.segment + 1, count: rules.gate.length, name: t(seg.nameKey) })}</div>

@@ -6,6 +6,7 @@ import { panelEnergy, sunFactor } from "./sun";
 import { miningBonus } from "./vessel";
 import { placePriceFactor } from "./stations";
 import { stardustBonus } from "./prestige";
+import { systemEffects } from "./systems";
 import type { GameRules, GameState, GeneratorDef, Requirement, UpgradeTarget } from "./types";
 import type { StorageStacks } from "./storage";
 
@@ -59,7 +60,7 @@ export function energyBalance(input: GameState, rules: GameRules): EnergyBalance
     const def = rules.generators.find((g) => g.id === bay.kind);
     const k = parseBayKey(key);
     if (!def?.energy || def.energy <= 0 || !k || bayType(def) !== "solar") continue;
-    supply += panelEnergy(rules, def.energy, bay.level) * sunFactor(state, rules, k.base);
+    supply += panelEnergy(rules, def.energy, bay.level) * sunFactor(state, rules, k.base) * systemEffects(state, rules).solar;
   }
   // Only units in a slot work; the depot just keeps them.
   for (const def of rules.generators) {
@@ -100,9 +101,10 @@ export function rates(input: GameState, rules: GameRules): Rates {
   const mult = productionMultiplier(state, rules);
   const energy = energyBalance(state, rules);
   const r: Rates = { ore: 0, metal: 0, crystals: 0, credits: 0, oreUse: 0, energy, trade: [], mined: { ore: 0, crystals: 0 }, away: [], deployed: {} };
-  const oreM = mult * upgradeMultiplier(state, rules, "ore");
+  const fx = systemEffects(state, rules);
+  const oreM = mult * upgradeMultiplier(state, rules, "ore") * fx.ore;
   const metalM = mult * upgradeMultiplier(state, rules, "metal");
-  const crystalM = mult * upgradeMultiplier(state, rules, "crystals");
+  const crystalM = mult * upgradeMultiplier(state, rules, "crystals") * fx.crystals;
   const creditM = upgradeMultiplier(state, rules, "credits");
   for (const def of rules.generators) {
     // Only units in a slot work; the depot just keeps them.
@@ -183,7 +185,7 @@ export function offlineCapMs(state: GameState, rules: GameRules, baseMs: number)
  * so the container size does not change with the day's coding.
  */
 export function stationOutput(state: GameState, rules: GameRules, stationId: string): number {
-  const oreM = productionMultiplier(state, rules, false) * upgradeMultiplier(state, rules, "ore");
+  const oreM = productionMultiplier(state, rules, false) * upgradeMultiplier(state, rules, "ore") * systemEffects(state, rules).ore;
   let ore = 0;
   for (const [key, bay] of Object.entries(state.bays)) {
     if (!bay.target || parseBayKey(key)?.base !== stationId) continue;
