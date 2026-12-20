@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** Plan für M8 in Abschnitt 0.4 (wartet auf Julians OK).
+> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** Nächster Schritt: Plan für M9 (Wachstum).
 > **Wo Julians Antworten dem Rest dieser Datei widersprechen, gelten seine Antworten (Abschnitt 0).**
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
@@ -148,7 +148,7 @@ Vermessung: `20 Erz × 4^(bereits vermessene Felder)`, also 20, 80, 320, 1.280, 
 
 ---
 
-### 0.4 Plan für M8 – Sprungtor (wartet auf Julians OK)
+### 0.4 Plan für M8 – Sprungtor (umgesetzt am 2026-12-20)
 
 Grundlage sind Spec 7.3, C4, C5, C1, C10 und R20. Die Zahlen sind an die Wirtschaft nach M7 angepasst. Gemessen mit dem Test-Bot (Seed 12345, Aktion jede Minute):
 

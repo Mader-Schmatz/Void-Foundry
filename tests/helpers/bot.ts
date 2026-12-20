@@ -16,6 +16,10 @@ export interface BotOptions {
   minutes: number;
   /** Called after every action round. */
   onRound?: (s: GameState, minute: number) => void;
+  /** Jump through a finished gate, up to this many times (default 0: stay). */
+  jumps?: number;
+  /** System modifier of the start system, and the one to prefer when jumping. */
+  modifier?: string;
 }
 
 export interface BotResult {
@@ -27,6 +31,9 @@ export interface BotResult {
   /** Ship parked with fuel short and no drones: the start went wrong. */
   stuck: boolean;
   nowMs: number;
+  /** Minutes when a gate was finished and when the bot jumped, per system. */
+  gatesAt: number[];
+  jumpsAt: number[];
 }
 
 export const BOT_EPOCH = 1_800_000_000_000;
@@ -37,6 +44,9 @@ export function runBot(rules: GameRules, o: BotOptions): BotResult {
   const act = (o.actEvery ?? 60) * 1000;
   let now = BOT_EPOCH;
   let s = C.newGame(now, rules.difficulty[difficulty].startingOre, o.seed, null, difficulty);
+  if (o.modifier) s = { ...s, modifier: o.modifier };
+  const gatesAt: number[] = [];
+  const jumpsAt: number[] = [];
   const events: Record<string, number> = {};
   const minute = () => (now - BOT_EPOCH) / 60_000;
   const mark = (k: string) => (events[k] ??= minute());
@@ -74,6 +84,15 @@ export function runBot(rules: GameRules, o: BotOptions): BotResult {
     s = C.step(s, act, rules);
     now += act;
     for (const id of s.tech.unlocked) mark(`tech:${id}`);
+    if (C.gateComplete(s, rules) && gatesAt.length === jumpsAt.length) gatesAt.push(minute());
+    if (C.gateComplete(s, rules) && jumpsAt.length < (o.jumps ?? 0)) {
+      const targets = C.jumpTargets(s, rules);
+      const target = targets.find((x) => x.modifier === o.modifier) ?? targets[0]!;
+      apply(C.jump(s, rules, target, difficulty, now));
+      jumpsAt.push(minute());
+      home = start;
+      continue;
+    }
     o.onRound?.(s, minute());
     if (s.ship.travel) continue;
     const at = s.ship.at!;
@@ -95,8 +114,11 @@ export function runBot(rules: GameRules, o: BotOptions): BotResult {
     const gateOpen = C.gateUnlocked(s, rules) && !C.gateComplete(s, rules);
     if (gateOpen) {
       const missing = C.gateMissing(s, rules);
-      const load = Math.min(missing.metal, 0.9 * C.cargoCap(s, rules));
-      const ready = s.resources.metal.toNumber() >= load && s.resources.crystals.toNumber() >= Math.min(missing.crystals, 1) * missing.crystals && s.resources.credits.toNumber() >= missing.credits;
+      // Partial loads are fine: go once there is a useful amount of anything the segment still needs.
+      const r = s.resources;
+      const ready =
+        (missing.metal > 0 && r.metal.toNumber() >= Math.min(missing.metal, 20_000, 0.9 * C.cargoCap(s, rules))) ||
+        (missing.metal === 0 && ((missing.credits > 0 && r.credits.toNumber() >= Math.min(missing.credits, 50_000)) || (missing.crystals > 0 && r.crystals.toNumber() >= missing.crystals)));
       if (ready && apply(C.travel(s, rules, C.ACCESS_LOCATION, now))) continue;
     }
     // Research blocked by crystals only: take the ship's drones to the outer field.
@@ -159,7 +181,7 @@ export function runBot(rules: GameRules, o: BotOptions): BotResult {
       apply(C.travel(s, rules, home, now));
     }
     const drones = (s.generators.miningDrone ?? 0) + (s.generators.heavyDrone ?? 0);
-    if (drones === 0 && !s.tech.probe && minute() > 10) stuck = true;
+    if (drones === 0 && !s.tech.probe && minute() - (jumpsAt[jumpsAt.length - 1] ?? 0) > 10) stuck = true;
   }
-  return { state: s, events, longestIdle, stuck, nowMs: now };
+  return { state: s, events, longestIdle, stuck, nowMs: now, gatesAt, jumpsAt };
 }

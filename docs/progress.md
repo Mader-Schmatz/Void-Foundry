@@ -118,6 +118,14 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 
 Bekannt aus dem Bot: Credits stapeln sich ab Stunde 2 (über 1 Mio., großteils Export). Ausgaben dafür kommen mit M8/M9 (Sprungtor, Mk II/III).
 
+## M8 – Sprungtor (2026-12-20, Plan in `docs/roadmap.md` 0.4)
+- [x] Zähler pro System und gesamt (verdiente Credits, Metall, Kristalle, Export, Spielzeit), `meta` mit Sternenstaub, Sprüngen und Systemliste; Formel in `src/core/prestige.ts` (Save v23)
+- [x] Bauplan „Sprungtor“ (Stufe 9, nach Stationsbau II + Planetenlandung, 50.000 Cr + 300 Kristalle, Sonde 30 min), 5 Segmente am Access Point (250.000 Metall, 500 Kristalle, 400.000 Cr), Teilmengen, Ring auf der Karte, Klick auf den Access Point öffnet die Baustelle (Save v24)
+- [x] Sprung: Fenster mit X, 3 Zielsysteme mit Modifikator (Ruhig, Blasser Stern, Doppelstern, Helion-Revier, Kristallnebel) und Schwierigkeit, Liste „kommt mit / bleibt hier“, Speichern vor und nach dem Sprung (Save v25)
+- [x] Schwellen 50/100/200/400 und Sternenstaub-Laden mit 6 Waren; Bonus +1 % je insgesamt verdientem Sternenstaub (Save v26)
+- [x] Story „Das Echo“ mit TALLY als Bordcomputer, veraltete Texte korrigiert, jeder Eintrag ≤ 50 Wörter (Test)
+- [x] Ablauftest: erstes Tor nach ~3–3,3 h (Bot), zweites nach 52–65 % der Zeit (Ziel war 60 %: die Sondenkette zum Bauplan, ~80 min, bremst), 10 Sprünge ohne Zahlenexplosion (~2,5e4 Erz/s), jeder Modifikator ohne Softlock
+
 ## Offene Punkte
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).
