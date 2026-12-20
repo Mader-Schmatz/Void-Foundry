@@ -11,6 +11,7 @@ import { DEFAULT_SETTINGS } from "./settings";
 import { newVessel, stepHull, stepTrader } from "./vessel";
 import { applyStarterAid } from "./start";
 import { updateGoals } from "./goals";
+import { newMeta } from "./prestige";
 import type { BaseId, Difficulty, GameRules, GameState, GeneratorDef, SpaceStation } from "./types";
 
 
@@ -111,6 +112,8 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
       producedOre: state.stats.producedOre.add(oreGain),
       producedMetal: state.stats.producedMetal.add(metalGain),
       exported: exported > 0 ? state.stats.exported.add(exported) : state.stats.exported,
+      minedCrystals: state.stats.minedCrystals.add((r.crystals + r.away.reduce((sum, a) => sum + a.crystals, 0)) * seconds),
+      playMs: state.stats.playMs + dt,
     },
     fields,
   };
@@ -118,7 +121,10 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
   const arrived = finishTravel(finishProbe(served, rules, end), end);
   // Arriving at a station: its containers are collected into the hold.
   const collected = arrived.ship.at !== served.ship.at ? collectOnArrival(arrived, rules) : arrived;
-  return updateGoals(applyStarterAid(collected, rules), rules);
+  const done = updateGoals(applyStarterAid(collected, rules), rules);
+  // Credits earned in this step: trade, export, visitors, rent, goal rewards (nothing in a step spends credits).
+  const gain = done.resources.credits.sub(input.resources.credits).toNumber();
+  return gain > 0 ? { ...done, stats: { ...done.stats, earnedCredits: done.stats.earnedCredits.add(gain) } } : done;
 }
 
 /**
@@ -182,7 +188,8 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     lastTickAt: nowMs,
     resources: { ore: D(startingOre), metal: D(0), crystals: D(0), credits: D(0), computeCores: D(0) },
     generators: {},
-    stats: { producedOre: D(0), producedMetal: D(0), aid: 0, exported: D(0) },
+    stats: { producedOre: D(0), producedMetal: D(0), aid: 0, exported: D(0), earnedCredits: D(0), minedCrystals: D(0), playMs: 0 },
+    meta: newMeta(),
     claude: emptyClaudeState(),
     settings: { ...DEFAULT_SETTINGS },
     systemSeed,

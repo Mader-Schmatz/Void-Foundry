@@ -1,4 +1,4 @@
-import type { Difficulty, DifficultyDef, StorageBalance, LayoutBalance, BayBalance, StationBalance, VesselBalance, CargoBalance, MassBalance, StartBalance } from "../core/types";
+import type { Difficulty, DifficultyDef, StorageBalance, LayoutBalance, BayBalance, StationBalance, VesselBalance, CargoBalance, MassBalance, StartBalance, PrestigeBalance } from "../core/types";
 import type { ActivityBalance } from "../core/activity";
 import type { ClaudeBalance } from "../core/claude";
 
@@ -82,6 +82,12 @@ export const mass: MassBalance = {
 
 /** Safe start (Julian, 2026-12-19): Aurex tops up ore while the player has no drone at all. */
 export const start: StartBalance = { aid: true };
+
+/**
+ * Stardust = floor(25 + 10 x sqrt(run value / 100,000)); +1 % production per stardust ever earned, additive
+ * (Julian approved the M8 plan, 2026-12-20; the spec had 2 %). TODO(balance).
+ */
+export const prestige: PrestigeBalance = { base: 25, perSqrt: 10, divisor: 100_000, bonusPerStardust: 0.01, metalValue: 5, crystalValue: 60 };
 
 /** Ship configuration: hull, defence, modules, traders (Julian approved 2026-12-13, "erstmal testen"). TODO(balance). */
 export const vessel: VesselBalance = {

@@ -7,6 +7,7 @@
  *   (fees, fuel, repairs, market, contracts, storage rent). Prices depend on where it stands.
  */
 import { createRng } from "./rng";
+import { earned } from "./prestige";
 import { parseLocation } from "./ship";
 import { depositInto, storageCost, storageSlots, storageUnlocked, type StorageStacks } from "./storage";
 import { beltMid, locationRadius } from "./sun";
@@ -351,10 +352,8 @@ export function sellAtMarket(state: GameState, rules: GameRules, item: "metal" |
   if (!dockedAtTrade(state)) return state;
   const amount = Math.floor(state.resources[item].toNumber() * Math.min(1, Math.max(0, share)));
   if (amount <= 0) return state;
-  return {
-    ...state,
-    resources: { ...state.resources, [item]: state.resources[item].sub(amount), credits: state.resources.credits.add(amount * marketPrice(state, rules, item, nowMs)) },
-  };
+  const credits = amount * marketPrice(state, rules, item, nowMs);
+  return earned({ ...state, resources: { ...state.resources, [item]: state.resources[item].sub(amount), credits: state.resources.credits.add(credits) } }, credits);
 }
 
 const REF_PRICE: Record<Contract["resource"], number> = { ore: 1, metal: 5, crystals: 60 };
@@ -406,7 +405,7 @@ export function canFulfil(state: GameState, id: number): boolean {
 export function fulfilContract(state: GameState, id: number): GameState {
   const c = findContract(state, id);
   if (!c || !canFulfil(state, id)) return state;
-  return {
+  return earned({
     ...state,
     resources: {
       ...state.resources,
@@ -414,7 +413,7 @@ export function fulfilContract(state: GameState, id: number): GameState {
       [c.reward.resource]: state.resources[c.reward.resource].add(c.reward.amount),
     },
     station: { ...state.station, contracts: state.station.contracts.filter((x) => x.id !== id), accepted: state.station.accepted.filter((x) => x.id !== id) },
-  };
+  }, c.reward.resource === "credits" ? c.reward.amount : 0);
 }
 
 /** Credits it costs to give back an accepted contract. */

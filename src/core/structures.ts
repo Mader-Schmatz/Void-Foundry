@@ -4,6 +4,7 @@ import { tradePostMultiplier } from "./colonies";
 import { techAllows } from "./tech";
 import { canPay, dockedAtTrade, pay, placePriceFactor, stationPlace, tradeBuilt } from "./stations";
 import type { GameRules, GameState, StructureDef, UpgradeDef } from "./types";
+import { earned } from "./prestige";
 
 export function structureCost(def: StructureDef, level: number): Decimal {
   return D(def.cost.growth).pow(level).mul(def.cost.base);
@@ -63,8 +64,6 @@ export function sellAtStation(state: GameState, rules: GameRules, def: Structure
   const res = def.effect.resource;
   const amount = Math.floor(state.resources[res].toNumber() * Math.min(1, Math.max(0, share)));
   if (amount <= 0) return state;
-  return {
-    ...state,
-    resources: { ...state.resources, [res]: state.resources[res].sub(amount), credits: state.resources.credits.add(amount * stationPrice(state, rules, def)) },
-  };
+  const credits = amount * stationPrice(state, rules, def);
+  return earned({ ...state, resources: { ...state.resources, [res]: state.resources[res].sub(amount), credits: state.resources.credits.add(credits) } }, credits);
 }

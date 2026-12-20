@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 22;
+export const SAVE_VERSION = 23;
 
 type RawSave = Record<string, unknown>;
 
@@ -107,6 +107,18 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   },
   // v22: goal bar. Goals already met count as done (without reward) on the first step.
   21: (save) => ({ ...save, goals: { done: [], seeded: false } }),
+  // v23: counters for the stardust formula and meta (stardust, jumps). Credits earned so far are at least the
+  // export plus what is in the bank; crystals at least what is held.
+  22: (save) => {
+    const stats = typeof save.stats === "object" && save.stats ? (save.stats as Record<string, unknown>) : {};
+    const res = typeof save.resources === "object" && save.resources ? (save.resources as Record<string, unknown>) : {};
+    const num = (v: unknown) => (typeof v === "string" && Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0);
+    return {
+      ...save,
+      stats: { ...stats, earnedCredits: String(num(stats.exported) + num(res.credits)), minedCrystals: String(num(res.crystals)), playMs: 0 },
+      meta: { stardust: 0, stardustTotal: 0, jumps: 0, systems: [], lifetime: { ore: "0", metal: "0", crystals: "0", credits: "0", exported: "0", playMs: 0 } },
+    };
+  },
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

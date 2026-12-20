@@ -5,6 +5,7 @@ import { baysInSync, bayType, deliveryOf, layoutExtra, parseBayKey, placedCount,
 import { panelEnergy, sunFactor } from "./sun";
 import { miningBonus } from "./vessel";
 import { placePriceFactor } from "./stations";
+import { stardustBonus } from "./prestige";
 import type { GameRules, GameState, GeneratorDef, Requirement, UpgradeTarget } from "./types";
 import type { StorageStacks } from "./storage";
 
@@ -17,7 +18,7 @@ export function productionMultiplier(state: GameState, rules: GameRules, withCla
   }
   // Every space station adds to production.
   bonus += rules.station.productionPerStation * state.stations.length;
-  return (1 + bonus) * (rules.difficulty[state.difficulty]?.production ?? 1);
+  return (1 + bonus) * (rules.difficulty[state.difficulty]?.production ?? 1) * stardustBonus(state, rules);
 }
 
 /** Product of bought upgrade multipliers for one target. */

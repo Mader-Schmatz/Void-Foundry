@@ -18,7 +18,15 @@ export interface GameState {
     aid: number;
     /** Credits earned by overflow export (what no hold or container could take). */
     exported: Decimal;
+    /** Credits earned in this system (trade, export, services, contracts, market). */
+    earnedCredits: Decimal;
+    /** Crystals mined in this system (hold, station storage and export). */
+    minedCrystals: Decimal;
+    /** Game time in this system, offline included. */
+    playMs: number;
   };
+  /** Survives jumps: stardust, history and lifetime counters. */
+  meta: MetaState;
   claude: ClaudeState;
   settings: Settings;
   /** Seed of the procedurally generated solar system; fixed for a playthrough. */
@@ -348,6 +356,48 @@ export interface GoalDef {
   reward?: { resource: ResourceId; amount: number };
 }
 
+export interface SystemRecord {
+  seed: number;
+  /** Value of the run when the player jumped, and the stardust it gave. */
+  value: number;
+  stardust: number;
+  /** Time of the jump. */
+  at: number;
+}
+
+export interface LifetimeCounters {
+  ore: Decimal;
+  metal: Decimal;
+  crystals: Decimal;
+  credits: Decimal;
+  exported: Decimal;
+  playMs: number;
+}
+
+export interface MetaState {
+  /** Unspent stardust (the shop takes from here). */
+  stardust: number;
+  /** All stardust ever earned: bonus and thresholds follow this, so spending never lowers them. */
+  stardustTotal: number;
+  jumps: number;
+  /** Finished systems, oldest first. */
+  systems: SystemRecord[];
+  /** Sums of all finished systems; add the current system's stats for the full total. */
+  lifetime: LifetimeCounters;
+}
+
+/** Stardust formula and bonus (CLAUDE.md: central in src/core/prestige.ts, values here). */
+export interface PrestigeBalance {
+  base: number;
+  perSqrt: number;
+  divisor: number;
+  /** Production bonus per stardust ever earned, additive. */
+  bonusPerStardust: number;
+  /** Run value of a unit of metal and of crystals, in credits. */
+  metalValue: number;
+  crystalValue: number;
+}
+
 export interface GoalState {
   /** Reached goals in order. */
   done: string[];
@@ -530,6 +580,7 @@ export interface GameRules {
   fields: readonly FieldDef[];
   story: readonly StoryEntry[];
   goals: readonly GoalDef[];
+  prestige: PrestigeBalance;
   structures: readonly StructureDef[];
   upgrades: readonly UpgradeDef[];
   colonies: ColonyBalance;

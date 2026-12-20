@@ -1,19 +1,21 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type GoalState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type GoalState, type MetaState, type SystemRecord, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 import { parseSettings } from "../settings";
 import { newStation } from "../stations";
+import { newMeta } from "../prestige";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV22 {
-  version: 22;
+interface SaveV23 {
+  version: 23;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
   generators: Record<string, number>;
-  stats: { producedOre: string; producedMetal: string; aid: number; exported: string };
+  stats: { producedOre: string; producedMetal: string; aid: number; exported: string; earnedCredits: string; minedCrystals: string; playMs: number };
+  meta: SavedMeta;
   /** Plain numbers; null in saves migrated from v1. */
   claude: ClaudeState | null;
   settings: Settings;
@@ -38,13 +40,14 @@ interface SaveV22 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV22 = {
+  const save: SaveV23 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
     resources: Object.fromEntries(RESOURCE_IDS.map((id) => [id, state.resources[id].toString()])) as Record<ResourceId, string>,
     generators: { ...state.generators },
-    stats: { producedOre: state.stats.producedOre.toString(), producedMetal: state.stats.producedMetal.toString(), aid: state.stats.aid, exported: state.stats.exported.toString() },
+    stats: { producedOre: state.stats.producedOre.toString(), producedMetal: state.stats.producedMetal.toString(), aid: state.stats.aid, exported: state.stats.exported.toString(), earnedCredits: state.stats.earnedCredits.toString(), minedCrystals: state.stats.minedCrystals.toString(), playMs: state.stats.playMs },
+    meta: saveMeta(state.meta),
     claude: state.claude,
     settings: state.settings,
     systemSeed: state.systemSeed,
@@ -105,7 +108,11 @@ export function deserialize(json: string): GameState {
       producedMetal: parseDecimal(stats.producedMetal ?? "0", "stats.producedMetal"),
       aid: typeof stats.aid === "number" && Number.isInteger(stats.aid) && stats.aid >= 0 ? stats.aid : 0,
       exported: parseDecimal(stats.exported ?? "0", "stats.exported").max(0),
+      earnedCredits: parseDecimal(stats.earnedCredits ?? "0", "stats.earnedCredits").max(0),
+      minedCrystals: parseDecimal(stats.minedCrystals ?? "0", "stats.minedCrystals").max(0),
+      playMs: nonNegative(stats.playMs),
     },
+    meta: parseMeta(save.meta),
     claude: parseClaude(save.claude),
     settings: parseSettings(save.settings),
     systemSeed: parseSeed(save.systemSeed),
@@ -174,6 +181,47 @@ function parseFields(value: unknown): FieldState {
   const fixedYield: Record<string, number> = {};
   for (const [id, v] of Object.entries(fy)) if (typeof v === "number" && Number.isFinite(v) && v > 0) fixedYield[id] = v;
   return { scouted, active, scouting, fixedYield };
+}
+
+const nonNegative = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+
+interface SavedMeta {
+  stardust: number;
+  stardustTotal: number;
+  jumps: number;
+  systems: SystemRecord[];
+  lifetime: { ore: string; metal: string; crystals: string; credits: string; exported: string; playMs: number };
+}
+
+function saveMeta(m: MetaState): SavedMeta {
+  const l = m.lifetime;
+  return {
+    stardust: m.stardust,
+    stardustTotal: m.stardustTotal,
+    jumps: m.jumps,
+    systems: m.systems,
+    lifetime: { ore: l.ore.toString(), metal: l.metal.toString(), crystals: l.crystals.toString(), credits: l.credits.toString(), exported: l.exported.toString(), playMs: l.playMs },
+  };
+}
+
+function parseMeta(value: unknown): MetaState {
+  const d = newMeta();
+  if (!isRecord(value)) return d;
+  const l = isRecord(value.lifetime) ? value.lifetime : {};
+  const dec = (k: string) => parseDecimal(l[k] ?? "0", `meta.lifetime.${k}`).max(0);
+  const systems = Array.isArray(value.systems)
+    ? value.systems.flatMap((x: unknown) =>
+        isRecord(x) && typeof x.seed === "number" ? [{ seed: x.seed, value: nonNegative(x.value), stardust: nonNegative(x.stardust), at: nonNegative(x.at) }] : [],
+      )
+    : [];
+  const stardustTotal = Math.floor(nonNegative(value.stardustTotal));
+  return {
+    stardust: Math.min(stardustTotal, Math.floor(nonNegative(value.stardust))),
+    stardustTotal,
+    jumps: Math.floor(nonNegative(value.jumps)),
+    systems,
+    lifetime: { ore: dec("ore"), metal: dec("metal"), crystals: dec("crystals"), credits: dec("credits"), exported: dec("exported"), playMs: nonNegative(l.playMs) },
+  };
 }
 
 function parseGoals(value: unknown): GoalState {
