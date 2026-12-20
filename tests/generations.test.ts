@@ -23,12 +23,12 @@ describe("Mk generations (M9 step 1)", () => {
   it("a full slot goes Mk I -> II -> III and pays metal, crystals and credits", () => {
     let s = rich();
     expect(slotMk(s, "ship:slot:0")).toBe(1);
-    expect(generationCost(s, rules, "ship:slot:0")).toEqual({ metal: 30_000, crystals: 100, credits: 50_000 });
+    expect(generationCost(s, rules, "ship:slot:0")).toEqual({ metal: 15_000, crystals: 100, credits: 150_000 });
     s = upgradeGeneration(s, rules, "ship:slot:0");
     expect(slotMk(s, "ship:slot:0")).toBe(2);
-    expect(s.resources.metal.toNumber()).toBe(1e6 - 30_000);
+    expect(s.resources.metal.toNumber()).toBe(1e6 - 15_000);
     expect(s.resources.crystals.toNumber()).toBe(1e4 - 100);
-    expect(s.resources.credits.toNumber()).toBe(1e7 - 50_000);
+    expect(s.resources.credits.toNumber()).toBe(1e7 - 150_000);
     s = upgradeGeneration(s, rules, "ship:slot:0");
     expect(slotMk(s, "ship:slot:0")).toBe(3);
     expect(generationBlock(s, rules, "ship:slot:0")).toBe("max");
@@ -47,7 +47,7 @@ describe("Mk generations (M9 step 1)", () => {
   });
 
   it("solar panels pay half", () => {
-    expect(generationCost(rich(), rules, "ship:solar:0")).toEqual({ metal: 15_000, crystals: 50, credits: 25_000 });
+    expect(generationCost(rich(), rules, "ship:solar:0")).toEqual({ metal: 7_500, crystals: 50, credits: 75_000 });
   });
 
   it("only full slots, only with enough of everything", () => {

@@ -88,3 +88,35 @@ describe("jump gate cycle (M8)", () => {
     }
   });
 });
+
+describe("growth after the plateau (M9)", () => {
+  // Without jumping: the bot builds the gate, then keeps upgrading slots to Mk II and Mk III.
+  const stay = SEEDS.map((seed) => {
+    const ore: Record<number, number> = {};
+    const r = runBot(rules, {
+      seed,
+      minutes: 300,
+      actEvery: 60,
+      onRound: (s, minute) => {
+        if (minute % 60 !== 0) return;
+        const rr = rates(s, rules);
+        ore[minute] = rr.mined.ore + rr.away.reduce((a, x) => a + x.ore, 0);
+      },
+    });
+    return { seed, r, ore };
+  });
+
+  it("production keeps growing: ore at 5 h is at least 2.5x the ore at 2 h", () => {
+    // Plan: 3x from 2 h to 4 h. The gate takes most metal from ~2 h to ~3 h, so Mk upgrades start after it;
+    // measured 2.9-3.5x from 2 h to 5 h.
+    for (const { seed, ore } of stay) expect(ore[300]! / ore[120]!, `seed ${seed}`).toBeGreaterThanOrEqual(2.5);
+  });
+
+  it("Mk II is used within the first gate's time, Mk III later; never stuck", () => {
+    for (const { seed, r } of stay) {
+      expect(r.stuck, `seed ${seed}`).toBe(false);
+      expect(r.events.mk2 ?? Infinity, `seed ${seed}`).toBeLessThan(200);
+      expect(r.events.mk3 ?? Infinity, `seed ${seed}`).toBeLessThan(300);
+    }
+  });
+});

@@ -20,6 +20,8 @@ export interface BotOptions {
   jumps?: number;
   /** System modifier of the start system, and the one to prefer when jumping. */
   modifier?: string;
+  /** Upgrade full slots to Mk II/III (default true). */
+  generations?: boolean;
 }
 
 export interface BotResult {
@@ -150,6 +152,20 @@ export function runBot(rules: GameRules, o: BotOptions): BotResult {
       if (C.canBuildStructure(s, d, rules) && apply(C.buildStructure(s, d, rules))) mark(`structure:${id}`);
     }
     for (const u of rules.upgrades) if (C.canBuyUpgrade(s, u, rules)) apply(C.buyUpgrade(s, u, rules));
+    const expansion = rules.structures.find((x) => x.id === "stationExpansion");
+    if (expansion && !gateOpen && C.canBuildStructure(s, expansion, rules)) apply(C.buildStructure(s, expansion, rules));
+    // Mk generations: drone slots first, then refineries and panels; while the gate is open only from surplus.
+    if (o.generations !== false) {
+      const order = Object.keys(s.bays).sort((a, b) => Number(!C.isHangar(rules, a, s.bays[a])) - Number(!C.isHangar(rules, b, s.bays[b])));
+      for (const k of order) {
+        if (!C.canUpgradeGeneration(s, rules, k)) continue;
+        const c = C.generationCost(s, rules, k)!;
+        // While the gate is open, keep what its current segment still needs.
+        const need = gateOpen ? C.gateMissing(s, rules) : { metal: 0, crystals: 0, credits: 0 };
+        if (s.resources.credits.toNumber() < c.credits + need.credits || s.resources.metal.toNumber() < c.metal + need.metal || s.resources.crystals.toNumber() < c.crystals + need.crystals) continue;
+        if (apply(C.upgradeGeneration(s, rules, k))) mark(`mk${C.slotMk(s, k)}`);
+      }
+    }
     const cap = C.cargoCap(s, rules);
     const hold = rules.structures.find((x) => x.id === "cargoHold")!;
     if ((s.resources.ore.toNumber() > 0.8 * cap || s.resources.metal.toNumber() > 0.8 * cap) && C.canBuildStructure(s, hold, rules)) apply(C.buildStructure(s, hold, rules));

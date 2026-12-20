@@ -151,8 +151,8 @@ export const generations: GenerationBalance = {
   factor: 2.5,
   max: 3,
   costs: [
-    { metal: 30_000, crystals: 100, credits: 50_000 },
-    { metal: 150_000, crystals: 500, credits: 300_000 },
+    { metal: 15_000, crystals: 100, credits: 150_000 },
+    { metal: 60_000, crystals: 400, credits: 750_000 },
   ],
   solarShare: 0.5,
 };

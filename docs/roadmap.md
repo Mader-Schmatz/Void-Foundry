@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** Plan für M9 (Wachstum) steht in Abschnitt 0.5 und wartet auf Julians OK.
+> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** **M9 ist umgesetzt (2026-12-20, Saves v27–v28).** Nächster Schritt: Plan für M10 (Expeditionen und Events).
 > **Wo Julians Antworten dem Rest dieser Datei widersprechen, gelten seine Antworten (Abschnitt 0).**
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
@@ -208,7 +208,9 @@ Beim ersten Tor nach ~3,5 h liegt der Laufwert bei ~5–6 Mio., das ergibt ~95�
 
 **Story (C1):** Bogen „Das Echo“ Einträge 1, 2, 3, 5, 6, 7, 8 als Logbuch, TALLY als trockener Bordcomputer; Eintrag 4 (Wrack-Expedition) kommt mit M10. Neue Trigger `goal`, `gate`, `jumps`.
 
-### 0.5 Plan für M9 – Wachstum (Vorschlag vom 2026-12-20)
+### 0.5 Plan für M9 – Wachstum (umgesetzt am 2026-12-20)
+
+> Umgesetzt mit angepassten Mk-Kosten nach Bot-Messung: Mk II 15.000 Metall + 100 Kristalle + 150.000 Cr, Mk III 60.000 + 400 + 750.000 (Metall war der Engpass, Credits zu wenig gefragt). Ablaufziel „3× von 2 h bis 4 h“ wurde zu „2,5× von 2 h bis 5 h“, weil das Tor in Stunde 2–3 das Metall bindet. Ergebnisse in `docs/progress.md`.
 
 Grundlage sind C6, C7, R6, R14 und die Bot-Messung aus 0.4: Ab Stunde 2 wächst nichts mehr (Erz ~1.650/s, Metall ~65/s), Credits stapeln sich auf über 1 Mio. Alle Zahlen sind erste Schätzungen in `balance.ts` und werden in Schritt 5 mit dem Bot nachgestellt.
 

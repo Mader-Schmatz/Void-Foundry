@@ -126,6 +126,14 @@ Bekannt aus dem Bot: Credits stapeln sich ab Stunde 2 (über 1 Mio., großteils 
 - [x] Story „Das Echo“ mit TALLY als Bordcomputer, veraltete Texte korrigiert, jeder Eintrag ≤ 50 Wörter (Test)
 - [x] Ablauftest: erstes Tor nach ~3–3,3 h (Bot), zweites nach 52–65 % der Zeit (Ziel war 60 %: die Sondenkette zum Bauplan, ~80 min, bremst), 10 Sprünge ohne Zahlenexplosion (~2,5e4 Erz/s), jeder Modifikator ohne Softlock
 
+## M9 – Wachstum (2026-12-20, Plan in `docs/roadmap.md` 0.5)
+- [x] Generationen Mk II/III: ein voller Slot (10 Stück) wird aufgerüstet, ×2,5 je Generation für Drohnen, Raffinerien, Energieverteiler und Solarpaneele. Die Generation gehört zum Slot (`state.slotMk`), Umbelegen und Depot ändern nichts; Stations-Slots nur angedockt (Save v27)
+- [x] Baupläne „Fertigung Mk II“ (Stufe 6, 5.000 Cr) und „Fertigung Mk III“ (Stufe 8, 40.000 Cr). Kosten je Slot nach Bot-Messung: Mk II 15.000 Metall + 100 Kristalle + 150.000 Cr, Mk III 60.000 + 400 + 750.000, Paneele die Hälfte
+- [x] Stationsausbau (Bauplan Stufe 8, 2 Stufen für 50.000 / 200.000 Cr, je +1 Innen-Slot pro Station) und Laden-Artikel „Stationsslot“ (150 Sternenstaub)
+- [x] „Max kaufen“ und Lizenz „Aurex-Automatik“ (Bauplan Stufe 7, 25.000 Cr): Schalter pro Slot, kauft nur, solange die Rücklage (Einstellung 25/50/75 %, Standard 50 %) im Laderaum bleibt, läuft offline mit (Save v28)
+- [x] Ablauftest: Erz/s nach 5 h 2,9–3,5× so hoch wie nach 2 h (ohne Sprung), erstes Tor weiter in 2–4 h, zweites ≤ 70 %, 10 Sprünge ~2e5 Erz/s (weit unter 1e15)
+- Bekannt: Während das Tor gebaut wird, ist Metall knapp, darum beginnen die Mk-Aufrüstungen beim Bot erst danach. Credits stapeln sich spät im System weiter (bis 2,7–5,5 Mio. nach 5 h ohne Sprung), weil Kristalle Mk III begrenzen; sie zählen aber für den Sternenstaub.
+
 ## Offene Punkte
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).
