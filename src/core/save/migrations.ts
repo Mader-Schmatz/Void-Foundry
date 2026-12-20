@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 25;
+export const SAVE_VERSION = 26;
 
 type RawSave = Record<string, unknown>;
 
@@ -123,6 +123,8 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   23: (save) => ({ ...save, gate: { segment: 0, delivered: { metal: 0, crystals: 0, credits: 0 } } }),
   // v25: system modifier (R20); every system so far is the calm one.
   24: (save) => ({ ...save, modifier: "calm" }),
+  // v26: stardust shop (nothing bought yet).
+  25: (save) => ({ ...save, meta: { ...(typeof save.meta === "object" && save.meta ? save.meta : {}), shop: {} } }),
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

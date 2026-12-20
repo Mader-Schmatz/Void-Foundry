@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { claudeBoost, currentGoal, formatNumber, generateSystem, rates, unreadCount, type GameState } from "../core";
 import { rules } from "../content/rules";
 import { GatePanel } from "./GatePanel";
+import { StardustWindow } from "./StardustWindow";
 import { formatDuration, t } from "../content/i18n";
 import { BuildPanel } from "./BuildPanel";
 import { CloseView } from "./close/CloseView";
@@ -32,6 +33,7 @@ export function App() {
   const [panel, setPanel] = useState<Panel>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [stardustOpen, setStardustOpen] = useState(false);
 
   useEffect(() => {
     void startApp();
@@ -116,6 +118,7 @@ export function App() {
             {t("menu.build")}
           </button>
           <button onClick={() => useGame.getState().setShipWindow("overview")}>{t("ship.button")}</button>
+          {state.meta.stardustTotal > 0 && <button onClick={() => setStardustOpen(true)}>{t("stardust.button", { value: formatNumber(state.meta.stardust) })}</button>}
           <button onClick={() => setSettingsOpen(true)} aria-label={t("settings.window")} title={t("settings.window")}>
             ⚙
           </button>
@@ -139,6 +142,7 @@ export function App() {
       <ShipWindow state={state} />
       <StoryPopup state={state} system={system} />
       {settingsOpen && <SettingsModal state={state} onClose={() => setSettingsOpen(false)} />}
+      {stardustOpen && <StardustWindow state={state} onClose={() => setStardustOpen(false)} />}
 
       {offline && !storyPending && (
         <div className="modal" role="dialog">

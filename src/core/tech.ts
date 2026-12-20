@@ -1,5 +1,6 @@
 import { meetsRequirement } from "./production";
 import type { GameRules, GameState, TechNode, TechUnlock } from "./types";
+import { probeTimeFactor } from "./prestige";
 
 export function isTechUnlocked(state: GameState, id: string): boolean {
   return state.tech.unlocked.includes(id);
@@ -61,7 +62,7 @@ export function launchProbe(state: GameState, rules: GameRules, node: TechNode, 
   return {
     ...state,
     resources: paid,
-    tech: { ...state.tech, probe: { node: node.id, departAt: nowMs, returnAt: nowMs + probeSeconds(rules, node) * 1000, boostMs: 0 } },
+    tech: { ...state.tech, probe: { node: node.id, departAt: nowMs, returnAt: nowMs + Math.round(probeSeconds(rules, node) * 1000 * probeTimeFactor(state, rules)), boostMs: 0 } },
   };
 }
 

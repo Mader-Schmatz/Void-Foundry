@@ -425,6 +425,30 @@ export interface MetaState {
   systems: SystemRecord[];
   /** Sums of all finished systems; add the current system's stats for the full total. */
   lifetime: LifetimeCounters;
+  /** Stardust shop: level per item. */
+  shop: Record<string, number>;
+}
+
+/** Automatic bonus once this much stardust has been earned in all (C4). */
+export interface StardustPerk {
+  at: number;
+  kind: "startDrones" | "probeTime" | "startTier" | "stationDrones";
+  /** Drones, share of the probe time saved, or the highest tier whose blueprints come along. */
+  value: number;
+}
+
+export type ShopEffect = "startOre" | "cargo" | "surveyTime" | "stationCost" | "probeTime" | "shipSlots";
+
+/** Stardust shop item: permanent, bought with unspent stardust, never lowers the bonus (C4). */
+export interface ShopItem {
+  id: string;
+  nameKey: string;
+  descKey: string;
+  cost: number;
+  max: number;
+  effect: ShopEffect;
+  /** Per level: ore, share (0.1 = 10 %) or slots. */
+  value: number;
 }
 
 /** Stardust formula and bonus (CLAUDE.md: central in src/core/prestige.ts, values here). */
@@ -624,6 +648,8 @@ export interface GameRules {
   prestige: PrestigeBalance;
   gate: readonly GateSegmentDef[];
   systems: readonly SystemModifierDef[];
+  perks: readonly StardustPerk[];
+  shop: readonly ShopItem[];
   structures: readonly StructureDef[];
   upgrades: readonly UpgradeDef[];
   colonies: ColonyBalance;

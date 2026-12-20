@@ -9,8 +9,8 @@ import { newGate } from "../gate";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV25 {
-  version: 25;
+interface SaveV26 {
+  version: 26;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -43,7 +43,7 @@ interface SaveV25 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV25 = {
+  const save: SaveV26 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -198,6 +198,7 @@ interface SavedMeta {
   jumps: number;
   systems: SystemRecord[];
   lifetime: { ore: string; metal: string; crystals: string; credits: string; exported: string; playMs: number };
+  shop: Record<string, number>;
 }
 
 function saveMeta(m: MetaState): SavedMeta {
@@ -208,6 +209,7 @@ function saveMeta(m: MetaState): SavedMeta {
     jumps: m.jumps,
     systems: m.systems,
     lifetime: { ore: l.ore.toString(), metal: l.metal.toString(), crystals: l.crystals.toString(), credits: l.credits.toString(), exported: l.exported.toString(), playMs: l.playMs },
+    shop: m.shop,
   };
 }
 
@@ -228,6 +230,7 @@ function parseMeta(value: unknown): MetaState {
     jumps: Math.floor(nonNegative(value.jumps)),
     systems,
     lifetime: { ore: dec("ore"), metal: dec("metal"), crystals: dec("crystals"), credits: dec("credits"), exported: dec("exported"), playMs: nonNegative(l.playMs) },
+    shop: isRecord(value.shop) ? Object.fromEntries(Object.entries(value.shop).flatMap(([k, v]) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? [[k, v]] : []))) : {},
   };
 }
 

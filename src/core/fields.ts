@@ -1,6 +1,7 @@
 import type { FieldDef, GameRules, GameState, ResourceId } from "./types";
 import { dangerAllowed } from "./vessel";
 import { createRng, hashSeed } from "./rng";
+import { shopEffect } from "./prestige";
 
 /** Survey cost: the same for every field, `base × growth^(fields already known)` (Julian, 2026-12-19). */
 export function surveyCost(state: GameState, rules: GameRules): { resource: ResourceId; amount: number } {
@@ -18,7 +19,7 @@ export function canSurvey(state: GameState, field: FieldDef, rules: GameRules): 
 /** Survey time: the first field is quick, every further one takes longer. */
 export function surveyMs(state: GameState, rules: GameRules): number {
   const list = rules.surveySeconds;
-  return (list[Math.min(state.fields.scouted.length, list.length - 1)] ?? 60) * 1000;
+  return (list[Math.min(state.fields.scouted.length, list.length - 1)] ?? 60) * 1000 * Math.max(0.1, 1 - shopEffect(state, rules, "surveyTime"));
 }
 
 /** Starts a survey. It finishes on its own (also offline) and can never fail. */

@@ -1,5 +1,5 @@
 import { gateComplete } from "./gate";
-import { lifetimeTotals, runValue, stardustFor } from "./prestige";
+import { hasPerk, lifetimeTotals, runValue, shopEffect, stardustFor } from "./prestige";
 import { createRng, hashSeed } from "./rng";
 import { newGame } from "./step";
 import type { Difficulty, GameRules, GameState } from "./types";
@@ -40,20 +40,36 @@ export function jump(state: GameState, rules: GameRules, target: JumpTarget, dif
   if (!gateComplete(state, rules) || !rules.systems.some((m) => m.id === target.modifier)) return state;
   const value = runValue(state, rules);
   const stardust = stardustFor(value, rules);
-  const fresh = newGame(nowMs, rules.difficulty[difficulty].startingOre, target.seed, null, difficulty);
-  return {
+  const fresh = newGame(nowMs, rules.difficulty[difficulty].startingOre + shopEffect(state, rules, "startOre"), target.seed, null, difficulty);
+  const meta = {
+    ...state.meta,
+    stardust: state.meta.stardust + stardust,
+    stardustTotal: state.meta.stardustTotal + stardust,
+    jumps: state.meta.jumps + 1,
+    systems: [...state.meta.systems, { seed: state.systemSeed, value, stardust, at: nowMs }],
+    lifetime: lifetimeTotals(state),
+  };
+  return withStartPerks({
     ...fresh,
     modifier: target.modifier,
     claude: state.claude,
     settings: state.settings,
     story: state.story,
     vessel: { ...fresh.vessel, modules: state.vessel.modules },
-    meta: {
-      stardust: state.meta.stardust + stardust,
-      stardustTotal: state.meta.stardustTotal + stardust,
-      jumps: state.meta.jumps + 1,
-      systems: [...state.meta.systems, { seed: state.systemSeed, value, stardust, at: nowMs }],
-      lifetime: lifetimeTotals(state),
-    },
-  };
+    meta,
+  }, rules);
+}
+
+/** Start perks of a new system by all stardust earned: blueprints of the first tiers, the first drones. */
+export function withStartPerks(state: GameState, rules: GameRules): GameState {
+  let s = state;
+  const tier = hasPerk(s, rules, "startTier")?.value ?? 0;
+  const drones = hasPerk(s, rules, "startDrones")?.value ?? 0;
+  const unlocked = new Set(s.tech.unlocked);
+  for (const n of rules.tech) if (n.tier <= tier) unlocked.add(n.id);
+  const droneNode = rules.tech.find((n) => n.unlocks.kind === "generator" && n.unlocks.id === "miningDrone");
+  if (drones > 0 && droneNode) unlocked.add(droneNode.id);
+  if (unlocked.size !== s.tech.unlocked.length) s = { ...s, tech: { ...s.tech, unlocked: rules.tech.filter((n) => unlocked.has(n.id)).map((n) => n.id) } };
+  if (drones > 0) s = { ...s, generators: { ...s.generators, miningDrone: (s.generators.miningDrone ?? 0) + drones } };
+  return s;
 }

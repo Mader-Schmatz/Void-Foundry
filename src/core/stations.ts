@@ -7,7 +7,7 @@
  *   (fees, fuel, repairs, market, contracts, storage rent). Prices depend on where it stands.
  */
 import { createRng } from "./rng";
-import { earned } from "./prestige";
+import { earned, hasPerk, shopEffect } from "./prestige";
 import { systemEffects } from "./systems";
 import { parseLocation } from "./ship";
 import { depositInto, storageCost, storageSlots, storageUnlocked, type StorageStacks } from "./storage";
@@ -25,7 +25,7 @@ export const inHold = (res: ResourceId): boolean => HOLD.includes(res);
 
 /** Capacity per resource: base x perLevel^(cargo hold level). */
 export function cargoCap(state: GameState, rules: GameRules): number {
-  return rules.cargo.base * Math.pow(rules.cargo.perLevel, state.structures.cargoHold ?? 0);
+  return rules.cargo.base * Math.pow(rules.cargo.perLevel, state.structures.cargoHold ?? 0) * (1 + shopEffect(state, rules, "cargo"));
 }
 
 /** Free room for a resource (0 when full; older saves above the cap keep what they have). */
@@ -53,7 +53,8 @@ export function stationCost(state: GameState, rules: GameRules): { metal: number
   if (n === 0) return { metal: 0, credits: 0 };
   const b = rules.station.build;
   const f = Math.pow(b.growth, n - 1);
-  return { metal: b.metal * f, credits: b.credits * f };
+  const off = 1 - shopEffect(state, rules, "stationCost");
+  return { metal: b.metal * f * off, credits: b.credits * f * off };
 }
 
 /** Places that take a station: a scouted field or a planet. */
@@ -90,10 +91,18 @@ export function buildStation(state: GameState, rules: GameRules): GameState {
   if (!canBuildStation(state, rules)) return state;
   const c = stationCost(state, rules);
   const st: SpaceStation = { id: nextStationId(state), at: state.ship.at!, containers: [emptyContainer(rules, "simple")] };
-  return {
+  const built: GameState = {
     ...state,
     resources: { ...state.resources, metal: state.resources.metal.sub(c.metal), credits: state.resources.credits.sub(c.credits) },
     stations: [...state.stations, st],
+  };
+  // 400-stardust perk: the first station of a system comes with mining drones already at work.
+  const perk = state.stations.length === 0 ? hasPerk(state, rules, "stationDrones") : undefined;
+  if (!perk) return built;
+  return {
+    ...built,
+    generators: { ...built.generators, miningDrone: (built.generators.miningDrone ?? 0) + perk.value },
+    bays: { ...built.bays, [`${st.id}:slot:0`]: { kind: "miningDrone", level: perk.value, target: st.at } },
   };
 }
 

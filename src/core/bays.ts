@@ -10,6 +10,7 @@ import { parseLocation } from "./ship";
 import { techAllows } from "./tech";
 import { dangerAllowed, dangerBonus } from "./vessel";
 import { fieldOreMultiplier } from "./fields";
+import { shopEffect } from "./prestige";
 import type { BaseId, Bay, BayType, GameRules, GameState, GeneratorDef, GeneratorId, SpaceStation } from "./types";
 
 /** The ship first, then the stations in the order they were built. */
@@ -55,7 +56,7 @@ export function baySlots(state: GameState, rules: GameRules, base: BaseId, type:
   const b = rules.bays;
   if (base === "ship") {
     if (type === "solar") return b.ship.solar + b.solarPerRing * (state.structures.solarRing ?? 0);
-    return b.ship.slots + b.slotsPerExpansion * (state.structures.segment ?? 0);
+    return b.ship.slots + b.slotsPerExpansion * (state.structures.segment ?? 0) + shopEffect(state, rules, "shipSlots");
   }
   if (!stationById(state, base)) return 0;
   return type === "solar" ? b.station.solar : b.station.slots;
