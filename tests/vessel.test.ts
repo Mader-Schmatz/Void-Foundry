@@ -23,8 +23,8 @@ describe("ship configuration", () => {
     expect(maxHull(withModules(s, [{ category: "hull", rarity: "rare" }, { category: "hull", rarity: "epic" }]), rules)).toBe(800);
     expect(defense(withModules(s, [{ category: "defense", rarity: "common" }]), rules)).toBe(15);
     const many = Array.from({ length: 6 }, () => ({ category: "mining" as const, rarity: "epic" as const }));
-    expect(miningBonus(withModules(s, many), rules)).toBeCloseTo(1.25);
-    expect(miningBonus(withModules(s, [{ category: "mining", rarity: "common" }]), rules)).toBeCloseTo(1.015);
+    expect(miningBonus(withModules(s, many), rules)).toBeCloseTo(1.5);
+    expect(miningBonus(withModules(s, [{ category: "mining", rarity: "common" }]), rules)).toBeCloseTo(1.06);
   });
 
   it("modules are bought into the cargo, installed and removed for free", () => {

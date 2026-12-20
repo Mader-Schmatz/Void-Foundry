@@ -491,7 +491,7 @@ export const de = {
   "rarity.rare": "selten",
   "rarity.epic": "episch",
   "module.installed": "Eingebaut ({used} / {total})",
-  "module.help": "Gleiche Module addieren sich, gedeckelt (Abbau höchstens +25 %). Ein- und Ausbauen ist kostenlos; ausgebaute Module liegen im Frachtraum.",
+  "module.help": "Gleiche Module addieren sich, gedeckelt (Abbau höchstens +50 %). Ein- und Ausbauen ist kostenlos; ausgebaute Module liegen im Frachtraum.",
   "module.none": "Noch keine Module eingebaut.",
   "module.remove": "Ausbauen",
   "module.install": "Einbauen",

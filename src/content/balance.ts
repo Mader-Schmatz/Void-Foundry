@@ -96,8 +96,9 @@ export const vessel: VesselBalance = {
   moduleSlots: 3,
   slotsPerExpansion: 1,
   maxModuleSlots: 6,
-  values: { mining: [0.015, 0.03, 0.05], hull: [50, 100, 200], defense: [5, 10, 20] },
-  caps: { mining: 0.25, hull: 1000, defense: 60 },
+  // Mining modules x4 stronger, cap +50 % (R16, M10).
+  values: { mining: [0.06, 0.12, 0.2], hull: [50, 100, 200], defense: [5, 10, 20] },
+  caps: { mining: 0.5, hull: 1000, defense: 60 },
   prices: [2000, 8000, 30000],
   rarityChance: { rare: 0.25, epic: 0.06 },
   repairPerMinute: 0.01,
