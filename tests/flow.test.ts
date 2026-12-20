@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rates, step, travelFuel, type GameState } from "../src/core";
+import { launchMission, rates, step, travelFuel, type GameState } from "../src/core";
 import { rules } from "../src/content/rules";
 import { runBot } from "./helpers/bot";
 
@@ -118,5 +118,33 @@ describe("growth after the plateau (M9)", () => {
       expect(r.events.mk2 ?? Infinity, `seed ${seed}`).toBeLessThan(200);
       expect(r.events.mk3 ?? Infinity, `seed ${seed}`).toBeLessThan(300);
     }
+  });
+});
+
+describe("inbox and expeditions in play (M10)", () => {
+  const played = SEEDS.map((seed) => {
+    let maxOpen = 0;
+    const r = runBot(rules, { seed, minutes: 300, actEvery: 60, onRound: (s) => (maxOpen = Math.max(maxOpen, s.inbox.items.filter((i) => !i.loot).length)) });
+    return { seed, r, maxOpen };
+  });
+
+  it("events come, never more than 5 open; the expedition ship flies and its results are collected", () => {
+    for (const { seed, r, maxOpen } of played) {
+      expect(maxOpen, `seed ${seed}`).toBeLessThanOrEqual(rules.inbox.maxOpen);
+      expect(Object.keys(r.events).filter((k) => k.startsWith("event:")).length, `seed ${seed}`).toBeGreaterThanOrEqual(3);
+      expect(r.events.expedition ?? Infinity, `seed ${seed}`).toBeLessThan(300);
+      expect(r.events.loot ?? Infinity, `seed ${seed}`).toBeLessThan(300);
+      expect(r.stuck, `seed ${seed}`).toBe(false);
+    }
+  });
+
+  it("left alone for 24 h: at most 5 offers, every expedition result still there", () => {
+    let s = played[0]!.r.state;
+    s = { ...s, expedition: { ...s.expedition, built: true, mission: null } };
+    s = launchMission(s, rules, "patrol", s.lastTickAt);
+    const away = step(s, 24 * 3_600_000, rules);
+    expect(away.inbox.items.filter((i) => !i.loot).length).toBeLessThanOrEqual(rules.inbox.maxOpen);
+    expect(away.inbox.items.some((i) => i.loot?.mission === "patrol")).toBe(true);
+    for (const i of away.inbox.items) if (!i.loot) expect(i.expiresAt!).toBeGreaterThan(away.lastTickAt);
   });
 });

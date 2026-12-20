@@ -134,6 +134,16 @@ Bekannt aus dem Bot: Credits stapeln sich ab Stunde 2 (über 1 Mio., großteils 
 - [x] Ablauftest: Erz/s nach 5 h 2,9–3,5× so hoch wie nach 2 h (ohne Sprung), erstes Tor weiter in 2–4 h, zweites ≤ 70 %, 10 Sprünge ~2e5 Erz/s (weit unter 1e15)
 - Bekannt: Während das Tor gebaut wird, ist Metall knapp, darum beginnen die Mk-Aufrüstungen beim Bot erst danach. Credits stapeln sich spät im System weiter (bis 2,7–5,5 Mio. nach 5 h ohne Sprung), weil Kristalle Mk III begrenzen; sie zählen aber für den Sternenstaub.
 
+## M10 – Expeditionen und Events (2026-12-20, Plan in `docs/roadmap.md` 0.6)
+- [x] Inbox im Core (`src/core/inbox.ts`): ab der ersten Station alle 30–60 min ein Event (seeded aus Systemseed und Zähler), höchstens 5 offen, Angebote 8 h, Zeit-Boni ab Annahme laufen offline weiter (Save v29)
+- [x] 9 Events in `src/content/events.ts` (Erzaufkäufer, Kristallsammler, Meteoritenschauer, Sonnenwind, Notruf, Verirrte Sonde, Drohnen-Veteranen, Inspektion Aurex, Funkecho), Fenster „Eingang“ mit Zähler im HUD
+- [x] Expeditionsschiff (Bauplan Stufe 7 nach Stationsbau I, Bau 20.000 Metall + 50.000 Cr), eigene Hülle/Abwehr und 3 Modulplätze, Module kommen mit über den Sprung (Save v30)
+- [x] 9 Missionen in `src/content/expeditions.ts`, immer Erfolg, Beute nach der Förderung beim Start, gut ausgerüstet ×1,25 und zweiter Wurf; Ergebnis wartet ohne Ablauf im Eingang und lässt sich nicht wegwerfen; Story „Wrack“, „Relaisstation“, „Signalquelle“, „Funkecho“
+- [x] Abbau-Module +6/12/20 %, Deckel +50 % (R16)
+- [x] Frachtshuttle je Station (8.000 Metall + 20.000 Cr, angedockt bauen): alle 20 min bis 25 % des Laderaums aus den Containern ins Schiff, wartet bei vollem Laderaum (Save v31)
+- [x] Ablauftests: höchstens 5 offene Events, Expedition und Beute in jedem Lauf, 24 h weg ohne Verlust; erstes Tor weiter in 2–4 h (mit Expeditionsschiff beim Bot 0–13 min später)
+- Bekannt: Nicht eingesammelte Ergebnisse bleiben beim Sprung im alten System, nur ihr Sternenstaub kommt mit; eine laufende Mission endet beim Sprung. Das Sprungfenster sagt beides vorher.
+
 ## Offene Punkte
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).

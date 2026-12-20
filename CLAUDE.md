@@ -138,7 +138,7 @@ Voraussetzungen unter Windows 11: Rust (rustup, MSVC-Toolchain), Visual Studio B
 
 ## 8. Meilensteine
 
-Die Reihenfolge ist einzuhalten. Ein Meilenstein ist erst fertig, wenn Tests und Lint grün sind und das Spiel startet. M0–M3 und M5 (Sprungtor, Roadmap-Paket M8) sind umgesetzt; wie es weitergeht, steht in `docs/roadmap.md` (Pakete M7–M11, Abschnitt 0). **Prestige (M5) kommt vor Expeditionen (M4)** (Julian, 2026-12-19).
+Die Reihenfolge ist einzuhalten. Ein Meilenstein ist erst fertig, wenn Tests und Lint grün sind und das Spiel startet. M0–M5 sind umgesetzt (Sprungtor in Roadmap-Paket M8, Expeditionen und Events in M10); wie es weitergeht, steht in `docs/roadmap.md` (Pakete M7–M11, Abschnitt 0). **Prestige (M5) kommt vor Expeditionen (M4)** (Julian, 2026-12-19).
 
 - **M0 – Gerüst:** Tauri + React + Vite + Vitest aufsetzen, Ordnerstruktur aus Abschnitt 3 anlegen, ein leeres Fenster mit Fenster-State, Save/Load samt Versionierung und Backups.
 - **M1 – Core Loop:** Erz, Metall und Energie, 4–5 Generatoren, erste Upgrades, Offline-Fortschritt mit Popup, Zahlenformatierung.

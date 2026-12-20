@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** **M9 ist umgesetzt (2026-12-20, Saves v27–v28).** Plan für M10 (Expeditionen und Events) steht in Abschnitt 0.6 und wartet auf Julians OK.
+> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** **M9 ist umgesetzt (2026-12-20, Saves v27–v28).** **M10 ist umgesetzt (2026-12-20, Saves v29–v31).** Nächster Schritt: Plan für M11 (Statistiken und Achievements).
 > **Wo Julians Antworten dem Rest dieser Datei widersprechen, gelten seine Antworten (Abschnitt 0).**
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
@@ -259,7 +259,9 @@ Grundlage sind C6, C7, R6, R14 und die Bot-Messung aus 0.4: Ab Stunde 2 wächst 
 - Erstes Tor weiter in 2–4 h, zweites ≤ 70 % davon (wie M8).
 - 10 Sprünge: weiter unter 1e15/s, kein Softlock. Schätzung: Mk III bringt ~10.000 Erz/s, mit +1.000 % Sternenstaub ~1e5/s.
 
-### 0.6 Plan für M10 – Expeditionen und Events (Vorschlag vom 2026-12-20)
+### 0.6 Plan für M10 – Expeditionen und Events (umgesetzt am 2026-12-20)
+
+> Umgesetzt wie geplant, Ergebnisse in `docs/progress.md`. Ergänzt: Sternenstaub aus nicht eingesammelten Expeditionsergebnissen kommt beim Sprung mit; Events beginnen erst mit der ersten Station.
 
 Grundlage sind R8 mit A3, R9 mit C8, R16 (nur Module) und R10. Regel 1 gilt: Angebote dürfen nach ihrer Frist verschwinden, alles Angenommene und jedes Expeditionsergebnis wartet ohne Ablauf. Zufall ist seeded (Zähler im Save), Tests laufen deterministisch.
 

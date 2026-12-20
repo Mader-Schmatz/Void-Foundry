@@ -22,6 +22,8 @@ export interface BotOptions {
   modifier?: string;
   /** Upgrade full slots to Mk II/III (default true). */
   generations?: boolean;
+  /** Use the inbox, the expedition ship and shuttles (default true). */
+  inbox?: boolean;
 }
 
 export interface BotResult {
@@ -134,6 +136,30 @@ export function runBot(rules: GameRules, o: BotOptions): BotResult {
     for (const [k, b] of Object.entries(s.bays)) {
       if (!C.isHangar(rules, k, b) || b.target) continue;
       apply(C.deploy(s, rules, k, at));
+    }
+    // Inbox: take what helps, collect expedition results, let the rest go by.
+    if (o.inbox !== false) {
+      for (const item of [...s.inbox.items]) {
+        if (item.loot) {
+          if (apply(C.takeEvent(s, rules, item.id, {}, now))) mark("loot");
+          continue;
+        }
+        const def = C.eventDef(rules, item);
+        if (!def) continue;
+        const choice: C.EventChoice =
+          def.effect.kind === "sellOre" ? { share: 0.25 } : def.effect.kind === "buff" && def.effect.buff === "field" ? { target: Object.values(s.bays).find((b) => b.target)?.target ?? undefined } : def.effect.kind === "slotBonus" ? { target: C.slotBonusTargets(s, rules)[0] } : {};
+        if ((def.effect.kind === "donate" || def.effect.kind === "crystalTrade") && gateOpen) continue;
+        if (apply(C.takeEvent(s, rules, item.id, choice, now))) mark(`event:${def.id}`);
+      }
+      // Expedition ship once the gate is not waiting for credits; the longest mission it may fly.
+      if (!gateOpen && C.canBuildExpedition(s, rules) && s.resources.credits.toNumber() > 150_000 && apply(C.buildExpedition(s, rules))) mark("expedition");
+      for (const m of s.vessel.cargo) if (s.expedition.built && !s.expedition.mission) apply(C.installExpeditionModule(s, rules, m.id));
+      if (s.expedition.built && !s.expedition.mission) {
+        const ok = rules.missions.filter((m) => C.canLaunchMission(s, rules, m.id) && m.minutes <= 180).sort((a, b) => b.minutes - a.minutes)[0];
+        if (ok && apply(C.launchMission(s, rules, ok.id, now))) mark(`mission:${ok.id}`);
+      }
+      const docked = C.dockedStation(s);
+      if (docked && !gateOpen && s.resources.credits.toNumber() > 100_000 && C.canBuildShuttle(s, rules, docked.id)) apply(C.buildShuttle(s, rules, docked.id, now));
     }
     // Contracts and market.
     for (const c of s.station.contracts) if (C.canFulfil(s, c.id) && c.reward.resource === "credits") apply(C.fulfilContract(s, c.id));
