@@ -1,7 +1,7 @@
 import { claudeBoost } from "./claude";
 import { tradePostMultiplier } from "./colonies";
 import { D, type Decimal } from "./decimal";
-import { baysInSync, bayType, deliveryOf, layoutExtra, parseBayKey, placedCount, syncBays, targetYield } from "./bays";
+import { baysInSync, bayType, deliveryOf, effectiveCount, genFactor, layoutExtra, parseBayKey, placedCount, syncBays, targetYield } from "./bays";
 import { panelEnergy, sunFactor } from "./sun";
 import { miningBonus } from "./vessel";
 import { placePriceFactor } from "./stations";
@@ -60,11 +60,11 @@ export function energyBalance(input: GameState, rules: GameRules): EnergyBalance
     const def = rules.generators.find((g) => g.id === bay.kind);
     const k = parseBayKey(key);
     if (!def?.energy || def.energy <= 0 || !k || bayType(def) !== "solar") continue;
-    supply += panelEnergy(rules, def.energy, bay.level) * sunFactor(state, rules, k.base) * systemEffects(state, rules).solar;
+    supply += panelEnergy(rules, def.energy, bay.level) * genFactor(state, rules, key) * sunFactor(state, rules, k.base) * systemEffects(state, rules).solar;
   }
   // Only units in a slot work; the depot just keeps them.
   for (const def of rules.generators) {
-    const active = placedCount(state, def.id);
+    const active = effectiveCount(state, rules, def.id);
     if (!def.energy || def.energy > 0 || active === 0) continue;
     demand -= def.energy * active;
   }
@@ -108,8 +108,8 @@ export function rates(input: GameState, rules: GameRules): Rates {
   const creditM = upgradeMultiplier(state, rules, "credits");
   for (const def of rules.generators) {
     // Only units in a slot work; the depot just keeps them.
-    const owned = placedCount(state, def.id);
-    if (owned === 0) continue;
+    if (placedCount(state, def.id) === 0) continue;
+    const owned = effectiveCount(state, rules, def.id);
     const eff = def.energy && def.energy < 0 ? energy.efficiency : 1;
     if (def.mining) {
       // Drones mine only where a hangar deployed them.
@@ -118,8 +118,9 @@ export function rates(input: GameState, rules: GameRules): Rates {
         const y = targetYield(state, rules, bay.target);
         const dest = deliveryOf(state, key, bay);
         if (!y || !dest) continue;
-        const ore = (def.produces?.rate ?? 0) * bay.level * oreM * y.ore * miningBonus(state, rules);
-        const crystals = bay.level * y.crystals * crystalM;
+        const units = bay.level * genFactor(state, rules, key);
+        const ore = (def.produces?.rate ?? 0) * units * oreM * y.ore * miningBonus(state, rules);
+        const crystals = units * y.crystals * crystalM;
         r.deployed[bay.target] = (r.deployed[bay.target] ?? 0) + bay.level;
         if (dest === "hold") {
           r.ore += ore;
@@ -192,7 +193,7 @@ export function stationOutput(state: GameState, rules: GameRules, stationId: str
     const def = rules.generators.find((g) => g.id === bay.kind);
     if (!def?.mining) continue;
     const y = targetYield(state, rules, bay.target);
-    if (y) ore += (def.produces?.rate ?? 0) * bay.level * oreM * y.ore * miningBonus(state, rules);
+    if (y) ore += (def.produces?.rate ?? 0) * bay.level * genFactor(state, rules, key) * oreM * y.ore * miningBonus(state, rules);
   }
   return ore;
 }

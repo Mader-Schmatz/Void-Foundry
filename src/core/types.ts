@@ -54,6 +54,8 @@ export interface GameState {
   bays: Record<string, Bay>;
   /** Owned units that sit in no slot (removed or no room): kept, never lost. */
   depot: Record<GeneratorId, number>;
+  /** Generation (Mk) per slot key, only entries above 1. Belongs to the slot, whatever stands in it. */
+  slotMk: Record<string, number>;
   /** Hull, modules and the travelling trader. */
   vessel: VesselState;
   /** Space stations (outposts) at fields and planets, at most one per place. */
@@ -137,7 +139,9 @@ export type TechUnlock =
   /** Drones reach one field further along the belt. */
   | { kind: "droneRange" }
   /** Blueprint of the jump gate at the access point. */
-  | { kind: "gate" };
+  | { kind: "gate" }
+  /** Slots may be upgraded to this generation (Mk II, Mk III). */
+  | { kind: "generation"; mk: number };
 
 export interface TechNode {
   id: string;
@@ -645,6 +649,18 @@ export interface LayoutBalance {
   capPerModule: number;
 }
 
+/** Mk generations of a full slot (R6, C6). */
+export interface GenerationBalance {
+  /** Output factor per generation above Mk I (Mk n = factor^(n-1)). */
+  factor: number;
+  /** Highest generation. */
+  max: number;
+  /** Cost to reach Mk index+2 (index 0 = Mk II). */
+  costs: readonly { metal: number; crystals: number; credits: number }[];
+  /** Share of the cost for a solar panel. */
+  solarShare: number;
+}
+
 export interface GameRules {
   generators: readonly GeneratorDef[];
   fields: readonly FieldDef[];
@@ -675,6 +691,7 @@ export interface GameRules {
   cargo: CargoBalance;
   mass: MassBalance;
   start: StartBalance;
+  generations: GenerationBalance;
 }
 
 /** Ship weight in tonnes. */

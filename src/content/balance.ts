@@ -1,4 +1,4 @@
-import type { Difficulty, DifficultyDef, StorageBalance, LayoutBalance, BayBalance, StationBalance, VesselBalance, CargoBalance, MassBalance, StartBalance, PrestigeBalance } from "../core/types";
+import type { GenerationBalance, Difficulty, DifficultyDef, StorageBalance, LayoutBalance, BayBalance, StationBalance, VesselBalance, CargoBalance, MassBalance, StartBalance, PrestigeBalance } from "../core/types";
 import type { ActivityBalance } from "../core/activity";
 import type { ClaudeBalance } from "../core/claude";
 
@@ -144,4 +144,15 @@ export const storage: StorageBalance = {
   bufferSeconds: 2700,
   // 40 % of the base prices ore 1, metal 5, crystals 60 (crystal price after C7). TODO(balance).
   exportPrice: { ore: 0.4, metal: 2, crystals: 24 },
+};
+
+/** Mk II/III per full slot (M9, roadmap 0.5). TODO(balance): first estimates, tuned with the bot in step 5. */
+export const generations: GenerationBalance = {
+  factor: 2.5,
+  max: 3,
+  costs: [
+    { metal: 30_000, crystals: 100, credits: 50_000 },
+    { metal: 150_000, crystals: 500, credits: 300_000 },
+  ],
+  solarShare: 0.5,
 };

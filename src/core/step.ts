@@ -209,6 +209,7 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     storages: {},
     bays: {},
     depot: {},
+    slotMk: {},
     stations: [],
     trade: { at: null },
     station: newStation(),

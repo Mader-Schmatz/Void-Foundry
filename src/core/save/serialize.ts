@@ -9,8 +9,8 @@ import { newGate } from "../gate";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV26 {
-  version: 26;
+interface SaveV27 {
+  version: 27;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -35,6 +35,7 @@ interface SaveV26 {
   storages: Record<string, FieldStorage>;
   bays: Record<string, Bay>;
   depot: Record<string, number>;
+  slotMk: Record<string, number>;
   vessel: VesselState;
   stations: SpaceStation[];
   trade: { at: string | null };
@@ -43,7 +44,7 @@ interface SaveV26 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV26 = {
+  const save: SaveV27 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -68,6 +69,7 @@ export function serialize(state: GameState, savedAt: number): string {
     storages: state.storages,
     bays: state.bays,
     depot: state.depot,
+    slotMk: state.slotMk,
     vessel: state.vessel,
     stations: state.stations,
     trade: state.trade,
@@ -135,6 +137,7 @@ export function deserialize(json: string): GameState {
     storages: parseStorages(save.storages),
     bays: parseBays(save.bays),
     depot: parseLevels(save.depot ?? {}),
+    slotMk: parseSlotMk(save.slotMk),
     stations: parseStations(save.stations),
     trade: { at: isRecord(save.trade) && typeof save.trade.at === "string" && /^(field|planet|station):/.test(save.trade.at) ? save.trade.at : null },
     station: parseStationState(save.station),
@@ -275,6 +278,16 @@ function parseStation(value: unknown): StorageStation | undefined {
     isRecord(s) && (s.item === "ore" || s.item === "crystals") && typeof s.amount === "number" && s.amount > 0 ? { item: s.item, amount: s.amount } : null,
   );
   return { level: Math.floor(value.level), slots };
+}
+
+/** Generations above Mk I per slot key; anything odd is dropped (that slot is Mk I again). */
+function parseSlotMk(value: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isRecord(value)) return out;
+  for (const [key, mk] of Object.entries(value)) {
+    if (/^(ship|s\d+):(solar|slot):\d+$/.test(key) && typeof mk === "number" && Number.isFinite(mk) && mk >= 2) out[key] = Math.floor(mk);
+  }
+  return out;
 }
 
 function parseBays(value: unknown): Record<string, Bay> {

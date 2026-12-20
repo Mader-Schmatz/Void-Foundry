@@ -3,7 +3,7 @@ import {
   buyModule, defense, dismissTrader, installModule, maxHull, miningBonus, moduleSlots, moduleValue, removeModule, stationOffers,
   type ModuleOffer, type ShipModule,
   bayKeys, bayType, canBuy, depotCount, formatNumber, generatorAvailable, generatorCost, layoutStrength, maxLevel, moveBay, panelEnergy, parseBayKey, slotBonus,
-  slotFromDepot, slotTypeAt, sunFactor, unslot, cargoCap, dockedAtTrade, shipMass, travelFuel, type BaseId, type GameState, type GeneratorDef,
+  slotFromDepot, slotTypeAt, sunFactor, unslot, slotMk, genFactor, generationBlock, generationCost, upgradeGeneration, cargoCap, dockedAtTrade, shipMass, travelFuel, type BaseId, type GameState, type GeneratorDef,
 } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -223,6 +223,7 @@ export function Interior({ state, base }: { state: GameState; base: BaseId }) {
                   <>
                     <text x={cx} y={72} className="slot-level">
                       {bay.level} / {max}
+                      {slotMk(state, key) > 1 && ` · ${t(`mk.${slotMk(state, key)}`)}`}
                     </text>
                     <text x={cx} y={110} className="slot-mark">
                       {look.mark}
@@ -266,6 +267,7 @@ export function Interior({ state, base }: { state: GameState; base: BaseId }) {
                 <button onClick={() => update((s) => slotFromDepot(s, rules, sel.kind, selected))}>{t("interior.fromDepot", { n: depotCount(state, sel.kind) })}</button>
               )}
               <BuyButton def={rules.generators.find((g) => g.id === sel.kind)!} at={selected} state={state} onBuy={buy} />
+              <MkButton at={selected} state={state} />
               <button
                 onClick={() => {
                   update((s) => unslot(s, selected));
@@ -325,6 +327,24 @@ function BuyButton({ def, at, state, onBuy }: { def: GeneratorDef; at: string; s
   );
 }
 
+/** Raises a full slot to the next generation (Mk II, Mk III); explains why not when it cannot. */
+function MkButton({ at, state }: { at: string; state: GameState }) {
+  const cost = generationCost(state, rules, at);
+  const block = generationBlock(state, rules, at);
+  if (!cost || block === "locked" || (block === "notFull" && slotMk(state, at) === 1 && !state.bays[at])) return null;
+  const next = slotMk(state, at) + 1;
+  const price = [
+    cost.metal > 0 && `${formatNumber(cost.metal)} ${t("resource.metal")}`,
+    cost.crystals > 0 && `${formatNumber(cost.crystals)} ${t("resource.crystals")}`,
+    cost.credits > 0 && `${formatNumber(cost.credits)} ${t("resource.credits")}`,
+  ].filter(Boolean).join(" · ");
+  return (
+    <button disabled={block !== "none"} title={block === "none" ? t("mk.help") : t(`mk.block.${block}`)} onClick={() => update((s) => upgradeGeneration(s, rules, at))}>
+      {t("mk.upgrade", { mk: t(`mk.${next}`) })} · {price}
+    </button>
+  );
+}
+
 /** Solar panels on their arms: few places, so each panel grows by levels. */
 export function Solar({ state, base }: { state: GameState; base: BaseId }) {
   const buy = useGame((s) => s.buy);
@@ -337,12 +357,15 @@ export function Solar({ state, base }: { state: GameState; base: BaseId }) {
       <p className="hint">{t("solar.help", { sun: sun.toFixed(2) })}</p>
       {keys.map((key, i) => {
         const bay = state.bays[key];
-        const energy = bay ? panelEnergy(rules, def.energy ?? 0, bay.level) * sun : 0;
+        const energy = bay ? panelEnergy(rules, def.energy ?? 0, bay.level) * genFactor(state, rules, key) * sun : 0;
         return (
           <div key={key} className="generator">
             <div>
               <strong>{t("solar.panel", { n: i + 1 })}</strong>
-              <span className="owned">{bay ? t("interior.level", { level: bay.level, max: maxLevel(rules, key) }) : t("interior.free")}</span>
+              <span className="owned">
+                {bay ? t("interior.level", { level: bay.level, max: maxLevel(rules, key) }) : t("interior.free")}
+                {slotMk(state, key) > 1 && ` · ${t(`mk.${slotMk(state, key)}`)}`}
+              </span>
               {bay && <div className="hint">{t("solar.energy", { value: formatNumber(energy) })}</div>}
             </div>
             {(!bay || bay.level < maxLevel(rules, key)) && generatorAvailable(state, rules, def) && (
@@ -350,6 +373,7 @@ export function Solar({ state, base }: { state: GameState; base: BaseId }) {
                 {bay ? t("solar.upgrade") : t("solar.mount")} · {formatNumber(generatorCost(def, state.generators[def.id] ?? 0))} {t(`resource.${def.cost.resource}`)}
               </button>
             )}
+            <MkButton at={key} state={state} />
           </div>
         );
       })}

@@ -83,6 +83,24 @@ export function placedCount(state: GameState, kind: GeneratorId): number {
   return n;
 }
 
+// ---------- generations (Mk) ----------
+
+/** Generation of a slot (1 = Mk I). It belongs to the slot, not to the units in it. */
+export const slotMk = (state: GameState, key: string): number => state.slotMk[key] ?? 1;
+
+/** Output factor of a slot from its generation: Mk n = factor^(n-1). */
+export function genFactor(state: GameState, rules: GameRules, key: string): number {
+  const mk = slotMk(state, key);
+  return mk <= 1 ? 1 : rules.generations.factor ** (mk - 1);
+}
+
+/** Units of a kind in slots, weighted by their slot's generation (what actually works). */
+export function effectiveCount(state: GameState, rules: GameRules, kind: GeneratorId): number {
+  let n = 0;
+  for (const [key, b] of Object.entries(state.bays)) if (b.kind === kind) n += b.level * genFactor(state, rules, key);
+  return n;
+}
+
 export const depotCount = (state: GameState, kind: GeneratorId): number => state.depot[kind] ?? 0;
 
 /** A slot that takes one more unit of this kind: the kind's slot with room first, else an empty one. */
@@ -167,7 +185,7 @@ export function slotBonus(state: GameState, rules: GameRules, key: string, bay: 
   let b = 0;
   for (const n of slotNeighbours(key)) {
     const other = state.bays[n];
-    if (other && isSupport(other.kind, rules)) b += rules.layout.distributorPerUnit * other.level;
+    if (other && isSupport(other.kind, rules)) b += rules.layout.distributorPerUnit * other.level * genFactor(state, rules, n);
   }
   return Math.min(rules.layout.capPerModule, b);
 }
@@ -182,13 +200,13 @@ export function layoutStrength(state: GameState, rules: GameRules): number {
 /** Extra units of a kind from neighbours: added to the base output, outside all multipliers. */
 export function layoutExtra(state: GameState, rules: GameRules, kind: GeneratorId): number {
   let extra = 0;
-  for (const [key, b] of Object.entries(state.bays)) if (b.kind === kind) extra += b.level * slotBonus(state, rules, key, b);
+  for (const [key, b] of Object.entries(state.bays)) if (b.kind === kind) extra += b.level * genFactor(state, rules, key) * slotBonus(state, rules, key, b);
   return extra * layoutStrength(state, rules);
 }
 
 /** Share of the working output a kind gains from its neighbours (for the UI). */
 export function layoutShare(state: GameState, rules: GameRules, kind: GeneratorId): number {
-  const placed = placedCount(state, kind);
+  const placed = effectiveCount(state, rules, kind);
   return placed > 0 ? layoutExtra(state, rules, kind) / placed : 0;
 }
 
