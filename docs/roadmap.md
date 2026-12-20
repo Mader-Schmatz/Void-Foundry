@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). Nächster Schritt: Plan für M7 (Abschnitt 0.3) von Julian bestätigen lassen, dann M7 umsetzen.
+> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** Nächster Schritt: Plan für M8 (Sprungtor) zeigen.
 > **Wo Julians Antworten dem Rest dieser Datei widersprechen, gelten seine Antworten (Abschnitt 0).**
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.

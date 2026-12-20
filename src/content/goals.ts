@@ -18,6 +18,7 @@ export const goals: readonly GoalDef[] = [
   { id: "heavyDrone", textKey: "goal.heavyDrone", done: { kind: "owned", generator: "heavyDrone", count: 1 } },
   { id: "tradeStation", textKey: "goal.tradeStation", done: { kind: "tradeStation" }, reward: { resource: "credits", amount: 300 } },
   { id: "secondField", textKey: "goal.secondField", done: { kind: "scouted", count: 2 } },
+  { id: "crystals", textKey: "goal.crystals", done: { kind: "resource", resource: "crystals", amount: 25 } },
   { id: "secondStation", textKey: "goal.secondStation", done: { kind: "stations", count: 2 }, reward: { resource: "credits", amount: 1000 } },
   { id: "crystalTrade", textKey: "goal.crystalTrade", done: { kind: "tech", id: "tradeCrystals" } },
   { id: "planetLanding", textKey: "goal.planetLanding", done: { kind: "tech", id: "planetLanding" }, reward: { resource: "credits", amount: 3000 } },

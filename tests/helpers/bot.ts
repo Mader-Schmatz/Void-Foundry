@@ -55,8 +55,11 @@ export function runBot(rules: GameRules, o: BotOptions): BotResult {
     return true;
   };
   const gen = (id: string) => rules.generators.find((g) => g.id === id)!;
-  const home = `field:${first}`;
-  const targets = rules.fields.map((f) => `field:${f.id}`).filter((x) => x !== home);
+  const start = `field:${first}`;
+  let home = start;
+  const targets = rules.fields.map((f) => `field:${f.id}`).filter((x) => x !== start);
+  // The nearest outer field: crystals for the higher research (as the goal bar tells the player).
+  const outer = rules.fields.filter((f) => (f.radial ?? 0) > 0 && !f.danger).sort((a, b) => (a.radial ?? 0) - (b.radial ?? 0))[0]!;
   const end = now + o.minutes * 60_000;
   let stuck = false;
 
@@ -76,6 +79,13 @@ export function runBot(rules: GameRules, o: BotOptions): BotResult {
     if (at === C.ACCESS_LOCATION) {
       apply(C.travel(s, rules, home, now));
       continue;
+    }
+    // Research blocked by crystals only: take the ship's drones to the outer field.
+    const crystalBlocked = !s.tech.probe && rules.tech.some((n) => C.techReachable(s, n) && (n.crystals ?? 0) > 0 && !C.canLaunchProbe(s, rules, n) && C.canLaunchProbe({ ...s, resources: { ...s.resources, crystals: s.resources.crystals.add(1e9) } }, rules, n));
+    if (crystalBlocked && home !== `field:${outer.id}`) {
+      if (!s.fields.scouted.includes(outer.id)) {
+        if (!s.fields.scouting) apply(C.startSurvey(s, outer, now, rules));
+      } else home = `field:${outer.id}`;
     }
     // Deploy idle drone slots where the ship is.
     for (const [k, b] of Object.entries(s.bays)) {

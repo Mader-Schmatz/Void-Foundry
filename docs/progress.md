@@ -103,6 +103,21 @@ Reihenfolge laut Absprache (2026-12-12): Fokus auf die Claude-Integration (M2), 
 - [x] Handelsstation mit nachgeführten Solarflügeln; Radiatoren als getrennte helle Lamellen
 - [x] Umläufe schneller: innerster Planet 2 h, äußerste Bahn 8 h (vorher 6/24 h)
 
+## M7 – Fundament (2026-12-20, Plan in `docs/roadmap.md` 0.3)
+- [x] Kartengeometrie und Flugplanung im Core (`src/core/geometry.ts`, `src/core/travel.ts`), Test-Spieler `tests/helpers/bot.ts`, Fixture v16
+- [x] Sicherer Start (Save v17): Tanken am Access Point, an eigenen Stationen und an der Handelsstation gratis; Aurex-Notration füllt das Erz bis zu Vermessung + Drohnen-Bauplan + erster Drohne auf, solange keine Drohne da ist; 500 Seeds × 3 Schwierigkeiten × Alpha/Beta getestet; kurzer Ankunftstext
+- [x] Treibstoff nach Schiffsgewicht: `ceil(Strecke / 50 × √(Masse / 100))`, Masse im Schiffsfenster sichtbar
+- [x] Felder (Save v18): Vermessung kostet für jedes Feld gleich `20 × 4^(bekannte Felder)` Erz; Ertrag = Basis (1,6, Epsilon 3) × Zufallsfaktor 70–140 % aus Seed und Feld, sichtbar nach der Vermessung; alte Welten behalten ihre Werte (`fields.fixedYield`)
+- [x] Lager und Export (Save v19): Container fassen ~45 min Förderung der Station (ohne Claude-Boost) und wachsen mit; was nirgends Platz hat, geht zu 40 % des Grundpreises in den Export (Erz 0,4 / Kristalle 24 Cr); Drohnen pausieren nie; Offline-Popup zeigt den Export
+- [x] Aufträge (Save v20): Angebote warten 8 h, angenommene laufen nie ab (höchstens 5), Zurückgeben kostet 10 % der Belohnung (mind. 100 Cr)
+- [x] Rechenkerne und Kristalle (Save v21): 1 Kern = 5 s kürzere Sonde, höchstens 50 %; Sondenflüge ab Stufe 5: 2/5/10/20 min; Stufe 6/7/8 kosten zusätzlich 25/80/200 Kristalle; Kristallpreis Börse 60, Handel 50, Aufträge 15 Stück
+- [x] Energieverteiler +5 % je Einheit im Nachbarslot (Deckel +50 %)
+- [x] Zielleiste (Save v22): immer genau ein nächster Schritt (`src/content/goals.ts`), kleine Belohnungen, alte Spielstände zählen erreichte Ziele ohne Belohnung
+- [x] Leistung: gemessen `step` ≈ 0,06 ms je Tick, 8 h offline ≈ 21 ms. 3D-Ansicht zeichnet ohne Fokus 5 fps und nach 10 s ohne Eingabe höchstens 30 fps
+- [x] Ablauftest mit Korridoren (`tests/flow.test.ts`, 3 Seeds, 4 h): erste Drohne < 6 min, Station < 25 min, erster Kristallknoten < 60 min, ganzer Baum nach 2–4 h (Bot: ~3,1–3,3 h), Treibstoff wächst langsamer als die Förderung, Offline in einem Stück = in Minutenschritten
+
+Bekannt aus dem Bot: Credits stapeln sich ab Stunde 2 (über 1 Mio., großteils Export). Ausgaben dafür kommen mit M8/M9 (Sprungtor, Mk II/III).
+
 ## Offene Punkte
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).
