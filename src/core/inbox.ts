@@ -4,7 +4,7 @@ import { earned } from "./prestige";
 import { tradeBuilt } from "./stations";
 import { MODULE_CATEGORIES } from "./vessel";
 import { isHangar, parseBayKey } from "./bays";
-import type { Buff, BuffKind, EventDef, GameRules, GameState, InboxItem, InboxState, ShipModule } from "./types";
+import type { Buff, BuffKind, EventDef, GameRules, GameState, InboxItem, InboxState, Loot, ResourceId, ShipModule } from "./types";
 
 const MINUTE = 60_000;
 
@@ -46,7 +46,8 @@ function spawn(state: GameState, rules: GameRules, at: number, metalPerSecond: n
   const total = pool.reduce((a, e) => a + e.weight, 0);
   const gap = (rules.inbox.minMinutes + rng() * (rules.inbox.maxMinutes - rules.inbox.minMinutes)) * MINUTE;
   let items = ib.items;
-  if (pool.length > 0 && ib.items.length < rules.inbox.maxOpen) {
+  // Expedition results do not count: they are no offers and must never block events.
+  if (pool.length > 0 && ib.items.filter((i) => !i.loot).length < rules.inbox.maxOpen) {
     let r = rng() * total;
     const def = pool.find((e) => (r -= e.weight) < 0) ?? pool[pool.length - 1]!;
     const item: InboxItem = { id: ib.next, event: def.id, arrivedAt: at, expiresAt: at + rules.inbox.offerHours * 3_600_000, amount: amountFor(def, metalPerSecond), seed: hashSeed(rng() * 0xffffffff) };
@@ -100,6 +101,7 @@ export interface EventChoice {
 /** Whether the event can be taken now with this choice. */
 export function canTakeEvent(state: GameState, rules: GameRules, id: number, choice: EventChoice = {}): boolean {
   const item = state.inbox.items.find((i) => i.id === id);
+  if (item?.loot) return true;
   const def = item && eventDef(rules, item);
   if (!item || !def) return false;
   const e = def.effect;
@@ -123,8 +125,9 @@ export function canTakeEvent(state: GameState, rules: GameRules, id: number, cho
 export function takeEvent(state: GameState, rules: GameRules, id: number, choice: EventChoice, nowMs: number): GameState {
   if (!canTakeEvent(state, rules, id, choice)) return state;
   const item = state.inbox.items.find((i) => i.id === id)!;
-  const e = eventDef(rules, item)!.effect;
   let s: GameState = { ...state, inbox: { ...state.inbox, items: state.inbox.items.filter((i) => i.id !== id) } };
+  if (item.loot) return collectLoot(s, item.loot, nowMs);
+  const e = eventDef(rules, item)!.effect;
   const res = s.resources;
   switch (e.kind) {
     case "sellOre": {
@@ -165,9 +168,28 @@ export function takeEvent(state: GameState, rules: GameRules, id: number, choice
   return s;
 }
 
-/** Lets an offer go (free, nothing happens). */
+/** Puts what an expedition brought into the hold (beyond the cargo limit too: nothing is lost). */
+function collectLoot(state: GameState, loot: Loot, nowMs: number): GameState {
+  const resources = { ...state.resources };
+  for (const [k, v] of Object.entries(loot.resources) as [ResourceId, number][]) resources[k] = resources[k].add(v);
+  let nextId = state.vessel.nextId;
+  const cargo = [...state.vessel.cargo, ...loot.modules.map((m) => ({ id: nextId++, category: m.category, rarity: m.rarity }))];
+  const buffs = loot.buff ? [...state.inbox.buffs, { kind: loot.buff.kind, factor: loot.buff.factor, leftMs: loot.buff.minutes * MINUTE }] : state.inbox.buffs;
+  let s: GameState = {
+    ...state,
+    resources,
+    vessel: { ...state.vessel, cargo, nextId },
+    inbox: { ...state.inbox, buffs, probeDiscount: Math.min(0.5, state.inbox.probeDiscount + loot.probeDiscount) },
+    meta: loot.stardust > 0 ? { ...state.meta, stardust: state.meta.stardust + loot.stardust, stardustTotal: state.meta.stardustTotal + loot.stardust } : state.meta,
+  };
+  if (loot.resources.credits) s = earned(s, loot.resources.credits);
+  if (loot.story) s = addStory(s, loot.story, nowMs);
+  return s;
+}
+
+/** Lets an offer go (free, nothing happens). Expedition results cannot be thrown away. */
 export function dismissEvent(state: GameState, id: number): GameState {
-  if (!state.inbox.items.some((i) => i.id === id)) return state;
+  if (!state.inbox.items.some((i) => i.id === id && !i.loot)) return state;
   return { ...state, inbox: { ...state.inbox, items: state.inbox.items.filter((i) => i.id !== id) } };
 }
 

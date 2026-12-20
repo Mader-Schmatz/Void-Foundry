@@ -9,7 +9,7 @@ export function JumpDialog({ state, onClose }: { state: GameState; onClose: () =
   const targets = jumpTargets(state, rules);
   const [pick, setPick] = useState<JumpTarget>(targets[0]!);
   const [difficulty, setDifficulty] = useState<Difficulty>(state.difficulty);
-  const underway = [state.tech.probe && t("jump.underway.probe"), state.fields.scouting && t("jump.underway.survey"), state.ship.travel && t("jump.underway.flight")].filter(Boolean);
+  const underway = [state.tech.probe && t("jump.underway.probe"), state.fields.scouting && t("jump.underway.survey"), state.ship.travel && t("jump.underway.flight"), state.expedition.mission && t("jump.underway.expedition"), state.inbox.items.some((i) => i.loot) && t("jump.underway.loot")].filter(Boolean);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();

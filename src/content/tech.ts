@@ -34,6 +34,7 @@ const nodes: readonly TechNode[] = [
   { id: "mk2", nameKey: "tech.mk2.name", descKey: "tech.mk2", tier: 6, row: 4, prerequisites: ["heavyDrone", "smelterPatent"], cost: { resource: "credits", amount: 5000 }, unlocks: { kind: "generation", mk: 2 } },
   { id: "mk3", nameKey: "tech.mk3.name", descKey: "tech.mk3", tier: 8, row: 4, prerequisites: ["mk2", "stationBuild2"], cost: { resource: "credits", amount: 40000 }, unlocks: { kind: "generation", mk: 3 } },
   { id: "aurexAutomation", nameKey: "upgrade.aurexAutomation", descKey: "tech.aurexAutomation", tier: 7, row: 3, prerequisites: ["storageComplex"], cost: { resource: "credits", amount: 5000 }, unlocks: { kind: "upgrade", id: "aurexAutomation" } },
+  { id: "expeditionShip", nameKey: "tech.expeditionShip.name", descKey: "tech.expeditionShip", tier: 7, row: 6, prerequisites: ["stationBuild1"], cost: { resource: "credits", amount: 10000 }, unlocks: { kind: "expedition" } },
   { id: "stationExpansion", nameKey: "structure.stationExpansion", descKey: "tech.stationExpansion", tier: 8, row: 6, prerequisites: ["stationBuild2"], cost: { resource: "credits", amount: 20000 }, unlocks: { kind: "structure", id: "stationExpansion" } },
   // The jump gate: after stations II and planet landing, not the whole tree, so it fits 2-4 h (M8 plan).
   { id: "jumpGate", nameKey: "tech.jumpGate.name", descKey: "tech.jumpGate", tier: 9, row: 2, prerequisites: ["stationBuild2", "planetLanding"], cost: { resource: "credits", amount: 50000 }, unlocks: { kind: "gate" } },

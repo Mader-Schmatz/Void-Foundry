@@ -58,6 +58,8 @@ export interface GameState {
   slotMk: Record<string, number>;
   /** Event inbox (M10): offers, running boni and what events gave for this system. */
   inbox: InboxState;
+  /** The expedition ship (M10): built or not, its own modules, the running mission. */
+  expedition: ExpeditionState;
   /** Hull, modules and the travelling trader. */
   vessel: VesselState;
   /** Space stations (outposts) at fields and planets, at most one per place. */
@@ -142,6 +144,8 @@ export type TechUnlock =
   | { kind: "droneRange" }
   /** Blueprint of the jump gate at the access point. */
   | { kind: "gate" }
+  /** The expedition ship may be built. */
+  | { kind: "expedition" }
   /** Slots may be upgraded to this generation (Mk II, Mk III). */
   | { kind: "generation"; mk: number };
 
@@ -715,6 +719,57 @@ export interface InboxItem {
   amount: number;
   /** Seed for anything random when it is taken (module category). */
   seed: number;
+  /** An expedition result: what it brought. Results never expire and cannot be thrown away. */
+  loot?: Loot;
+}
+
+/** What a finished expedition brought, fixed when it lands. */
+export interface Loot {
+  mission: string;
+  resources: Partial<Record<ResourceId, number>>;
+  modules: { category: ModuleCategory; rarity: Rarity }[];
+  stardust: number;
+  probeDiscount: number;
+  buff: { kind: BuffKind; factor: number; minutes: number } | null;
+  story: string | null;
+}
+
+export type MissionReward =
+  /** Minutes of the current output (fixed at launch); credits are valued as metal x 5. */
+  | { kind: "output"; resource: "ore" | "metal" | "crystals" | "credits"; minutes: number; min: number; chance?: number }
+  | { kind: "module"; rarity: Rarity; chance?: number }
+  | { kind: "cores"; amount: number }
+  | { kind: "probeDiscount"; share: number }
+  | { kind: "buff"; buff: BuffKind; factor: number; minutes: number }
+  | { kind: "story"; entry: string }
+  | { kind: "stardust"; min: number; max: number };
+
+export interface MissionDef {
+  id: string;
+  nameKey: string;
+  descKey: string;
+  minutes: number;
+  needs: { hull?: number; defense?: number; gate?: number };
+  rewards: readonly MissionReward[];
+}
+
+export interface ExpeditionState {
+  built: boolean;
+  /** Installed in the expedition ship; they survive a jump like the main ship's. */
+  modules: ShipModule[];
+  mission: { id: string; startAt: number; endAt: number; seed: number; output: Record<"ore" | "metal" | "crystals" | "credits", number> } | null;
+  /** Counter for seeds. */
+  next: number;
+}
+
+export interface ExpeditionBalance {
+  cost: { metal: number; credits: number };
+  hullBase: number;
+  defenseBase: number;
+  moduleSlots: number;
+  /** Both values at least this times the need: amounts x bonus and every chance once more. */
+  wellEquipped: number;
+  bonus: number;
 }
 
 export interface InboxState {
@@ -783,6 +838,8 @@ export interface GameRules {
   generations: GenerationBalance;
   events: readonly EventDef[];
   inbox: InboxBalance;
+  missions: readonly MissionDef[];
+  expedition: ExpeditionBalance;
 }
 
 /** Ship weight in tonnes. */

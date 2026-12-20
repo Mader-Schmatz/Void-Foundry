@@ -1,17 +1,18 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type GoalState, type MetaState, type SystemRecord, type GateState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract, type InboxState, type InboxItem, type Buff } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type GoalState, type MetaState, type SystemRecord, type GateState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract, type InboxState, type InboxItem, type Buff, type ExpeditionState, type Loot } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 import { parseSettings } from "../settings";
 import { newStation } from "../stations";
 import { newMeta } from "../prestige";
 import { newGate } from "../gate";
 import { newInbox } from "../inbox";
+import { newExpedition } from "../expedition";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV29 {
-  version: 29;
+interface SaveV30 {
+  version: 30;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -38,6 +39,7 @@ interface SaveV29 {
   depot: Record<string, number>;
   slotMk: Record<string, number>;
   inbox: InboxState;
+  expedition: ExpeditionState;
   vessel: VesselState;
   stations: SpaceStation[];
   trade: { at: string | null };
@@ -46,7 +48,7 @@ interface SaveV29 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV29 = {
+  const save: SaveV30 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -73,6 +75,7 @@ export function serialize(state: GameState, savedAt: number): string {
     depot: state.depot,
     slotMk: state.slotMk,
     inbox: state.inbox,
+    expedition: state.expedition,
     vessel: state.vessel,
     stations: state.stations,
     trade: state.trade,
@@ -142,6 +145,7 @@ export function deserialize(json: string): GameState {
     depot: parseLevels(save.depot ?? {}),
     slotMk: parseSlotMk(save.slotMk),
     inbox: parseInbox(save.inbox, typeof save.lastTickAt === "number" ? save.lastTickAt : 0),
+    expedition: parseExpedition(save.expedition),
     stations: parseStations(save.stations),
     trade: { at: isRecord(save.trade) && typeof save.trade.at === "string" && /^(field|planet|station):/.test(save.trade.at) ? save.trade.at : null },
     station: parseStationState(save.station),
@@ -293,7 +297,7 @@ function parseInbox(value: unknown, nowMs: number): InboxState {
   const items: InboxItem[] = Array.isArray(value.items)
     ? value.items.flatMap((i): InboxItem[] =>
         isRecord(i) && typeof i.event === "string" && typeof i.id === "number"
-          ? [{ id: i.id, event: i.event, arrivedAt: finite(i.arrivedAt), expiresAt: typeof i.expiresAt === "number" ? i.expiresAt : null, amount: finite(i.amount), seed: finite(i.seed) }]
+          ? [{ id: i.id, event: i.event, arrivedAt: finite(i.arrivedAt), expiresAt: typeof i.expiresAt === "number" ? i.expiresAt : null, amount: finite(i.amount), seed: finite(i.seed), ...(isRecord(i.loot) ? { loot: parseLoot(i.loot) } : {}) }]
           : [],
       )
     : [];
@@ -307,6 +311,44 @@ function parseInbox(value: unknown, nowMs: number): InboxState {
   const slotBonus: Record<string, number> = {};
   if (isRecord(value.slotBonus)) for (const [k, v] of Object.entries(value.slotBonus)) if (typeof v === "number" && v > 0) slotBonus[k] = v;
   return { items, buffs, slotBonus, next: Math.max(1, Math.floor(finite(value.next, 1))), nextAt: finite(value.nextAt, fresh.nextAt), feeBonus: Math.max(0, finite(value.feeBonus)), probeDiscount: Math.min(0.5, Math.max(0, finite(value.probeDiscount))) };
+}
+
+function parseModules(value: unknown): ShipModule[] {
+  return Array.isArray(value)
+    ? value.flatMap((m): ShipModule[] =>
+        isRecord(m) && typeof m.id === "number" && MODULE_CATEGORIES.includes(m.category as ShipModule["category"]) && RARITIES.includes(m.rarity as ShipModule["rarity"])
+          ? [{ id: m.id, category: m.category as ShipModule["category"], rarity: m.rarity as ShipModule["rarity"] }]
+          : [],
+      )
+    : [];
+}
+
+/** A result is kept even if parts of it are odd: unknown parts count as nothing. */
+function parseLoot(v: Record<string, unknown>): Loot {
+  const resources: Loot["resources"] = {};
+  if (isRecord(v.resources)) for (const id of RESOURCE_IDS) if (typeof v.resources[id] === "number") resources[id] = v.resources[id] as number;
+  const b = v.buff;
+  return {
+    mission: typeof v.mission === "string" ? v.mission : "",
+    resources,
+    modules: parseModules(Array.isArray(v.modules) ? v.modules.map((m, i) => (isRecord(m) ? { ...m, id: i } : m)) : []).map(({ category, rarity }) => ({ category, rarity })),
+    stardust: Math.max(0, finite(v.stardust)),
+    probeDiscount: Math.max(0, finite(v.probeDiscount)),
+    buff: isRecord(b) && (b.kind === "solar" || b.kind === "field") ? { kind: b.kind, factor: finite(b.factor, 1), minutes: finite(b.minutes) } : null,
+    story: typeof v.story === "string" ? v.story : null,
+  };
+}
+
+function parseExpedition(value: unknown): ExpeditionState {
+  const fresh = newExpedition();
+  if (!isRecord(value)) return fresh;
+  const m = value.mission;
+  const out = isRecord(m) && isRecord(m.output) ? m.output : {};
+  const mission =
+    isRecord(m) && typeof m.id === "string"
+      ? { id: m.id, startAt: finite(m.startAt), endAt: finite(m.endAt), seed: finite(m.seed), output: { ore: finite(out.ore), metal: finite(out.metal), crystals: finite(out.crystals), credits: finite(out.credits) } }
+      : null;
+  return { built: value.built === true, modules: parseModules(value.modules), mission, next: Math.max(1, Math.floor(finite(value.next, 1))) };
 }
 
 /** Generations above Mk I per slot key; anything odd is dropped (that slot is Mk I again). */

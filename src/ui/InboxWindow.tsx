@@ -51,7 +51,30 @@ export function InboxWindow({ state, onClose }: { state: GameState; onClose: () 
   );
 }
 
+function Loot({ item }: { item: InboxItem }) {
+  const loot = item.loot!;
+  const mission = rules.missions.find((m) => m.id === loot.mission);
+  const what = [
+    ...Object.entries(loot.resources).map(([k, v]) => `${formatNumber(v)} ${t(`resource.${k}`)}`),
+    ...loot.modules.map((m) => `${t(`module.${m.category}`)} (${t(`rarity.${m.rarity}`)})`),
+    loot.stardust > 0 && `${loot.stardust} ${t("stardust.name")}`,
+    loot.probeDiscount > 0 && t("loot.probe", { value: Math.round(loot.probeDiscount * 100) }),
+    loot.buff && t(`inbox.buff.${loot.buff.kind}`, { factor: loot.buff.factor, place: "" }),
+    loot.story && t("loot.story"),
+  ].filter(Boolean).join(", ");
+  return (
+    <div className="settings-row inbox-entry">
+      <div>
+        <strong>{mission ? t(mission.nameKey) : t("expedition.title")}</strong>
+        <div className="hint">{t("inbox.loot", { what })}</div>
+      </div>
+      <button onClick={() => update((s) => takeEvent(s, rules, item.id, {}, s.lastTickAt))}>{t("inbox.take.loot")}</button>
+    </div>
+  );
+}
+
 function Entry({ item, state }: { item: InboxItem; state: GameState }) {
+  if (item.loot) return <Loot item={item} />;
   const def = eventDef(rules, item);
   if (!def) return null;
   const e = def.effect;

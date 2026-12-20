@@ -14,6 +14,7 @@ import { updateGoals } from "./goals";
 import { newMeta } from "./prestige";
 import { newGate } from "./gate";
 import { newInbox, stepInbox } from "./inbox";
+import { newExpedition, stepExpedition } from "./expedition";
 import type { BaseId, Difficulty, GameRules, GameState, GeneratorDef, SpaceStation } from "./types";
 
 
@@ -119,7 +120,7 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
     },
     fields,
   };
-  const served = stepInbox(stepTrader(stepHull(refreshContracts(applyServices(next, rules, seconds), rules, end), rules, seconds), rules, end), rules, end, dt, r.metal);
+  const served = stepExpedition(stepInbox(stepTrader(stepHull(refreshContracts(applyServices(next, rules, seconds), rules, end), rules, seconds), rules, end), rules, end, dt, r.metal), rules, end);
   const arrived = finishTravel(finishProbe(served, rules, end), end);
   // Arriving at a station: its containers are collected into the hold.
   const collected = arrived.ship.at !== served.ship.at ? collectOnArrival(arrived, rules) : arrived;
@@ -214,6 +215,7 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     depot: {},
     slotMk: {},
     inbox: newInbox(nowMs),
+    expedition: newExpedition(),
     stations: [],
     trade: { at: null },
     station: newStation(),

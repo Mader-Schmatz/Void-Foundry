@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { claudeBoost, currentGoal, formatNumber, generateSystem, rates, unreadCount, type GameState } from "../core";
+import { claudeBoost, expeditionUnlocked, currentGoal, formatNumber, generateSystem, rates, unreadCount, type GameState } from "../core";
 import { rules } from "../content/rules";
 import { GatePanel } from "./GatePanel";
 import { StardustWindow } from "./StardustWindow";
 import { InboxWindow } from "./InboxWindow";
+import { ExpeditionWindow } from "./ExpeditionWindow";
 import { formatDuration, t } from "../content/i18n";
 import { BuildPanel } from "./BuildPanel";
 import { CloseView } from "./close/CloseView";
@@ -36,6 +37,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [stardustOpen, setStardustOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
+  const [expeditionOpen, setExpeditionOpen] = useState(false);
 
   useEffect(() => {
     void startApp();
@@ -118,6 +120,7 @@ export function App() {
               {state.inbox.items.length > 0 ? t("inbox.buttonCount", { count: state.inbox.items.length }) : t("inbox.button")}
             </button>
           )}
+          {expeditionUnlocked(state, rules) && <button onClick={() => setExpeditionOpen(true)}>{t("expedition.button")}</button>}
           <button onClick={() => toggle("log")} aria-pressed={panel === "log"} className={unread > 0 ? "has-unread" : ""}>
             {unread > 0 ? t("menu.logUnread", { count: unread }) : t("menu.log")}
           </button>
@@ -149,6 +152,7 @@ export function App() {
       <ShipWindow state={state} />
       <StoryPopup state={state} system={system} />
       {settingsOpen && <SettingsModal state={state} onClose={() => setSettingsOpen(false)} />}
+      {expeditionOpen && <ExpeditionWindow state={state} onClose={() => setExpeditionOpen(false)} />}
       {inboxOpen && <InboxWindow state={state} onClose={() => setInboxOpen(false)} />}
       {stardustOpen && <StardustWindow state={state} onClose={() => setStardustOpen(false)} />}
 

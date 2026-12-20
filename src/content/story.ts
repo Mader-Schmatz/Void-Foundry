@@ -28,6 +28,9 @@ export const story: readonly StoryEntry[] = [
   { id: "fragment3", from: "ship", titleKey: "story.fragment3.title", bodyKey: "story.fragment3.body", trigger: { kind: "jumps", count: 3 } },
   { id: "fragment4", from: "ship", titleKey: "story.fragment4.title", bodyKey: "story.fragment4.body", trigger: { kind: "jumps", count: 4 } },
   { id: "fragment5", from: "ship", titleKey: "story.fragment5.title", bodyKey: "story.fragment5.body", trigger: { kind: "jumps", count: 5 } },
+  { id: "wreck", from: "ship", titleKey: "story.wreck.title", bodyKey: "story.wreck.body", trigger: { kind: "manual" } },
+  { id: "relay", from: "ship", titleKey: "story.relay.title", bodyKey: "story.relay.body", trigger: { kind: "manual" } },
+  { id: "signal", from: "ship", titleKey: "story.signal.title", bodyKey: "story.signal.body", trigger: { kind: "manual" } },
   { id: "radioEcho", from: "ship", titleKey: "story.radioEcho.title", bodyKey: "story.radioEcho.body", trigger: { kind: "manual" } },
   { id: "helionOffer", from: "helion", titleKey: "story.helionOffer.title", bodyKey: "story.helionOffer.body", trigger: { kind: "visits", count: 200 } },
 ];

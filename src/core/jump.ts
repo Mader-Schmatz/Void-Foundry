@@ -39,7 +39,9 @@ export const jumpStardust = (state: GameState, rules: GameRules): number => star
 export function jump(state: GameState, rules: GameRules, target: JumpTarget, difficulty: Difficulty, nowMs: number): GameState {
   if (!gateComplete(state, rules) || !rules.systems.some((m) => m.id === target.modifier)) return state;
   const value = runValue(state, rules);
-  const stardust = stardustFor(value, rules);
+  // Stardust from uncollected expedition results comes along; the rest of a result belongs to this system.
+  const pending = state.inbox.items.reduce((a, i) => a + (i.loot?.stardust ?? 0), 0);
+  const stardust = stardustFor(value, rules) + pending;
   const fresh = newGame(nowMs, rules.difficulty[difficulty].startingOre + shopEffect(state, rules, "startOre"), target.seed, null, difficulty);
   const meta = {
     ...state.meta,
@@ -56,6 +58,8 @@ export function jump(state: GameState, rules: GameRules, target: JumpTarget, dif
     settings: state.settings,
     story: state.story,
     vessel: { ...fresh.vessel, modules: state.vessel.modules },
+    // The expedition ship is rebuilt in the new system; its modules wait for it. A running mission ends here.
+    expedition: { ...fresh.expedition, modules: state.expedition.modules },
     meta,
   }, rules);
 }

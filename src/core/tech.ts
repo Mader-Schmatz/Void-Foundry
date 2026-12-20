@@ -142,6 +142,8 @@ function owns(state: GameState, u: TechUnlock): boolean {
       return false;
     case "gate":
       return state.gate.segment > 0 || state.gate.delivered.metal + state.gate.delivered.crystals + state.gate.delivered.credits > 0;
+    case "expedition":
+      return state.expedition.built;
     case "generation":
       return Object.values(state.slotMk).some((mk) => mk >= u.mk);
   }
