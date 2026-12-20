@@ -3,7 +3,7 @@ import {
   buyModule, defense, dismissTrader, installModule, maxHull, miningBonus, moduleSlots, moduleValue, removeModule, stationOffers,
   type ModuleOffer, type ShipModule,
   bayKeys, bayType, canBuy, depotCount, formatNumber, generatorAvailable, generatorCost, layoutStrength, maxLevel, moveBay, panelEnergy, parseBayKey, slotBonus,
-  slotFromDepot, slotTypeAt, sunFactor, unslot, cargoCap, dockedAtTrade, type BaseId, type GameState, type GeneratorDef,
+  slotFromDepot, slotTypeAt, sunFactor, unslot, cargoCap, dockedAtTrade, shipMass, travelFuel, type BaseId, type GameState, type GeneratorDef,
 } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -122,6 +122,17 @@ function Overview({ state }: { state: GameState }) {
         </div>
       </div>
       <p className="hint">{t("ship.sunHelp")}</p>
+      <div className="ship-stats">
+        <div>
+          <span className="hint">{t("ship.stat.mass")}</span>
+          <strong>{t("ship.mass.value", { value: formatNumber(shipMass(state, rules)) })}</strong>
+        </div>
+        <div>
+          <span className="hint">{t("ship.stat.fuel")}</span>
+          <strong>{t("ship.fuel.value", { value: formatNumber(travelFuel(state, rules, 1000)) })}</strong>
+        </div>
+      </div>
+      <p className="hint">{t("ship.massHelp")}</p>
       <h3>{t("cargo.title")}</h3>
       <div className="ship-stats">
         {(["ore", "metal", "crystals"] as const).map((r) => {

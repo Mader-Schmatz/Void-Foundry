@@ -3,6 +3,7 @@ import type { StoryEntry } from "../core/types";
 /** The logbook. Texts are in i18n (story.<id>.title / .body). Entries never expire and never demand anything. */
 export const story: readonly StoryEntry[] = [
   { id: "arrival", from: "aurex", titleKey: "story.arrival.title", bodyKey: "story.arrival.body", trigger: { kind: "start" } },
+  { id: "aid", from: "aurex", titleKey: "story.aid.title", bodyKey: "story.aid.body", trigger: { kind: "aid" } },
   { id: "firstDrone", from: "ship", titleKey: "story.firstDrone.title", bodyKey: "story.firstDrone.body", trigger: { kind: "owned", generator: "miningDrone", count: 1 } },
   { id: "quota", from: "aurex", titleKey: "story.quota.title", bodyKey: "story.quota.body", trigger: { kind: "produced", resource: "ore", amount: 500 } },
   { id: "helion", from: "helion", titleKey: "story.helion.title", bodyKey: "story.helion.body", trigger: { kind: "owned", generator: "miningDrone", count: 8 } },

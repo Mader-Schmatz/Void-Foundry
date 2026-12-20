@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 type RawSave = Record<string, unknown>;
 
@@ -88,6 +88,8 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
       trade: { at: trade },
     };
   },
+  // v17: safe start (Aurex start aid counter).
+  16: (save) => ({ ...save, stats: { ...(typeof save.stats === "object" && save.stats ? save.stats : {}), aid: 0 } }),
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

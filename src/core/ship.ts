@@ -39,18 +39,31 @@ export function canTravel(state: GameState, to: ShipLocation, rules?: GameRules)
   return true;
 }
 
-/** Ore a flight over this distance burns; grows with every researched node. */
+/** Weight of the ship in tonnes: hull, units in its slots, extensions and installed modules. */
+export function shipMass(state: GameState, rules: GameRules): number {
+  const m = rules.mass;
+  let t = m.hull;
+  for (const [key, bay] of Object.entries(state.bays)) if (key.startsWith("ship:")) t += (m.perUnit[bay.kind] ?? 0) * bay.level;
+  for (const [id, per] of Object.entries(m.perStructureLevel)) t += per * (state.structures[id] ?? 0);
+  return t + m.perModule * state.vessel.modules.length;
+}
+
+/** Ore a flight over this distance burns: more for a heavier ship, by the square root of its weight. */
 export function travelFuel(state: GameState, rules: GameRules, distance: number): number {
   const f = rules.storage.fuel;
-  return Math.ceil((distance / f.distancePerOre) * (1 + f.perTech * state.tech.unlocked.length));
+  return Math.ceil((Math.max(0, distance) / f.distancePerOre) * Math.sqrt(shipMass(state, rules) / rules.mass.reference));
+}
+
+/** Places where the ship refuels for free: the Aurex access point, own space stations, the trade station. */
+export function freeFuelAt(state: GameState, at: ShipLocation | null): boolean {
+  return !!at && (at === ACCESS_LOCATION || state.stations.some((s) => s.at === at) || state.trade.at === at);
 }
 
 /** Fuel and time of a flight: with too little ore in the hold the emergency drive is free but slower. */
 export function flightPlan(state: GameState, rules: GameRules, distance: number): { fuel: number; durationMs: number; emergency: boolean } {
-  // At an own space station or the trade station the ship refuels for free.
+  // Free at the access point, own space stations and the trade station.
   const at = state.ship.travel ? null : state.ship.at;
-  const own = !!at && (state.stations.some((s) => s.at === at) || state.trade.at === at);
-  const fuel = own ? 0 : travelFuel(state, rules, distance);
+  const fuel = freeFuelAt(state, at) ? 0 : travelFuel(state, rules, distance);
   const durationMs = travelMs(rules, distance);
   if (state.resources.ore.gte(fuel)) return { fuel, durationMs, emergency: false };
   return { fuel: 0, durationMs: durationMs * rules.storage.fuel.emergencySlowdown, emergency: true };

@@ -14,6 +14,8 @@ export interface GameState {
   stats: {
     producedOre: Decimal;
     producedMetal: Decimal;
+    /** How often Aurex's start aid topped up the ore. */
+    aid: number;
   };
   claude: ClaudeState;
   settings: Settings;
@@ -87,8 +89,8 @@ export interface StorageBalance {
   kinds: Record<StorageKind, StorageDef>;
   /** Map units per second. */
   shipSpeed: number;
-  /** Ore burnt per flight: distance / distancePerOre, times (1 + perTech * researched nodes). */
-  fuel: { distancePerOre: number; perTech: number; emergencySlowdown: number };
+  /** Ore burnt per flight: distance / distancePerOre, times sqrt(ship mass / mass.reference). */
+  fuel: { distancePerOre: number; emergencySlowdown: number };
   minTravelSeconds: number;
 }
 
@@ -288,7 +290,9 @@ export type StoryTrigger =
   | { kind: "outposts"; count: number }
   /** Visitor ships that docked at the trade station. */
   | { kind: "visits"; count: number }
-  | { kind: "stations"; count: number };
+  | { kind: "stations"; count: number }
+  /** Aurex's start aid arrived. */
+  | { kind: "aid" };
 
 export interface StoryEntry {
   id: string;
@@ -473,4 +477,22 @@ export interface GameRules {
   station: StationBalance;
   vessel: VesselBalance;
   cargo: CargoBalance;
+  mass: MassBalance;
+  start: StartBalance;
+}
+
+/** Ship weight in tonnes. */
+export interface MassBalance {
+  hull: number;
+  /** Per unit in a ship slot (drones, refineries, distributors, solar panels). */
+  perUnit: Record<GeneratorId, number>;
+  perStructureLevel: Record<string, number>;
+  perModule: number;
+  /** Mass at which a flight costs exactly distance / distancePerOre. */
+  reference: number;
+}
+
+export interface StartBalance {
+  /** Aurex tops up the ore for scouting, the drone blueprint and the first drone while no drone is owned. */
+  aid: boolean;
 }

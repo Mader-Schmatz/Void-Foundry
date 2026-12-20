@@ -1,4 +1,4 @@
-import type { Difficulty, DifficultyDef, StorageBalance, LayoutBalance, BayBalance, StationBalance, VesselBalance, CargoBalance } from "../core/types";
+import type { Difficulty, DifficultyDef, StorageBalance, LayoutBalance, BayBalance, StationBalance, VesselBalance, CargoBalance, MassBalance, StartBalance } from "../core/types";
 import type { ActivityBalance } from "../core/activity";
 import type { ClaudeBalance } from "../core/claude";
 
@@ -67,6 +67,21 @@ export const bays: BayBalance = {
   planets: { rocky: { ore: 1.2, crystals: 0 }, lava: { ore: 2, crystals: 0 }, ice: { ore: 0.3, crystals: 0.006 } },
 };
 
+/**
+ * Ship weight in tonnes (Julian, 2026-12-19): hull plus what is built in. Heavier ships burn more fuel, but by the
+ * square root, so fuel grows slower than income. TODO(balance).
+ */
+export const mass: MassBalance = {
+  hull: 100,
+  perUnit: { miningDrone: 1, heavyDrone: 3, refinery: 6, powerNode: 2, solarArray: 2 },
+  perStructureLevel: { solarRing: 10, segment: 25, cargoHold: 5 },
+  perModule: 3,
+  reference: 100,
+};
+
+/** Safe start (Julian, 2026-12-19): Aurex tops up ore while the player has no drone at all. */
+export const start: StartBalance = { aid: true };
+
 /** Ship configuration: hull, defence, modules, traders (Julian approved 2026-12-13, "erstmal testen"). TODO(balance). */
 export const vessel: VesselBalance = {
   hullBase: 500,
@@ -113,6 +128,7 @@ export const storage: StorageBalance = {
   },
   shipSpeed: 45,
   // Flights cost ore as fuel, more the further the game has come. Without enough ore the ship flies on its emergency drive (slower, free).
-  fuel: { distancePerOre: 50, perTech: 0.3, emergencySlowdown: 3 },
+  // Fuel grows with the ship's weight, not with research (Julian, 2026-12-19): ceil(distance / 50 x sqrt(mass / 100)).
+  fuel: { distancePerOre: 50, emergencySlowdown: 3 },
   minTravelSeconds: 3,
 };

@@ -164,13 +164,17 @@ describe("start at the access point", () => {
 });
 
 describe("fuel", () => {
-  it("a flight burns ore once at departure, more after more research; nothing after arrival", async () => {
-    const { flightPlan, travelFuel } = await import("../src/core");
-    const s = { ...game(), resources: { ...game().resources, ore: D(1000) } };
+  it("a flight burns ore once at departure, more for a heavier ship (not for research); nothing after arrival", async () => {
+    const { flightPlan, travelFuel, shipMass } = await import("../src/core");
+    const s = { ...game(), generators: {}, bays: {}, resources: { ...game().resources, ore: D(1000) } };
     const early = travelFuel(s, rules, 500);
-    const later = travelFuel({ ...s, tech: { unlocked: ["a", "b", "c", "d"], probe: null } }, rules, 500);
-    expect(early).toBeGreaterThan(0);
-    expect(later).toBeGreaterThan(early);
+    expect(shipMass(s, rules)).toBe(rules.mass.hull);
+    expect(early).toBe(Math.ceil(500 / rules.storage.fuel.distancePerOre));
+    expect(travelFuel({ ...s, tech: { unlocked: ["a", "b", "c", "d"], probe: null } }, rules, 500)).toBe(early);
+    const heavy = { ...s, structures: { segment: 3, cargoHold: 10 }, bays: { "ship:slot:0": { kind: "refinery", level: 10, target: null } } };
+    // 100 + 75 + 50 + 60 = 285 t: sqrt(2.85) = 1.69 times the fuel.
+    expect(shipMass(heavy, rules)).toBe(285);
+    expect(travelFuel(heavy, rules, 500)).toBe(Math.ceil(10 * Math.sqrt(2.85)));
     const plan = flightPlan(s, rules, 500);
     const flying = startTravel(s, "field:beta", plan.durationMs, 0, plan.fuel);
     expect(flying.resources.ore.toNumber()).toBe(1000 - early);

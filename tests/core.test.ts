@@ -73,7 +73,8 @@ describe("energy and refineries", () => {
 
   it("never use more ore than there is", () => {
     const s = withGens({ solarArray: 5, refinery: 5 }, 30);
-    const next = step(s, 100_000, rules);
+    // Without drones Aurex's start aid would top up the ore; switched off to test the refineries alone.
+    const next = step(s, 100_000, { ...rules, start: { aid: false } });
     expect(next.resources.ore.toNumber()).toBe(0);
     expect(next.resources.metal.toNumber()).toBeCloseTo(10);
   });

@@ -20,6 +20,8 @@ function triggered(state: GameState, t: StoryTrigger): boolean {
       return state.station.visits >= t.count;
     case "stations":
       return state.stations.length >= t.count;
+    case "aid":
+      return state.stats.aid > 0;
   }
 }
 

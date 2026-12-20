@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
+import { SAVE_VERSION,
   D, buyGenerator, canBuy, energyBalance, layoutExtra, migrate, moveBay, newGame, panelEnergy, rates, slotFromDepot, sunFactor, syncBays, targetYield, unslot,
   type GameState,
 } from "../src/core";
@@ -63,7 +63,7 @@ describe("ship interior", () => {
   it("older saves: platform modules and hangars move into the interior, the rest into the depot", () => {
     const old = { version: 13, bays: { "ship:hangar:0": { kind: "miningDrone", level: 3, target: "field:alpha", stay: false }, "ship:solar:0": { kind: "solarArray", level: 2 } }, platform: { modules: { "0,0": { kind: "refinery", level: 25 } } } };
     const m = migrate(old);
-    expect(m.version).toBe(16);
+    expect(m.version).toBe(SAVE_VERSION);
     expect(m.platform).toBeUndefined();
     expect(Object.keys(m.bays as object)).toEqual(["ship:slot:0", "ship:solar:0"]);
     let s: GameState = { ...rich(), generators: { miningDrone: 3, solarArray: 2, refinery: 25, powerNode: 30 }, bays: m.bays as GameState["bays"], depot: {} };

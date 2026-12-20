@@ -108,7 +108,7 @@ describe("after the probe", () => {
   it("licences need their blueprint before they can be bought", async () => {
     const { canBuyUpgrade } = await import("../src/core");
     const u = rules.upgrades[0]!;
-    const s = { ...rich(), structures: { nexus: 5 }, stats: { producedOre: D(1e12), producedMetal: D(1e12) }, generators: { miningDrone: 100, heavyDrone: 100, refinery: 100 } };
+    const s = { ...rich(), structures: { nexus: 5 }, stats: { producedOre: D(1e12), producedMetal: D(1e12), aid: 0 }, generators: { miningDrone: 100, heavyDrone: 100, refinery: 100 } };
     expect(canBuyUpgrade(s, u, rules)).toBe(false);
     expect(canBuyUpgrade({ ...s, tech: { unlocked: rules.tech.map((n) => n.id), probe: null } }, u, rules)).toBe(true);
   });

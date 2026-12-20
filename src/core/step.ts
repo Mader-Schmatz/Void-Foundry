@@ -10,6 +10,7 @@ import { baysInSync, hasBayRoom, parseBayKey, placeInBay, recallOutOfReach, slot
 import { adoptLegacy, applyServices, canPay, cargoCap, collectOnArrival, depositContainers, dockedStation, newStation, pay, refreshContracts } from "./stations";
 import { DEFAULT_SETTINGS } from "./settings";
 import { newVessel, stepHull, stepTrader } from "./vessel";
+import { applyStarterAid } from "./start";
 import type { BaseId, Difficulty, GameRules, GameState, GeneratorDef, SpaceStation } from "./types";
 
 
@@ -103,6 +104,7 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
     },
     stations,
     stats: {
+      ...state.stats,
       producedOre: state.stats.producedOre.add(oreGain),
       producedMetal: state.stats.producedMetal.add(metalGain),
     },
@@ -111,7 +113,8 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
   const served = stepTrader(stepHull(refreshContracts(applyServices(next, rules, seconds), rules, end), rules, seconds), rules, end);
   const arrived = finishTravel(finishProbe(served, rules, end), end);
   // Arriving at a station: its containers are collected into the hold.
-  return arrived.ship.at !== served.ship.at ? collectOnArrival(arrived, rules) : arrived;
+  const collected = arrived.ship.at !== served.ship.at ? collectOnArrival(arrived, rules) : arrived;
+  return applyStarterAid(collected, rules);
 }
 
 /**
@@ -175,7 +178,7 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     lastTickAt: nowMs,
     resources: { ore: D(startingOre), metal: D(0), crystals: D(0), credits: D(0), computeCores: D(0) },
     generators: {},
-    stats: { producedOre: D(0), producedMetal: D(0) },
+    stats: { producedOre: D(0), producedMetal: D(0), aid: 0 },
     claude: emptyClaudeState(),
     settings: { ...DEFAULT_SETTINGS },
     systemSeed,
