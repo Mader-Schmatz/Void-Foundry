@@ -55,6 +55,8 @@ export const de = {
   "field.unknown": "Unvermessen",
   "field.yield": "Erzertrag ×{value}",
   "field.crystals": "Kristallspuren",
+  "field.yieldFactor": "Dieses Feld liefert {pct} % des üblichen Ertrags.",
+  "field.surveyHint": "Jedes Feld kostet gleich viel. Jede Vermessung macht die nächste teurer. Den Ertrag (70–140 %) siehst du erst danach.",
   "menu.log": "Logbuch",
   "menu.logUnread": "Logbuch ({count})",
   "log.from.aurex": "Aurex Consortium",

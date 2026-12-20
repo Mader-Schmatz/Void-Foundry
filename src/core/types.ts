@@ -186,6 +186,11 @@ export interface FieldState {
   active: string;
   /** Running survey; finishes by itself, also while the game is closed. */
   scouting: { id: string; doneAt: number } | null;
+  /**
+   * Ore multiplier per field id that overrides the seeded one. Only saves from before v18 have it, so their
+   * fields keep the yields they had.
+   */
+  fixedYield?: Record<string, number>;
 }
 
 export interface StoryState {
@@ -230,11 +235,17 @@ export interface FieldDef {
    * the hull left the field yields `bonus` times more.
    */
   danger?: { defense: number; damagePerMinute: number; bonus: number };
+  /** Base ore multiplier; the seeded yield factor of the world scales it. */
   oreMultiplier: number;
   /** Crystals per drone and second. */
   crystalRate: number;
-  /** null: known from the start. */
-  survey: { resource: ResourceId; amount: number } | null;
+}
+
+/** Surveys cost the same for every field and get dearer with each field already known; yields vary per world. */
+export interface FieldBalance {
+  survey: { resource: ResourceId; base: number; growth: number };
+  /** Yield factor: mean of two uniform draws in [min, max], seeded by world and field. */
+  yieldFactor: { min: number; max: number };
 }
 
 export type Requirement =
@@ -469,6 +480,7 @@ export interface GameRules {
   probeSeconds: readonly number[];
   /** Survey time in seconds by how many fields are already scouted (index); the last value is used beyond. */
   surveySeconds: readonly number[];
+  fieldBalance: FieldBalance;
   claude: ClaudeBalance;
   difficulty: Readonly<Record<Difficulty, DifficultyDef>>;
   storage: StorageBalance;

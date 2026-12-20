@@ -137,7 +137,7 @@ export class SolarSystemMap {
     const st = this.getState();
     if (st && st.ship.at === "access:aurex" && st.fields.scouted.length === 0) {
       // Fresh arrival at the system edge: frame the ship, the first fields and the star.
-      const pts = [this.geo.shipPosition(st, Date.now()).pos, { x: 0, y: 0 }, ...this.fields.filter((f) => f.survey && f.survey.amount <= 60).map((f) => this.geo.fieldPosition(f, Date.now()))];
+      const pts = [this.geo.shipPosition(st, Date.now()).pos, { x: 0, y: 0 }, ...this.fields.filter((f) => (f.radial ?? 0) < 0).map((f) => this.geo.fieldPosition(f, Date.now()))];
       const minX = Math.min(...pts.map((q) => q.x)), maxX = Math.max(...pts.map((q) => q.x));
       const minY = Math.min(...pts.map((q) => q.y)), maxY = Math.max(...pts.map((q) => q.y));
       this.cam.x = (minX + maxX) / 2;

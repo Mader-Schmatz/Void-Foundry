@@ -6,6 +6,7 @@
  */
 import { generatorCost } from "./production";
 import { nodeFor, techCost } from "./tech";
+import { surveyCost } from "./fields";
 import type { GameRules, GameState } from "./types";
 
 const DRONES = ["miningDrone", "heavyDrone"];
@@ -20,8 +21,8 @@ export function starterAidNeed(state: GameState, rules: GameRules): number {
   const researched = !node || state.tech.unlocked.includes(node.id) || state.tech.probe?.node === node.id;
   if (node && !researched && node.cost.resource === "ore") need += techCost(state, rules, node);
   if (state.fields.scouted.length === 0 && !state.fields.scouting) {
-    const surveys = rules.fields.map((f) => f.survey).filter((x): x is NonNullable<typeof x> => !!x && x.resource === "ore");
-    if (surveys.length > 0) need += Math.min(...surveys.map((x) => x.amount));
+    const survey = surveyCost(state, rules);
+    if (survey.resource === "ore") need += survey.amount;
   }
   return need;
 }

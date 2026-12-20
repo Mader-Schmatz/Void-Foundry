@@ -9,6 +9,7 @@ import { generateSystem, type SystemDef } from "./system/generate";
 import { parseLocation } from "./ship";
 import { techAllows } from "./tech";
 import { dangerAllowed, dangerBonus } from "./vessel";
+import { fieldOreMultiplier } from "./fields";
 import type { BaseId, Bay, BayType, GameRules, GameState, GeneratorDef, GeneratorId, SpaceStation } from "./types";
 
 /** The ship first, then the stations in the order they were built. */
@@ -283,8 +284,9 @@ export function targetYield(state: GameState, rules: GameRules, target: string):
     if (!f || !state.fields.scouted.includes(f.id) || !dangerAllowed(state, rules, f)) return null;
     const danger = dangerBonus(state, rules, f);
     // Outer half of the belt: more ore and a chance for crystals (Julian, 2026-12-13).
-    if ((f.radial ?? 0) > 0) return { ore: f.oreMultiplier * rules.bays.outerField.ore * danger, crystals: Math.max(f.crystalRate, rules.bays.outerField.crystals) * danger };
-    return { ore: f.oreMultiplier * danger, crystals: f.crystalRate * danger };
+    const ore = fieldOreMultiplier(state, rules, f);
+    if ((f.radial ?? 0) > 0) return { ore: ore * rules.bays.outerField.ore * danger, crystals: Math.max(f.crystalRate, rules.bays.outerField.crystals) * danger };
+    return { ore: ore * danger, crystals: f.crystalRate * danger };
   }
   if (p.kind === "planet") {
     const planet = systemOf(state).planets.find((x) => x.id === p.id);

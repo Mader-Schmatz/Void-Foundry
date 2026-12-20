@@ -7,8 +7,8 @@ import { newStation } from "../stations";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV17 {
-  version: 17;
+interface SaveV18 {
+  version: 18;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -37,7 +37,7 @@ interface SaveV17 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV17 = {
+  const save: SaveV18 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -165,7 +165,11 @@ function parseFields(value: unknown): FieldState {
   const active = typeof value.active === "string" && scouted.includes(value.active) ? value.active : (scouted[0] ?? "");
   const sc = value.scouting;
   const scouting = isRecord(sc) && typeof sc.id === "string" && typeof sc.doneAt === "number" ? { id: sc.id, doneAt: sc.doneAt } : null;
-  return { scouted, active, scouting };
+  const fy = value.fixedYield;
+  if (!isRecord(fy)) return { scouted, active, scouting };
+  const fixedYield: Record<string, number> = {};
+  for (const [id, v] of Object.entries(fy)) if (typeof v === "number" && Number.isFinite(v) && v > 0) fixedYield[id] = v;
+  return { scouted, active, scouting, fixedYield };
 }
 
 function parseStory(value: unknown): StoryState {

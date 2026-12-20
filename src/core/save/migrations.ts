@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 
 type RawSave = Record<string, unknown>;
 
@@ -90,6 +90,11 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   },
   // v17: safe start (Aurex start aid counter).
   16: (save) => ({ ...save, stats: { ...(typeof save.stats === "object" && save.stats ? save.stats : {}), aid: 0 } }),
+  // v18: seeded field yields and one survey price for all fields. Old worlds keep the yields they had.
+  17: (save) => {
+    const fields = typeof save.fields === "object" && save.fields ? save.fields : {};
+    return { ...save, fields: { ...fields, fixedYield: { alpha: 1, beta: 1.6, gamma: 1.2, epsilon: 3, delta: 2.4 } } };
+  },
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

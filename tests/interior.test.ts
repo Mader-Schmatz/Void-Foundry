@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SAVE_VERSION,
-  D, buyGenerator, canBuy, energyBalance, layoutExtra, migrate, moveBay, newGame, panelEnergy, rates, slotFromDepot, sunFactor, syncBays, targetYield, unslot,
+  D, buyGenerator, canBuy, energyBalance, layoutExtra, migrate, moveBay, newGame, panelEnergy, rates, slotFromDepot, sunFactor, syncBays, targetYield, unslot, fieldOreMultiplier,
   type GameState,
 } from "../src/core";
 import { rules } from "../src/content/rules";
@@ -97,8 +97,8 @@ describe("solar panels and the star", () => {
     const s = rich();
     const inner = targetYield(s, rules, "field:alpha")!;
     const outer = targetYield(s, rules, "field:gamma")!;
-    expect(inner.ore).toBe(1);
-    expect(outer.ore).toBeCloseTo(1.2 * 1.3);
+    expect(inner.ore).toBe(fieldOreMultiplier(s, rules, rules.fields.find((f) => f.id === "alpha")!));
+    expect(outer.ore).toBeCloseTo(fieldOreMultiplier(s, rules, rules.fields.find((f) => f.id === "gamma")!) * 1.3);
     expect(outer.crystals).toBeGreaterThan(0);
   });
 });

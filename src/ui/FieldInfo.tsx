@@ -1,4 +1,4 @@
-import { canSurvey, dangerAllowed, defense, fieldLocation, formatDuration, surveyMs, type FieldDef, type GameState } from "../core";
+import { canSurvey, dangerAllowed, defense, fieldLocation, fieldOreMultiplier, formatDuration, surveyCost, surveyMs, yieldFactor, type FieldDef, type GameState } from "../core";
 import { FieldStorages, FlyButton } from "./ShipPanels";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -27,7 +27,8 @@ export function FieldInfo({ field, state, onClose }: { field: FieldDef; state: G
       )}
       {scouted ? (
         <>
-          <div>{t("field.yield", { value: field.oreMultiplier.toLocaleString("de-DE") })}</div>
+          <div>{t("field.yield", { value: fieldOreMultiplier(state, rules, field).toLocaleString("de-DE") })}</div>
+          {!state.fields.fixedYield && <div className="hint">{t("field.yieldFactor", { pct: Math.round(yieldFactor(state.systemSeed, field.id, rules) * 100) })}</div>}
           {field.crystalRate > 0 && <div className="hint">{t("field.crystals")}</div>}
           <FlyButton state={state} to={fieldLocation(field.id)} />
           <button onClick={() => setCloseUp({ kind: "field", id: field.id })}>{t("close.open")}</button>
@@ -40,11 +41,10 @@ export function FieldInfo({ field, state, onClose }: { field: FieldDef; state: G
       ) : (
         <>
           <div className="hint">{t("field.unknown")}</div>
-          {field.survey && (
-            <button disabled={!canSurvey(state, field, rules)} onClick={() => survey(field)}>
-              {t("field.survey", { cost: field.survey.amount, resource: t(`resource.${field.survey.resource}`), time: formatDuration(surveyMs(state, rules)) })}
-            </button>
-          )}
+          <button disabled={!canSurvey(state, field, rules)} onClick={() => survey(field)}>
+            {t("field.survey", { cost: surveyCost(state, rules).amount.toLocaleString("de-DE"), resource: t(`resource.${surveyCost(state, rules).resource}`), time: formatDuration(surveyMs(state, rules)) })}
+          </button>
+          <div className="hint">{t("field.surveyHint")}</div>
         </>
       )}
     </section>

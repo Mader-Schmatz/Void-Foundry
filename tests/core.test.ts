@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   sunFactor,
   D, buyGenerator, canBuy, catchUp, checkStory, clampElapsed, energyBalance, generatorCost, markStoryRead, newGame, rates,
-  setActiveField, startSurvey, step, unreadCount, type GameState,
+  setActiveField, startSurvey, step, surveyCost, unreadCount, type GameState,
 } from "../src/core";
 import { rules } from "../src/content/rules";
 
@@ -12,7 +12,9 @@ const drone = gen("miningDrone");
 const HOUR = 3_600_000;
 
 function withGens(gens: Record<string, number>, ore = 0): GameState {
-  return { ...newGame(0, ore, 1), generators: gens };
+  // Alpha at x1 keeps the rate maths of these tests simple; seeded yields are covered in fields.test.ts.
+  const s = newGame(0, ore, 1);
+  return { ...s, generators: gens, fields: { ...s.fields, fixedYield: { alpha: 1 } } };
 }
 
 describe("time", () => {
@@ -125,7 +127,7 @@ describe("buying", () => {
 describe("asteroid fields", () => {
   it("surveys finish on their own, also offline", () => {
     const s = startSurvey(newGame(0, 1000), field("beta"), 0, rules);
-    expect(s.resources.ore.toNumber()).toBe(1000 - field("beta").survey!.amount);
+    expect(s.resources.ore.toNumber()).toBe(1000 - surveyCost(newGame(0, 1000), rules).amount);
     expect(s.fields.scouting?.id).toBe("beta");
     expect(setActiveField(s, rules, "beta")).toBe(s); // not yet scouted
     const later = catchUp(s, 10 * 60_000, 24 * HOUR, rules).state;

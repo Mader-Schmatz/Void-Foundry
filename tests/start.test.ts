@@ -57,7 +57,7 @@ describe("safe start", () => {
     const s = { ...newGame(T0, 0, 7, null), resources: { ...newGame(T0, 0, 7, null).resources, ore: D(5) } };
     const need = starterAidNeed(s, rules);
     // Cheapest survey + drone blueprint + first drone.
-    expect(need).toBe(Math.min(...rules.fields.flatMap((f) => (f.survey?.resource === "ore" ? [f.survey.amount] : []))) + droneNode.cost.amount + drone.cost.base);
+    expect(need).toBe(rules.fieldBalance.survey.base + droneNode.cost.amount + drone.cost.base);
     const aided = applyStarterAid(s, rules);
     expect(aided.resources.ore.toNumber()).toBe(need);
     expect(aided.stats.aid).toBe(1);
