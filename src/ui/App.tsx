@@ -3,6 +3,7 @@ import { claudeBoost, currentGoal, formatNumber, generateSystem, rates, unreadCo
 import { rules } from "../content/rules";
 import { GatePanel } from "./GatePanel";
 import { StardustWindow } from "./StardustWindow";
+import { InboxWindow } from "./InboxWindow";
 import { formatDuration, t } from "../content/i18n";
 import { BuildPanel } from "./BuildPanel";
 import { CloseView } from "./close/CloseView";
@@ -34,6 +35,7 @@ export function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [stardustOpen, setStardustOpen] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
 
   useEffect(() => {
     void startApp();
@@ -111,6 +113,11 @@ export function App() {
               {t("trader.waiting")}
             </button>
           )}
+          {(state.inbox.items.length > 0 || state.stations.length > 0) && (
+            <button onClick={() => setInboxOpen(true)} className={state.inbox.items.length > 0 ? "has-unread" : ""}>
+              {state.inbox.items.length > 0 ? t("inbox.buttonCount", { count: state.inbox.items.length }) : t("inbox.button")}
+            </button>
+          )}
           <button onClick={() => toggle("log")} aria-pressed={panel === "log"} className={unread > 0 ? "has-unread" : ""}>
             {unread > 0 ? t("menu.logUnread", { count: unread }) : t("menu.log")}
           </button>
@@ -142,6 +149,7 @@ export function App() {
       <ShipWindow state={state} />
       <StoryPopup state={state} system={system} />
       {settingsOpen && <SettingsModal state={state} onClose={() => setSettingsOpen(false)} />}
+      {inboxOpen && <InboxWindow state={state} onClose={() => setInboxOpen(false)} />}
       {stardustOpen && <StardustWindow state={state} onClose={() => setStardustOpen(false)} />}
 
       {offline && !storyPending && (
