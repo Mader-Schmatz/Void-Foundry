@@ -7,8 +7,8 @@ import { newStation } from "../stations";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV19 {
-  version: 19;
+interface SaveV20 {
+  version: 20;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -37,7 +37,7 @@ interface SaveV19 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV19 = {
+  const save: SaveV20 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -235,14 +235,16 @@ function parseStationState(value: unknown): StationState {
   const d = newStation();
   if (!isRecord(value)) return d;
   const fee = value.fee === "low" || value.fee === "high" ? value.fee : "mid";
-  const contracts = Array.isArray(value.contracts)
-    ? value.contracts.flatMap((c: unknown) => {
+  const parseContracts = (list: unknown): Contract[] => Array.isArray(list)
+    ? list.flatMap((c: unknown) => {
         if (!isRecord(c) || typeof c.id !== "number" || typeof c.amount !== "number" || typeof c.expiresAt !== "number" || !isRecord(c.reward)) return [];
         const resource = c.resource === "metal" || c.resource === "crystals" ? c.resource : "ore";
         const reward = { resource: c.reward.resource === "computeCores" ? ("computeCores" as const) : ("credits" as const), amount: num(c.reward.amount) };
         return [{ id: c.id, from: c.from === "aurex" ? ("aurex" as const) : ("trader" as const), resource, amount: c.amount, reward, expiresAt: c.expiresAt } as Contract];
       })
     : [];
+  const contracts = parseContracts(value.contracts);
+  const accepted = parseContracts(value.accepted);
   return {
     fee,
     fuelSales: typeof value.fuelSales === "boolean" ? value.fuelSales : d.fuelSales,
@@ -250,6 +252,7 @@ function parseStationState(value: unknown): StationState {
     rent: typeof value.rent === "boolean" ? value.rent : d.rent,
     visits: num(value.visits),
     contracts,
+    accepted,
     nextContract: typeof value.nextContract === "number" && value.nextContract >= 1 ? Math.floor(value.nextContract) : d.nextContract,
   };
 }

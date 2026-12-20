@@ -79,6 +79,7 @@ h2.section { margin-top: 16px; }
 .settings-content { flex: 1; overflow: auto; padding: 14px 20px; }
 .settings-content h3 { margin: 4px 0 8px; font-size: 15px; }
 .settings-row { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 12px 0; border-bottom: 1px solid #232833; }
+.row-buttons { display: flex; gap: 8px; flex-shrink: 0; }
 .row-title { font-weight: 500; margin-bottom: 2px; }
 .row-control { flex-shrink: 0; }
 .fps { display: flex; align-items: center; gap: 10px; }

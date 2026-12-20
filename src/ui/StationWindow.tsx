@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import {
   FEES, STORAGE_KINDS, addContainer, baySlots, bayKeys, baysUsed, buildStation, canAddContainer, canBuildStructure, canFulfil, canRelocateTrade, canUpgradeContainer,
-  containerMaxLevel, containersTotal, dockedAt, dockedAtTrade, formatDuration, formatNumber, fulfilContract, marketPrice, placePriceFactor, relocateTrade, sellAtMarket,
+  containerMaxLevel, containersTotal, dockedAt, dockedAtTrade, formatDuration, formatNumber, fulfilContract, acceptContract, canAccept, canCancel, cancelContract, cancelCost, marketPrice, placePriceFactor, relocateTrade, sellAtMarket,
   sellAtStation, serviceRates, setStation, stationAt, stationBlock, stationById, stationCost, stationLimit, stationPrice, storageCost, stationFill, stationProduces, storageFull, storageSlots, stationStacks,
-  storageUnlocked, structureCost, sunFactor, takeFromStation, tradeBuilt, tradeLevel, upgradeContainer, type GameState, type ShipLocation, type StationState, type StructureDef,
+  storageUnlocked, structureCost, sunFactor, takeFromStation, tradeBuilt, tradeLevel, upgradeContainer, type Contract, type GameState, type ShipLocation, type StationState, type StructureDef,
 } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -406,24 +406,48 @@ function Market({ state }: { state: GameState }) {
 
 function Contracts({ state }: { state: GameState }) {
   const now = state.lastTickAt;
+  const k = rules.station.contracts;
+  const line = (c: Contract) => (
+    <div>
+      <div>
+        {t(`nexus.contract.${c.from}`)}: {formatNumber(c.amount)} {t(`resource.${c.resource}`)}
+      </div>
+      <div className="hint">{t("nexus.contract.reward", { amount: formatNumber(c.reward.amount), resource: t(`resource.${c.reward.resource}`) })}</div>
+    </div>
+  );
   return (
     <>
-      <h3>{t("nexus.tab.contracts")}</h3>
+      <h3>{t("nexus.contracts.accepted", { n: state.station.accepted.length, max: k.maxAccepted })}</h3>
+      <p className="hint">{t("nexus.contracts.acceptedHelp")}</p>
+      {state.station.accepted.length === 0 && <p className="hint">{t("nexus.contracts.noneAccepted")}</p>}
+      {state.station.accepted.map((c) => (
+        <div key={c.id} className="settings-row">
+          {line(c)}
+          <div className="row-buttons">
+            <button className="primary" disabled={!canFulfil(state, c.id)} onClick={() => update((s) => fulfilContract(s, c.id))}>
+              {t("nexus.contract.deliver")}
+            </button>
+            <button disabled={!canCancel(state, rules, c.id)} onClick={() => update((s) => cancelContract(s, rules, c.id))}>
+              {t("nexus.contract.cancel", { cost: formatNumber(cancelCost(rules, c)) })}
+            </button>
+          </div>
+        </div>
+      ))}
+      <h3>{t("nexus.contracts.offers")}</h3>
       <p className="hint">{t("nexus.contracts.help")}</p>
       {state.station.contracts.length === 0 && <p className="hint">{t("nexus.contracts.none")}</p>}
       {state.station.contracts.map((c) => (
         <div key={c.id} className="settings-row">
           <div>
-            <div>
-              {t(`nexus.contract.${c.from}`)}: {formatNumber(c.amount)} {t(`resource.${c.resource}`)}
-            </div>
-            <div className="hint">
-              {t("nexus.contract.reward", { amount: formatNumber(c.reward.amount), resource: t(`resource.${c.reward.resource}`) })} · {t("nexus.contract.left", { time: formatDuration(c.expiresAt - now) })}
-            </div>
+            {line(c)}
+            <div className="hint">{t("nexus.contract.left", { time: formatDuration(c.expiresAt - now) })}</div>
           </div>
-          <button className="primary" disabled={!canFulfil(state, c.id)} onClick={() => update((s) => fulfilContract(s, c.id))}>
-            {t("nexus.contract.deliver")}
-          </button>
+          <div className="row-buttons">
+            <button className="primary" disabled={!canAccept(state, rules, c.id)} onClick={() => update((s) => acceptContract(s, rules, c.id))}>
+              {t("nexus.contract.accept")}
+            </button>
+            {canFulfil(state, c.id) && <button onClick={() => update((s) => fulfilContract(s, c.id))}>{t("nexus.contract.deliverNow")}</button>}
+          </div>
         </div>
       ))}
     </>

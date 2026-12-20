@@ -109,7 +109,8 @@ export const station: StationBalance = {
   repair: { metal: 5, credits: 40 },
   rentPerSlotSecond: 0.01,
   market: { metal: 5, crystals: 450, swing: 0.35 },
-  contracts: { offers: 3, hours: 2 },
+  // Offers wait 8 h, accepted contracts never expire, max 5, cancelling costs 10 % (Julian, 2026-12-19, A3). TODO(balance).
+  contracts: { offers: 3, hours: 8, maxAccepted: 5, cancelShare: 0.1, cancelMin: 100, coreValue: 60 },
   // The first space station is free, then 4,000 metal + 1,000 credits, x3 for each further one.
   build: { metal: 4000, credits: 1000, growth: 3 },
   productionPerStation: 0.15,

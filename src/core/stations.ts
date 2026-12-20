@@ -13,7 +13,7 @@ import { beltMid, locationRadius } from "./sun";
 import { isHangar, parseBayKey, stationById, systemOf, targetYield } from "./bays";
 import type { Contract, FeeLevel, GameRules, GameState, ResourceId, ShipLocation, SpaceStation, StationContainer, StationState, StorageItem, StorageKind } from "./types";
 
-export const newStation = (): StationState => ({ fee: "mid", fuelSales: true, repairs: true, rent: false, visits: 0, contracts: [], nextContract: 1 });
+export const newStation = (): StationState => ({ fee: "mid", fuelSales: true, repairs: true, rent: false, visits: 0, contracts: [], accepted: [], nextContract: 1 });
 
 // ---------- cargo hold ----------
 
@@ -370,7 +370,7 @@ function makeContract(state: GameState, rules: GameRules, id: number, nowMs: num
   const from = rng() < 0.35 ? "aurex" : "trader";
   const value = amount * REF_PRICE[resource] * (1.5 + rng() * 0.7);
   const reward = from === "aurex" ? { resource: "computeCores" as const, amount: Math.max(5, Math.round(value / 60)) } : { resource: "credits" as const, amount: Math.round(value) };
-  return { id, from, resource, amount, reward, expiresAt: nowMs + rules.station.contracts.hours * 3_600_000 * (0.75 + rng() * 0.5) };
+  return { id, from, resource, amount, reward, expiresAt: nowMs + rules.station.contracts.hours * 3_600_000 };
 }
 
 /** Drops expired offers and fills up to the number of offers. Same object if nothing changed. */
@@ -383,13 +383,28 @@ export function refreshContracts(state: GameState, rules: GameRules, nowMs: numb
   return { ...state, station: { ...state.station, contracts: live, nextContract: next } };
 }
 
-export function canFulfil(state: GameState, id: number): boolean {
+const findContract = (state: GameState, id: number): Contract | undefined =>
+  state.station.accepted.find((x) => x.id === id) ?? state.station.contracts.find((x) => x.id === id);
+
+export function canAccept(state: GameState, rules: GameRules, id: number): boolean {
+  return state.station.contracts.some((c) => c.id === id) && state.station.accepted.length < rules.station.contracts.maxAccepted;
+}
+
+/** Takes an offer: it stays until fulfilled or cancelled, also while the game is closed. */
+export function acceptContract(state: GameState, rules: GameRules, id: number): GameState {
   const c = state.station.contracts.find((x) => x.id === id);
+  if (!c || !canAccept(state, rules, id)) return state;
+  return { ...state, station: { ...state.station, contracts: state.station.contracts.filter((x) => x.id !== id), accepted: [...state.station.accepted, c] } };
+}
+
+/** Accepted contracts and offers can be delivered right away when the goods are in the hold. */
+export function canFulfil(state: GameState, id: number): boolean {
+  const c = findContract(state, id);
   return !!c && state.resources[c.resource].gte(c.amount);
 }
 
 export function fulfilContract(state: GameState, id: number): GameState {
-  const c = state.station.contracts.find((x) => x.id === id);
+  const c = findContract(state, id);
   if (!c || !canFulfil(state, id)) return state;
   return {
     ...state,
@@ -398,7 +413,29 @@ export function fulfilContract(state: GameState, id: number): GameState {
       [c.resource]: state.resources[c.resource].sub(c.amount),
       [c.reward.resource]: state.resources[c.reward.resource].add(c.reward.amount),
     },
-    station: { ...state.station, contracts: state.station.contracts.filter((x) => x.id !== id) },
+    station: { ...state.station, contracts: state.station.contracts.filter((x) => x.id !== id), accepted: state.station.accepted.filter((x) => x.id !== id) },
+  };
+}
+
+/** Credits it costs to give back an accepted contract. */
+export function cancelCost(rules: GameRules, c: Contract): number {
+  const k = rules.station.contracts;
+  const value = c.reward.resource === "credits" ? c.reward.amount : c.reward.amount * k.coreValue;
+  return Math.max(k.cancelMin, Math.round(value * k.cancelShare));
+}
+
+export function canCancel(state: GameState, rules: GameRules, id: number): boolean {
+  const c = state.station.accepted.find((x) => x.id === id);
+  return !!c && state.resources.credits.gte(cancelCost(rules, c));
+}
+
+export function cancelContract(state: GameState, rules: GameRules, id: number): GameState {
+  const c = state.station.accepted.find((x) => x.id === id);
+  if (!c || !canCancel(state, rules, id)) return state;
+  return {
+    ...state,
+    resources: { ...state.resources, credits: state.resources.credits.sub(cancelCost(rules, c)) },
+    station: { ...state.station, accepted: state.station.accepted.filter((x) => x.id !== id) },
   };
 }
 

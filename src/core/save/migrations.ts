@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 type RawSave = Record<string, unknown>;
 
@@ -97,6 +97,8 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   },
   // v19: overflow export; credits earned by it so far.
   18: (save) => ({ ...save, stats: { ...(typeof save.stats === "object" && save.stats ? save.stats : {}), exported: "0" } }),
+  // v20: accepted contracts (never expire). Open offers stay offers.
+  19: (save) => ({ ...save, station: { ...(typeof save.station === "object" && save.station ? save.station : {}), accepted: [] } }),
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

@@ -417,7 +417,10 @@ export interface StationState {
   rent: boolean;
   /** Docked visitors so far (fractional: visitors arrive as a rate). */
   visits: number;
+  /** Open offers; they may expire after a generous accept window. */
   contracts: Contract[];
+  /** Accepted contracts (at most `maxAccepted`); they never expire, the player can cancel them at a cost. */
+  accepted: Contract[];
   /** Counter for contract ids and their seeds. */
   nextContract: number;
 }
@@ -452,7 +455,11 @@ export interface StationBalance {
   repair: { metal: number; credits: number };
   rentPerSlotSecond: number;
   market: { metal: number; crystals: number; swing: number };
-  contracts: { offers: number; hours: number };
+  /**
+   * offers: open offers at a time; hours: accept window of an offer; maxAccepted: contracts held at once;
+   * cancel costs cancelShare of the reward value (cores valued at coreValue credits each), at least cancelMin.
+   */
+  contracts: { offers: number; hours: number; maxAccepted: number; cancelShare: number; cancelMin: number; coreValue: number };
   /** Space stations: the first is free, then metal and credits, times growth for each further one. */
   build: { metal: number; credits: number; growth: number };
   /** Production bonus per space station. */

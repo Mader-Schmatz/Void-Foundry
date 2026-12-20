@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   D, addContainer, applyServices, baySlots, buildStation, buildStructure, buyGenerator, canAddContainer, canBuildStation, canDeploy, canRelocateTrade, cargoCap,
-  containersTotal, deploy, deserialize, fulfilContract, marketPrice, newGame, placePriceFactor, rates, refreshContracts, relocateTrade, sellAtMarket, startTravel,
+  containersTotal, deploy, deserialize, fulfilContract, acceptContract, canAccept, cancelContract, cancelCost, marketPrice, newGame, placePriceFactor, rates, refreshContracts, relocateTrade, sellAtMarket, startTravel,
   stationBlock, stationCost, stationOutput, stationStacks, stationFill, stationProduces, step, storageStacks, syncWorld, takeFromStation, type GameState,
 } from "../src/core";
 import { rules } from "../src/content/rules";
@@ -209,6 +209,41 @@ describe("trade station", () => {
     const rich = { ...s, resources: { ...s.resources, ore: D(1e6), metal: D(1e6), crystals: D(1e6) } };
     const done = fulfilContract(rich, c.id);
     expect(done.resources[c.reward.resource].gt(rich.resources[c.reward.resource])).toBe(true);
+  });
+
+  it("offers wait 8 h, accepted contracts never expire, at most 5, cancelling costs 10 % (min 100 Cr)", () => {
+    const k = rules.station.contracts;
+    let s = refreshContracts(trade(), rules, 0);
+    const first = s.station.contracts[0]!;
+    expect(first.expiresAt).toBe(k.hours * 3_600_000);
+    s = acceptContract(s, rules, first.id);
+    expect(s.station.accepted.map((c) => c.id)).toEqual([first.id]);
+    expect(s.station.contracts.some((c) => c.id === first.id)).toBe(false);
+    // Accept until the limit; offers refill over time, the accepted ones stay through a week offline.
+    let t = 0;
+    while (s.station.accepted.length < k.maxAccepted) {
+      t += 60_000;
+      s = refreshContracts(s, rules, t);
+      s = acceptContract(s, rules, s.station.contracts[0]!.id);
+    }
+    expect(canAccept(refreshContracts(s, rules, t), rules, s.station.contracts[0]!.id)).toBe(false);
+    const ids = s.station.accepted.map((c) => c.id);
+    const week = refreshContracts(s, rules, t + 7 * 24 * 3_600_000);
+    expect(week.station.accepted.map((c) => c.id)).toEqual(ids);
+    expect(week.station.contracts.every((c) => c.expiresAt > t + 7 * 24 * 3_600_000)).toBe(true);
+    // Cancel: 10 % of the reward value, at least 100 credits; not without the credits.
+    const c = s.station.accepted[0]!;
+    const cost = cancelCost(rules, c);
+    const value = c.reward.resource === "credits" ? c.reward.amount : c.reward.amount * k.coreValue;
+    expect(cost).toBe(Math.max(100, Math.round(value * 0.1)));
+    const poor = { ...s, resources: { ...s.resources, credits: D(cost - 1) } };
+    expect(cancelContract(poor, rules, c.id)).toBe(poor);
+    const paid = cancelContract({ ...s, resources: { ...s.resources, credits: D(cost) } }, rules, c.id);
+    expect(paid.resources.credits.toNumber()).toBe(0);
+    expect(paid.station.accepted).toHaveLength(k.maxAccepted - 1);
+    // Delivering an accepted contract pays and frees its place.
+    const rich = { ...s, resources: { ...s.resources, ore: D(1e6), metal: D(1e6), crystals: D(1e6) } };
+    expect(fulfilContract(rich, c.id).station.accepted).toHaveLength(k.maxAccepted - 1);
   });
 });
 
