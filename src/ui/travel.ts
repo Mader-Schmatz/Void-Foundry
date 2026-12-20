@@ -1,30 +1,23 @@
-import { flightPlan, generateSystem, parseLocation, startTravel, type GameState, type ShipLocation, type SystemDef } from "../core";
+import { geometryOf, parseLocation, planTravel, travel, type GameState, type ShipLocation, type SystemGeometry } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
-import { SystemGeometry } from "./map/geometry";
 import { useGame } from "./store";
 
-let cache: { seed: number; system: SystemDef; geo: SystemGeometry } | null = null;
-
+/** Geometry of the loaded game's system (the core caches it per seed). */
 export function geometryFor(seed: number): SystemGeometry {
-  if (cache?.seed !== seed) {
-    const system = generateSystem(seed);
-    cache = { seed, system, geo: new SystemGeometry(system, rules.fields, rules.structures) };
-  }
-  return cache.geo;
+  return geometryOf(seed, rules);
 }
 
 /** Fuel and flight time to a location from where the ship is now. */
 export function travelPlan(state: GameState, to: ShipLocation, now = Date.now()) {
-  return flightPlan(state, rules, geometryFor(state.systemSeed).distance(state, to, now));
+  return planTravel(state, rules, to, now);
 }
 
 export function travelTo(to: ShipLocation): void {
   const s = useGame.getState().state;
   if (!s) return;
   const now = Date.now();
-  const plan = travelPlan(s, to, now);
-  useGame.setState({ state: startTravel(s, to, plan.durationMs, now, plan.fuel) });
+  useGame.setState({ state: travel(s, rules, to, now) });
 }
 
 export function locationName(state: GameState, loc: ShipLocation): string {

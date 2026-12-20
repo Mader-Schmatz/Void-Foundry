@@ -13,7 +13,7 @@ import {
 } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceMaps } from "../gfx/surfaceClient";
 import type { CloseTarget } from "../map/SolarSystemMap";
-import { SystemGeometry } from "../map/geometry";
+import { SystemGeometry } from "../../core";
 import { MinerSwarm, minerMaterials, type MinerMaterials } from "./miner";
 import { buildSpaceStation, buildTradeHub, TRADE_HUB_SOLAR } from "./stations";
 import {

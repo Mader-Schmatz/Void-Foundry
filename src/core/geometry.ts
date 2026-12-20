@@ -1,4 +1,7 @@
-import { fieldRadius, onBelt, parseLocation, planetPosition, travelProgress, type FieldDef, type GameState, type ShipLocation, type StructureDef, type SystemDef } from "../../core";
+import { fieldRadius } from "./sun";
+import { onBelt, planetPosition, type SystemDef } from "./system/generate";
+import { parseLocation, travelProgress } from "./ship";
+import type { FieldDef, GameState, ShipLocation, StructureDef } from "./types";
 
 export interface Point {
   x: number;

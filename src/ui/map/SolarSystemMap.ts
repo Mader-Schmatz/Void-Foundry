@@ -1,7 +1,7 @@
 import { Application, Container, Graphics, Sprite, Text, Texture, type FederatedPointerEvent } from "pixi.js";
 import type { TextureQuality } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceDisc } from "../gfx/surfaceClient";
-import { SystemGeometry } from "./geometry";
+import { SystemGeometry } from "../../core";
 import { beltRotation, createRng, deliveryOf, isHangar, storageFull, storageStacks, tradeLevel, visitorsPerSecond, parseLocation, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
 import { t } from "../../content/i18n";
 import { rules } from "../../content/rules";

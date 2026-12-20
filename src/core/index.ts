@@ -26,3 +26,5 @@ export * from "./vessel";
 export * from "./bays";
 export * from "./stations";
 export * from "./solarLimits";
+export * from "./geometry";
+export * from "./travel";

@@ -134,7 +134,7 @@ describe("start at the access point", () => {
 
   it("every difficulty can scout one of the first fields, fly there, then get the drone blueprint and the first drone", async () => {
     const { startSurvey, techCost, flightPlan, generateSystem } = await import("../src/core");
-    const { SystemGeometry } = await import("../src/ui/map/geometry");
+    const { SystemGeometry } = await import("../src/core/geometry");
     const firsts = rules.fields.filter((f) => f.survey && f.survey.resource === "ore" && f.survey.amount <= 60);
     expect(firsts.length).toBeGreaterThanOrEqual(2);
     for (const d of ["easy", "normal", "hard"] as const) {

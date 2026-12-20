@@ -1,0 +1,136 @@
+/**
+ * A greedy test player for flow and balancing tests. It uses only core actions (the same ones the UI calls)
+ * and acts every `actEvery` seconds: probe, build, deploy, trade, expand to new fields. Deterministic.
+ */
+import * as C from "../../src/core";
+import type { Difficulty, GameRules, GameState } from "../../src/core";
+
+export interface BotOptions {
+  seed: number;
+  difficulty?: Difficulty;
+  /** First field to scout and fly to. */
+  first?: string;
+  /** Seconds between two player actions. */
+  actEvery?: number;
+  /** Simulated minutes. */
+  minutes: number;
+  /** Called after every action round. */
+  onRound?: (s: GameState, minute: number) => void;
+}
+
+export interface BotResult {
+  state: GameState;
+  /** Minute of the first time an event happened ("tech:<id>", "gen:<id>", "station:<n>", "trade"). */
+  events: Record<string, number>;
+  /** Longest stretch in minutes without any action, and when it ended. */
+  longestIdle: { minutes: number; endedAt: number };
+  /** Ship parked with fuel short and no drones: the start went wrong. */
+  stuck: boolean;
+  nowMs: number;
+}
+
+export const BOT_EPOCH = 1_800_000_000_000;
+
+export function runBot(rules: GameRules, o: BotOptions): BotResult {
+  const difficulty = o.difficulty ?? "normal";
+  const first = o.first ?? "alpha";
+  const act = (o.actEvery ?? 60) * 1000;
+  let now = BOT_EPOCH;
+  let s = C.newGame(now, rules.difficulty[difficulty].startingOre, o.seed, null, difficulty);
+  const events: Record<string, number> = {};
+  const minute = () => (now - BOT_EPOCH) / 60_000;
+  const mark = (k: string) => (events[k] ??= minute());
+  let lastAction = now;
+  let longestIdle = { minutes: 0, endedAt: 0 };
+  const acted = () => {
+    const gap = (now - lastAction) / 60_000;
+    if (gap > longestIdle.minutes) longestIdle = { minutes: gap, endedAt: minute() };
+    lastAction = now;
+  };
+  /** Takes the new state if the action did something; returns true then. */
+  const apply = (n: GameState): boolean => {
+    if (n === s) return false;
+    s = n;
+    acted();
+    return true;
+  };
+  const gen = (id: string) => rules.generators.find((g) => g.id === id)!;
+  const home = `field:${first}`;
+  const targets = rules.fields.map((f) => `field:${f.id}`).filter((x) => x !== home);
+  const end = now + o.minutes * 60_000;
+  let stuck = false;
+
+  while (now < end) {
+    s = C.step(s, act, rules);
+    now += act;
+    for (const id of s.tech.unlocked) mark(`tech:${id}`);
+    if (s.ship.travel) continue;
+    const at = s.ship.at!;
+
+    // Start: scout the first field, fly there.
+    if (!s.fields.scouted.includes(first)) {
+      const f = rules.fields.find((x) => x.id === first)!;
+      apply(C.startSurvey(s, f, now, rules));
+      continue;
+    }
+    if (at === C.ACCESS_LOCATION) {
+      apply(C.travel(s, rules, home, now));
+      continue;
+    }
+    // Deploy idle drone slots where the ship is.
+    for (const [k, b] of Object.entries(s.bays)) {
+      if (!C.isHangar(rules, k, b) || b.target) continue;
+      apply(C.deploy(s, rules, k, at));
+    }
+    // Contracts and market.
+    for (const c of s.station.contracts) if (C.canFulfil(s, c.id) && c.reward.resource === "credits") apply(C.fulfilContract(s, c.id));
+    if (C.dockedAtTrade(s)) {
+      if (s.resources.metal.toNumber() > 0.5 * C.cargoCap(s, rules)) apply(C.sellAtMarket(s, rules, "metal", 0.5, now));
+    }
+    // Probe: cheapest reachable node.
+    if (!s.tech.probe) {
+      const cand = rules.tech.filter((n) => C.canLaunchProbe(s, rules, n)).sort((a, b) => a.tier - b.tier);
+      if (cand[0]) apply(C.launchProbe(s, rules, cand[0], now));
+    }
+    if (C.canBuildStation(s, rules) && apply(C.buildStation(s, rules))) mark(`station:${s.stations.length}`);
+    for (const id of ["tradeMetal", "tradeCrystals", "solarRing", "segment"]) {
+      const d = rules.structures.find((x) => x.id === id)!;
+      if (C.canBuildStructure(s, d, rules) && apply(C.buildStructure(s, d, rules))) mark(`structure:${id}`);
+    }
+    for (const u of rules.upgrades) if (C.canBuyUpgrade(s, u, rules)) apply(C.buyUpgrade(s, u, rules));
+    const cap = C.cargoCap(s, rules);
+    const hold = rules.structures.find((x) => x.id === "cargoHold")!;
+    if ((s.resources.ore.toNumber() > 0.8 * cap || s.resources.metal.toNumber() > 0.8 * cap) && C.canBuildStructure(s, hold, rules)) apply(C.buildStructure(s, hold, rules));
+    // Generators, greedy.
+    for (let i = 0; i < 20; i++) {
+      const r = C.rates(s, rules);
+      let pick: string | null = null;
+      if (r.energy.efficiency < 1 && C.canBuy(s, gen("solarArray"), rules)) pick = "solarArray";
+      else if (C.generatorAvailable(s, rules, gen("refinery")) && r.ore > r.oreUse + 3 && C.canBuy(s, gen("refinery"), rules, "ship")) pick = "refinery";
+      else if (C.generatorAvailable(s, rules, gen("heavyDrone")) && C.canBuy(s, gen("heavyDrone"), rules)) pick = "heavyDrone";
+      else if (C.canBuy(s, gen("miningDrone"), rules)) pick = "miningDrone";
+      if (!pick) break;
+      if (!apply(C.buyGenerator(s, gen(pick), rules, undefined, pick === "refinery" ? "ship" : undefined))) break;
+      mark(`gen:${pick}`);
+    }
+    // Expansion: another station at a new field, then back home.
+    const cost = C.stationCost(s, rules);
+    if (s.stations.length > 0 && s.stations.length < C.stationLimit(s, rules) && s.resources.metal.gte(cost.metal) && s.resources.credits.gte(cost.credits)) {
+      const tgt = targets.find((x) => !s.stations.some((st) => st.at === x));
+      if (tgt) {
+        const fid = tgt.slice(6);
+        if (!s.fields.scouted.includes(fid)) {
+          apply(C.startSurvey(s, rules.fields.find((x) => x.id === fid)!, now, rules));
+        } else if (at !== tgt) {
+          apply(C.travel(s, rules, tgt, now));
+        }
+      }
+    } else if (at !== home && s.stations.some((st) => st.at === at)) {
+      apply(C.travel(s, rules, home, now));
+    }
+    const drones = (s.generators.miningDrone ?? 0) + (s.generators.heavyDrone ?? 0);
+    if (drones === 0 && !s.tech.probe && minute() > 10) stuck = true;
+    o.onRound?.(s, minute());
+  }
+  return { state: s, events, longestIdle, stuck, nowMs: now };
+}
