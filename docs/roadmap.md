@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** Nächster Schritt: Plan für M8 (Sprungtor) zeigen.
+> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** Plan für M8 in Abschnitt 0.4 (wartet auf Julians OK).
 > **Wo Julians Antworten dem Rest dieser Datei widersprechen, gelten seine Antworten (Abschnitt 0).**
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
@@ -46,7 +46,7 @@ Julians Antworten stehen wörtlich in `docs/roadmap-antworten.md`. Hier die Folg
 
 Hinweis zu C7: Der Kristall-Preis und die Kristallkosten der Knoten hängen eng mit A1 (Sonden) zusammen. Ich ziehe deshalb den Teil „Kristalle bezahlen höhere Knoten, Verkaufspreis sinkt“ nach M7 vor. Mk-Aufrüstung und Torsegmente kommen mit M8/M9 dazu.
 
-### 0.3 Plan für M7 (wartet auf Julians OK)
+### 0.3 Plan für M7 (umgesetzt am 2026-12-20)
 
 Die Rechnungen zu A2, A4 und C7 stehen hier. Jede Save-Version bekommt eine eigene Migration und eine Fixture-Datei aus der Version davor.
 
@@ -147,6 +147,66 @@ Vermessung: `20 Erz × 4^(bereits vermessene Felder)`, also 20, 80, 320, 1.280, 
 **Tests, die mit M7 dazukommen:** Start über 500 Seeds × 3 × 2; Reisekosten wachsen langsamer als das Einkommen; Notreise immer möglich; Feldfaktoren im Bereich und reproduzierbar; Container = 45 min ± 5 %; Export statt Pausieren, Chunk-Invarianz, Offline-Korridor ≥ 80 %; Angebote laufen ab, angenommene nie, max. 5, Abbruchkosten; Kerne kürzen höchstens 50 %, jeder Knoten ohne Kerne erreichbar; Kristallpreis < Forschungswert; Verteiler-Slot ≥ Raffinerie-Slot; Migrationen v17–v22 mit Fixtures.
 
 ---
+
+### 0.4 Plan für M8 – Sprungtor (wartet auf Julians OK)
+
+Grundlage sind Spec 7.3, C4, C5, C1, C10 und R20. Die Zahlen sind an die Wirtschaft nach M7 angepasst. Gemessen mit dem Test-Bot (Seed 12345, Aktion jede Minute):
+
+| Minute | Metall/s | Erz/s | Kristalle/h | Credits (Bestand) | Metall gesamt |
+|---|---|---|---|---|---|
+| 60 | 55 | 1.060 | 530 | 6 Tsd. | 78 Tsd. |
+| 120 | 65 | 1.530 | 820 | 236 Tsd. | 292 Tsd. |
+| 180 | 65 | 1.650 | 920 | 613 Tsd. | 527 Tsd. |
+| 240 | 65 | 1.760 | 980 | 1,07 Mio. | 762 Tsd. |
+
+Metall bleibt ab Stunde 2 bei ~65/s (≈ 235 Tsd./h), Credits wachsen um ~440 Tsd./h (großteils Export), Kristalle um ~1.000/h.
+
+**Reihenfolge und Save-Versionen**
+
+| Schritt | Inhalt | Save |
+|---|---|---|
+| 1 | Zähler pro System und gesamt (R11-Basis): verdiente Credits, Metall, Kristalle, Export, Spielzeit; `meta` mit Sternenstaub, Sprüngen, Systemliste; Formel in `src/core/prestige.ts` mit Tests | v23 |
+| 2 | Bauplan „Sprungtor“ + 5 Segmente am Access Point, Lieferung in Teilmengen aus dem Laderaum, Baustelle auf Karte und in 3D wächst mit | v24 |
+| 3 | Sprung: großes Fenster mit X, 3 Zielsysteme mit Modifikator zur Wahl + Schwierigkeit, Liste „nimmst du mit / bleibt hier“, Backup `pre-jump`, Autosave direkt danach | v25 |
+| 4 | Schwellen-Boni (50/100/200/400) und Sternenstaub-Laden | v26 |
+| 5 | Story „Das Echo“ mit TALLY als Stimme, veraltete Texte korrigieren, Test „jeder Eintrag ≤ 50 Wörter“ | – |
+| 6 | Ablauftest: erstes Tor in 2–4 h, zweites in ≤ 60 % der Zeit, jeder Modifikator ohne Softlock, 10 Sprünge ohne Zahlenexplosion | – |
+
+**Tor**
+
+- Bauplan `jumpGate`, Stufe 9, Voraussetzung `stationBuild2` und `planetLanding` (also **nicht** der ganze Baum, sonst wird es zu spät: der Bot braucht für alle Knoten ~3,2 h). Kosten 50.000 Cr + 300 Kristalle, Sonde 30 min (Rechenkerne kürzen bis 15 min). Stufe 8 bleibt optional.
+- 5 Segmente, Schiff muss am Access Point parken, Teilmengen erlaubt, Fortschritt geht nie verloren:
+
+| Segment | Metall | Kristalle | Credits |
+|---|---|---|---|
+| 1 Fundament | 20.000 | – | 50.000 |
+| 2 Ringsegment | 40.000 | 100 | – |
+| 3 Ringsegment | 60.000 | – | 100.000 |
+| 4 Feldspulen | 60.000 | 200 | – |
+| 5 Kalibrierung | 70.000 | 200 | 250.000 |
+| **Summe** | **250.000** | **500** | **400.000** |
+
+Erwartung für den Bot: Bauplan ab ~1:45 h, Tor fertig nach ~3–3,5 h.
+
+**Sternenstaub** (`src/core/prestige.ts`, alle Werte in `balance.ts`)
+
+```
+Laufwert       = verdiente Credits (inkl. Export) + 5 × Metall + 60 × Kristalle
+Sternenstaub   = floor(25 + 10 × √(Laufwert / 100.000))
+Produktion     × (1 + 0,01 × Sternenstaub insgesamt verdient)   // additiv, Ausgeben im Laden senkt nichts
+```
+
+Beim ersten Tor nach ~3,5 h liegt der Laufwert bei ~5–6 Mio., das ergibt ~95–100 Sternenstaub, also +~100 % Produktion im zweiten System. Die Spec hatte +2 % je Sternenstaub, das wären +200 %; ich schlage 1 % vor, damit 10 Sprünge im Rahmen bleiben (Test in Schritt 6, der Mk-Teil kommt mit M9).
+
+**Schwellen** (nach insgesamt verdientem Sternenstaub, automatisch): 50 Start mit Drohnen-Bauplan und 2 Drohnen · 100 Sonden −25 % · 200 Start mit allen Bauplänen der Stufen 1–3 · 400 erste Raumstation kommt mit 10 Drohnen.
+
+**Laden** (zieht nur vom Guthaben ab): Startkapital +100 Erz (10, bis 5×) · Frachtraum +10 % (15, bis 5×) · Vermessung −25 % Zeit (10, bis 2×) · Stationsbau −10 % (25, bis 3×) · Sondenantrieb −10 % (20, bis 3×) · zusätzlicher Schiffsslot (100, 1×).
+
+**Was den Sprung überlebt (C5):** Sternenstaub, Laden-Käufe, Zähler, Claude-Daten, Einstellungen, eingebaute Schiffsmodule. Schiffsfarben gibt es noch nicht; sobald es sie gibt, liegen sie ebenfalls in `meta`. Alles andere beginnt neu. Was gerade unterwegs ist (Sonde, Vermessung, Flug), nennt der Dialog vor dem Sprung.
+
+**Zielsysteme (R20, C10):** Beim Sprung 3 Systeme zur Wahl (aus altem Seed + Sprungzahl, reproduzierbar), dazu die Schwierigkeit. Modifikatoren für den Anfang, nur aus schon vorhandenen Systemen: Blasser Stern (Solar −30 %, Kristalle +50 %), Doppelstern (Solar +40 %, Flugzeiten +25 %), Helion-Revier (Besucher ×3, Börse +20 %), Kristallnebel (Kristalle ×2, Erz −20 %), Ruhiges System (keiner). Weitere aus Abschnitt 5 kommen, wenn ihre Systeme existieren (z. B. Dichter Gürtel braucht Felder pro System).
+
+**Story (C1):** Bogen „Das Echo“ Einträge 1, 2, 3, 5, 6, 7, 8 als Logbuch, TALLY als trockener Bordcomputer; Eintrag 4 (Wrack-Expedition) kommt mit M10. Neue Trigger `goal`, `gate`, `jumps`.
 
 ## 1. Bestandsaufnahme
 
