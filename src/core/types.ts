@@ -336,7 +336,12 @@ export type StoryTrigger =
   | { kind: "visits"; count: number }
   | { kind: "stations"; count: number }
   /** Aurex's start aid arrived. */
-  | { kind: "aid" };
+  | { kind: "aid" }
+  /** A goal of the goal bar is reached. */
+  | { kind: "goal"; id: string }
+  /** Finished jump gate segments. */
+  | { kind: "gate"; segments: number }
+  | { kind: "jumps"; count: number };
 
 /** Condition of a goal in the goal bar: always a check of the state, never a counted event, so it works offline too. */
 export type GoalCondition =

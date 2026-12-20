@@ -20,5 +20,13 @@ export const story: readonly StoryEntry[] = [
   { id: "firstVisitor", from: "ship", titleKey: "story.firstVisitor.title", bodyKey: "story.firstVisitor.body", trigger: { kind: "visits", count: 1 } },
   { id: "helionDock", from: "helion", titleKey: "story.helionDock.title", bodyKey: "story.helionDock.body", trigger: { kind: "visits", count: 15 } },
   { id: "helionSpy", from: "ship", titleKey: "story.helionSpy.title", bodyKey: "story.helionSpy.body", trigger: { kind: "visits", count: 60 } },
+  // "Das Echo" (C1): the signal from the belt is a building plan for the gate; TALLY is the ship's voice.
+  { id: "gateBlueprint", from: "aurex", titleKey: "story.gateBlueprint.title", bodyKey: "story.gateBlueprint.body", trigger: { kind: "goal", id: "gateBlueprint" } },
+  { id: "gateHalf", from: "ship", titleKey: "story.gateHalf.title", bodyKey: "story.gateHalf.body", trigger: { kind: "gate", segments: 3 } },
+  { id: "firstJump", from: "ship", titleKey: "story.firstJump.title", bodyKey: "story.firstJump.body", trigger: { kind: "jumps", count: 1 } },
+  { id: "fragment2", from: "ship", titleKey: "story.fragment2.title", bodyKey: "story.fragment2.body", trigger: { kind: "jumps", count: 2 } },
+  { id: "fragment3", from: "ship", titleKey: "story.fragment3.title", bodyKey: "story.fragment3.body", trigger: { kind: "jumps", count: 3 } },
+  { id: "fragment4", from: "ship", titleKey: "story.fragment4.title", bodyKey: "story.fragment4.body", trigger: { kind: "jumps", count: 4 } },
+  { id: "fragment5", from: "ship", titleKey: "story.fragment5.title", bodyKey: "story.fragment5.body", trigger: { kind: "jumps", count: 5 } },
   { id: "helionOffer", from: "helion", titleKey: "story.helionOffer.title", bodyKey: "story.helionOffer.body", trigger: { kind: "visits", count: 200 } },
 ];

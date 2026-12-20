@@ -22,6 +22,12 @@ function triggered(state: GameState, t: StoryTrigger): boolean {
       return state.stations.length >= t.count;
     case "aid":
       return state.stats.aid > 0;
+    case "goal":
+      return state.goals.done.includes(t.id);
+    case "gate":
+      return state.gate.segment >= t.segments;
+    case "jumps":
+      return state.meta.jumps >= t.count;
   }
 }
 
