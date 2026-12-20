@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FPS_OPTIONS, generateSystem, type GameState, type TextureQuality } from "../core";
+import { FPS_OPTIONS, RESERVE_OPTIONS, generateSystem, type GameState, type TextureQuality } from "../core";
 import { hookStatus, installHooks, removeHooks, type HookStatus } from "../bridge/claude";
 import { isTauri } from "../bridge/tauri";
 import { t } from "../content/i18n";
@@ -109,6 +109,7 @@ function Graphics({ state }: { state: GameState }) {
 }
 
 function Game({ state }: { state: GameState }) {
+  const update = useGame((s) => s.updateSettings);
   const name = generateSystem(state.systemSeed).name;
   return (
     <>
@@ -118,6 +119,15 @@ function Game({ state }: { state: GameState }) {
       </Row>
       <Row title={t("settings.game.menu")} desc={t("settings.game.menuDesc")}>
         <button onClick={() => void exitToMenu()}>{t("settings.game.menuButton")}</button>
+      </Row>
+      <Row title={t("settings.reserve")} desc={t("settings.reserve.desc")}>
+        <div className="segmented">
+          {RESERVE_OPTIONS.map((r) => (
+            <button key={r} className={state.settings.autoReserve === r ? "active" : ""} onClick={() => update({ autoReserve: r })}>
+              {Math.round(r * 100)} %
+            </button>
+          ))}
+        </div>
       </Row>
     </>
   );

@@ -3,7 +3,7 @@ import {
   buyModule, defense, dismissTrader, installModule, maxHull, miningBonus, moduleSlots, moduleValue, removeModule, stationOffers,
   type ModuleOffer, type ShipModule,
   bayKeys, bayType, canBuy, depotCount, formatNumber, generatorAvailable, generatorCost, layoutStrength, maxLevel, moveBay, panelEnergy, parseBayKey, slotBonus,
-  slotFromDepot, slotTypeAt, sunFactor, unslot, slotMk, genFactor, generationBlock, generationCost, upgradeGeneration, cargoCap, dockedAtTrade, shipMass, travelFuel, type BaseId, type GameState, type GeneratorDef,
+  slotFromDepot, slotTypeAt, sunFactor, unslot, slotMk, genFactor, generationBlock, generationCost, upgradeGeneration, buyMax, maxAffordable, automationOwned, setAuto, cargoCap, dockedAtTrade, shipMass, travelFuel, type BaseId, type GameState, type GeneratorDef,
 } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -228,6 +228,11 @@ export function Interior({ state, base }: { state: GameState; base: BaseId }) {
                     <text x={cx} y={110} className="slot-mark">
                       {look.mark}
                     </text>
+                    {bay.auto && (
+                      <text x={cx} y={88} className="slot-level">
+                        {t("auto.on")}
+                      </text>
+                    )}
                     {/* Stacked units: the slot fills up with its level. */}
                     {Array.from({ length: Math.min(bay.level, max) }, (_, n) => (
                       <rect key={n} x={x + 7 + (n % 5) * 21} y={162 - Math.floor(n / 5) * 22} width={17} height={18} rx={3} fill={look.color} opacity={0.55 + 0.045 * n} />
@@ -268,6 +273,11 @@ export function Interior({ state, base }: { state: GameState; base: BaseId }) {
               )}
               <BuyButton def={rules.generators.find((g) => g.id === sel.kind)!} at={selected} state={state} onBuy={buy} />
               <MkButton at={selected} state={state} />
+              {automationOwned(state, rules) && (
+                <label className="hint" title={t("auto.help")}>
+                  <input type="checkbox" checked={sel.auto === true} onChange={(e) => update((s) => setAuto(s, rules, selected, e.target.checked))} /> {t("auto.toggle")}
+                </label>
+              )}
               <button
                 onClick={() => {
                   update((s) => unslot(s, selected));
@@ -320,10 +330,14 @@ function BuyButton({ def, at, state, onBuy }: { def: GeneratorDef; at: string; s
   const bay = state.bays[at];
   const full = bay ? bay.level >= maxLevel(rules, at) : false;
   if (full) return null;
+  const n = maxAffordable(state, def, rules, at);
   return (
-    <button disabled={!canBuy(state, def, rules, parseBayKey(at)?.base)} onClick={() => onBuy(def, at)}>
-      {t("interior.buyHere")} · {formatNumber(generatorCost(def, state.generators[def.id] ?? 0))} {t(`resource.${def.cost.resource}`)}
-    </button>
+    <>
+      <button disabled={!canBuy(state, def, rules, parseBayKey(at)?.base)} onClick={() => onBuy(def, at)}>
+        {t("interior.buyHere")} · {formatNumber(generatorCost(def, state.generators[def.id] ?? 0))} {t(`resource.${def.cost.resource}`)}
+      </button>
+      {n > 1 && <button onClick={() => update((s) => buyMax(s, def, rules, at))}>{t("interior.buyMax", { n })}</button>}
+    </>
   );
 }
 

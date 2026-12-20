@@ -125,7 +125,9 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
   const done = updateGoals(applyStarterAid(collected, rules), rules);
   // Credits earned in this step: trade, export, visitors, rent, goal rewards (nothing in a step spends credits).
   const gain = done.resources.credits.sub(input.resources.credits).toNumber();
-  return gain > 0 ? { ...done, stats: { ...done.stats, earnedCredits: done.stats.earnedCredits.add(gain) } } : done;
+  const counted = gain > 0 ? { ...done, stats: { ...done.stats, earnedCredits: done.stats.earnedCredits.add(gain) } } : done;
+  // Aurex automation spends ore or metal only, after the credits are counted.
+  return autoBuy(counted, rules);
 }
 
 /**
@@ -215,4 +217,64 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     station: newStation(),
     vessel: newVessel(),
   };
+}
+
+// ---------- comfort: buy max, Aurex automation (R14) ----------
+
+/** Buys units for one slot until it is full or the money runs out. */
+export function buyMax(state: GameState, def: GeneratorDef, rules: GameRules, at: string): GameState {
+  let s = state;
+  for (;;) {
+    const next = buyGenerator(s, def, rules, at);
+    if (next === s) return s;
+    s = next;
+  }
+}
+
+/** How many units "buy max" would get right now (for the button). */
+export function maxAffordable(state: GameState, def: GeneratorDef, rules: GameRules, at: string): number {
+  let n = 0;
+  let s = state;
+  for (;;) {
+    const next = buyGenerator(s, def, rules, at);
+    if (next === s) return n;
+    s = next;
+    n += 1;
+  }
+}
+
+export const automationOwned = (state: GameState, rules: GameRules): boolean =>
+  rules.upgrades.some((u) => u.effect.kind === "automation" && state.upgrades.includes(u.id));
+
+/** Switches "fill by itself" for a filled slot (needs the licence to switch on). */
+export function setAuto(state: GameState, rules: GameRules, key: string, on: boolean): GameState {
+  const bay = state.bays[key];
+  if (!bay || (on && !automationOwned(state, rules)) || (bay.auto === true) === on) return state;
+  const next = { ...bay };
+  if (on) next.auto = true;
+  else delete next.auto;
+  return { ...state, bays: { ...state.bays, [key]: next } };
+}
+
+/**
+ * Slots switched to automatic buy their units, only from the hold and only while the reserve share of the
+ * paying resource stays there afterwards, so saving for a goal is never disturbed.
+ */
+export function autoBuy(state: GameState, rules: GameRules): GameState {
+  if (!automationOwned(state, rules)) return state;
+  const keep = 1 - state.settings.autoReserve;
+  let s = state;
+  for (const [key, bay] of Object.entries(state.bays)) {
+    if (!bay.auto) continue;
+    const def = rules.generators.find((g) => g.id === bay.kind);
+    if (!def) continue;
+    for (;;) {
+      const cost = generatorCost(def, s.generators[def.id] ?? 0).toNumber();
+      if (cost > s.resources[def.cost.resource].toNumber() * keep) break;
+      const next = buyGenerator(s, def, rules, key);
+      if (next === s) break;
+      s = next;
+    }
+  }
+  return s;
 }

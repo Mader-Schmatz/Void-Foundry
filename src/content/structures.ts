@@ -67,5 +67,6 @@ export const upgrades: readonly UpgradeDef[] = [
   { id: "smelterPatent", nameKey: "upgrade.smelterPatent", descKey: "upgrade.smelterPatent.desc", cost: { resource: "credits", amount: 1500 }, effect: { kind: "multiplier", target: "metal", value: 1.5 } },
   { id: "longRangeRelay", nameKey: "upgrade.longRangeRelay", descKey: "upgrade.longRangeRelay.desc", cost: { resource: "credits", amount: 3000 }, effect: { kind: "offlineCap", hours: 12 } },
   { id: "aurexContacts", nameKey: "upgrade.aurexContacts", descKey: "upgrade.aurexContacts.desc", cost: { resource: "credits", amount: 6000 }, effect: { kind: "multiplier", target: "credits", value: 1.4 } },
+  { id: "aurexAutomation", nameKey: "upgrade.aurexAutomation", descKey: "upgrade.aurexAutomation.desc", cost: { resource: "credits", amount: 25_000 }, effect: { kind: "automation" } },
   { id: "layoutOptimizer", nameKey: "upgrade.layoutOptimizer", descKey: "upgrade.layoutOptimizer.desc", cost: { resource: "credits", amount: 4000 }, effect: { kind: "layoutStrength", value: 0.5 } },
 ];

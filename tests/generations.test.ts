@@ -120,3 +120,62 @@ describe("new slots (M9 step 3)", () => {
     expect(baySlots(s, rules, "s1", "slot")).toBe(6);
   });
 });
+
+describe("comfort (M9 step 4)", () => {
+  /** A ship with 3 mining drones in slot 0 and lots of ore. */
+  async function drones(ore: number) {
+    const s = newGame(0, 0, 1, "alpha");
+    return {
+      ...s,
+      generators: { miningDrone: 3 },
+      bays: { "ship:slot:0": { kind: "miningDrone", level: 3, target: "field:alpha" } },
+      resources: { ...s.resources, ore: D(ore) },
+      tech: { unlocked: ["miningDrone", "aurexAutomation"], probe: null },
+    } as GameState;
+  }
+
+  it("buy max fills a slot as far as the money goes", async () => {
+    const { buyMax, maxAffordable } = await import("../src/core");
+    const def = rules.generators.find((g) => g.id === "miningDrone")!;
+    const s = await drones(1e6);
+    expect(maxAffordable(s, def, rules, "ship:slot:0")).toBe(7);
+    const full = buyMax(s, def, rules, "ship:slot:0");
+    expect(full.bays["ship:slot:0"]?.level).toBe(10);
+    expect(full.generators.miningDrone).toBe(10);
+    const poor = await drones(30);
+    expect(buyMax(poor, def, rules, "ship:slot:0").bays["ship:slot:0"]?.level).toBe(4);
+  });
+
+  it("automation needs the licence, buys only from surplus and keeps the reserve", async () => {
+    const { autoBuy, setAuto, buyUpgrade, generatorCost } = await import("../src/core");
+    const def = rules.generators.find((g) => g.id === "miningDrone")!;
+    let s = await drones(60);
+    expect(setAuto(s, rules, "ship:slot:0", true)).toBe(s);
+    s = { ...s, resources: { ...s.resources, credits: D(25_000) } };
+    s = buyUpgrade(s, rules.upgrades.find((u) => u.id === "aurexAutomation")!, rules);
+    s = setAuto(s, rules, "ship:slot:0", true);
+    expect(s.bays["ship:slot:0"]?.auto).toBe(true);
+    const after = autoBuy(s, rules);
+    const level = after.bays["ship:slot:0"]!.level;
+    expect(level).toBeGreaterThan(3);
+    expect(level).toBeLessThan(10);
+    // The last unit bought left at least half of the ore before it; the next one would not.
+    expect(generatorCost(def, after.generators.miningDrone!).toNumber()).toBeGreaterThan(after.resources.ore.toNumber() * 0.5);
+    expect(after.resources.ore.toNumber()).toBeGreaterThan(0);
+    // Off again: nothing more is bought.
+    const off = setAuto(after, rules, "ship:slot:0", false);
+    expect(off.bays["ship:slot:0"]?.auto).toBeUndefined();
+    const rich = { ...off, resources: { ...off.resources, ore: D(1e9) } };
+    expect(autoBuy(rich, rules)).toBe(rich);
+  });
+
+  it("automation runs in the step, offline too, and survives save and load", async () => {
+    const { buyUpgrade, setAuto, step } = await import("../src/core");
+    let s = await drones(1e5);
+    s = { ...s, resources: { ...s.resources, credits: D(25_000) } };
+    s = setAuto(buyUpgrade(s, rules.upgrades.find((u) => u.id === "aurexAutomation")!, rules), rules, "ship:slot:0", true);
+    expect(deserialize(serialize(s, 0)).bays["ship:slot:0"]?.auto).toBe(true);
+    const later = step(s, 60_000, rules);
+    expect(later.bays["ship:slot:0"]?.level).toBe(10);
+  });
+});

@@ -10,8 +10,9 @@ describe("settings", () => {
   });
 
   it("an invalid or missing value falls back to its default, the others stay", () => {
-    const s = parseSettings({ maxFps: 77, textureQuality: "high", notifyWhenWaiting: true, throttleBackground: "yes" });
-    expect(s).toEqual({ maxFps: 60, textureQuality: "high", notifyWhenWaiting: true, throttleBackground: true });
+    const s = parseSettings({ maxFps: 77, textureQuality: "high", notifyWhenWaiting: true, throttleBackground: "yes", autoReserve: 0.3 });
+    expect(s).toEqual({ maxFps: 60, textureQuality: "high", notifyWhenWaiting: true, throttleBackground: true, autoReserve: 0.5 });
+    expect(parseSettings({ autoReserve: 0.25 }).autoReserve).toBe(0.25);
     expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
   });
 

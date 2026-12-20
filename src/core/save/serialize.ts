@@ -9,8 +9,8 @@ import { newGate } from "../gate";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV27 {
-  version: 27;
+interface SaveV28 {
+  version: 28;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -44,7 +44,7 @@ interface SaveV27 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV27 = {
+  const save: SaveV28 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -296,7 +296,7 @@ function parseBays(value: unknown): Record<string, Bay> {
   for (const [key, b] of Object.entries(value)) {
     if (!/^(ship|s\d+):(solar|slot):\d+$/.test(key) || !isRecord(b) || typeof b.kind !== "string" || typeof b.level !== "number" || b.level < 1) continue;
     const target = typeof b.target === "string" && /^(field|planet):/.test(b.target) ? b.target : null;
-    out[key] = { kind: b.kind, level: Math.floor(b.level), target };
+    out[key] = b.auto === true ? { kind: b.kind, level: Math.floor(b.level), target, auto: true } : { kind: b.kind, level: Math.floor(b.level), target };
   }
   return out;
 }

@@ -215,6 +215,8 @@ export interface Settings {
   throttleBackground: boolean;
   /** Detail of planet, asteroid and ship textures. */
   textureQuality: TextureQuality;
+  /** Aurex automation buys only while this share of the paying resource stays in the hold (0.25 / 0.5 / 0.75). */
+  autoReserve: number;
 }
 
 export interface FieldState {
@@ -326,7 +328,9 @@ export interface UpgradeDef {
     | { kind: "multiplier"; target: UpgradeTarget; value: number }
     | { kind: "offlineCap"; hours: number }
     /** Strengthens all neighbourhood bonuses in the ship (added to the layout strength). */
-    | { kind: "layoutStrength"; value: number };
+    | { kind: "layoutStrength"; value: number }
+    /** Slots switched to "fill by itself" buy their units from surplus (R14). */
+    | { kind: "automation" };
   requires?: Requirement;
 }
 
@@ -513,6 +517,8 @@ export interface Bay {
   level: number;
   /** Drone slots: where the drones mine ("field:x" or "planet:y"), always on site; null = not deployed. */
   target: string | null;
+  /** Aurex automation: the slot fills itself from surplus (missing = off). */
+  auto?: boolean;
 }
 
 export type ModuleCategory = "mining" | "hull" | "defense";
