@@ -137,6 +137,8 @@ function owns(state: GameState, u: TechUnlock): boolean {
       return state.stations.length > 0;
     case "droneRange":
       return false;
+    case "gate":
+      return state.gate.segment > 0 || state.gate.delivered.metal + state.gate.delivered.crystals + state.gate.delivered.credits > 0;
   }
 }
 

@@ -22,5 +22,7 @@ export const goals: readonly GoalDef[] = [
   { id: "secondStation", textKey: "goal.secondStation", done: { kind: "stations", count: 2 }, reward: { resource: "credits", amount: 1000 } },
   { id: "crystalTrade", textKey: "goal.crystalTrade", done: { kind: "tech", id: "tradeCrystals" } },
   { id: "planetLanding", textKey: "goal.planetLanding", done: { kind: "tech", id: "planetLanding" }, reward: { resource: "credits", amount: 3000 } },
-  { id: "wholeTree", textKey: "goal.wholeTree", done: { kind: "techAll" }, reward: { resource: "credits", amount: 10000 } },
+  { id: "gateBlueprint", textKey: "goal.gateBlueprint", done: { kind: "tech", id: "jumpGate" } },
+  { id: "gateFoundation", textKey: "goal.gateFoundation", done: { kind: "gate", segments: 1 } },
+  { id: "gateComplete", textKey: "goal.gateComplete", done: { kind: "gate", segments: 5 } },
 ];

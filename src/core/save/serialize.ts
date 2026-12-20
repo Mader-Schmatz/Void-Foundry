@@ -1,21 +1,23 @@
 import { D, type Decimal } from "../decimal";
 import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type GoalState, type MetaState, type SystemRecord, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type GoalState, type MetaState, type SystemRecord, type GateState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 import { parseSettings } from "../settings";
 import { newStation } from "../stations";
 import { newMeta } from "../prestige";
+import { newGate } from "../gate";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV23 {
-  version: 23;
+interface SaveV24 {
+  version: 24;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
   generators: Record<string, number>;
   stats: { producedOre: string; producedMetal: string; aid: number; exported: string; earnedCredits: string; minedCrystals: string; playMs: number };
   meta: SavedMeta;
+  gate: GateState;
   /** Plain numbers; null in saves migrated from v1. */
   claude: ClaudeState | null;
   settings: Settings;
@@ -40,7 +42,7 @@ interface SaveV23 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV23 = {
+  const save: SaveV24 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -48,6 +50,7 @@ export function serialize(state: GameState, savedAt: number): string {
     generators: { ...state.generators },
     stats: { producedOre: state.stats.producedOre.toString(), producedMetal: state.stats.producedMetal.toString(), aid: state.stats.aid, exported: state.stats.exported.toString(), earnedCredits: state.stats.earnedCredits.toString(), minedCrystals: state.stats.minedCrystals.toString(), playMs: state.stats.playMs },
     meta: saveMeta(state.meta),
+    gate: state.gate,
     claude: state.claude,
     settings: state.settings,
     systemSeed: state.systemSeed,
@@ -113,6 +116,7 @@ export function deserialize(json: string): GameState {
       playMs: nonNegative(stats.playMs),
     },
     meta: parseMeta(save.meta),
+    gate: parseGate(save.gate),
     claude: parseClaude(save.claude),
     settings: parseSettings(save.settings),
     systemSeed: parseSeed(save.systemSeed),
@@ -221,6 +225,16 @@ function parseMeta(value: unknown): MetaState {
     jumps: Math.floor(nonNegative(value.jumps)),
     systems,
     lifetime: { ore: dec("ore"), metal: dec("metal"), crystals: dec("crystals"), credits: dec("credits"), exported: dec("exported"), playMs: nonNegative(l.playMs) },
+  };
+}
+
+function parseGate(value: unknown): GateState {
+  const d = newGate();
+  if (!isRecord(value)) return d;
+  const dl = isRecord(value.delivered) ? value.delivered : {};
+  return {
+    segment: Math.floor(nonNegative(value.segment)),
+    delivered: { metal: nonNegative(dl.metal), crystals: nonNegative(dl.crystals), credits: nonNegative(dl.credits) },
   };
 }
 

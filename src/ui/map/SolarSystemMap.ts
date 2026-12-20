@@ -2,7 +2,7 @@ import { Application, Container, Graphics, Sprite, Text, Texture, type Federated
 import type { TextureQuality } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceDisc } from "../gfx/surfaceClient";
 import { SystemGeometry } from "../../core";
-import { beltRotation, createRng, deliveryOf, isHangar, storageFull, stationStacks, tradeLevel, visitorsPerSecond, parseLocation, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
+import { beltRotation, createRng, gateProgress, gateUnlocked, deliveryOf, isHangar, storageFull, stationStacks, tradeLevel, visitorsPerSecond, parseLocation, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
 import { t } from "../../content/i18n";
 import { rules } from "../../content/rules";
 import { hex, radialTexture, shade } from "./textures";
@@ -70,6 +70,8 @@ export class SolarSystemMap {
   private stations = new Container();
   private shuttles = new Container();
   private accessPoint = new Container();
+  private gateRing = new Graphics();
+  private gateKey = "";
   private accessLabel: Text | null = null;
   private probe = new Graphics();
   private probeRoute = new Graphics();
@@ -146,7 +148,7 @@ export class SolarSystemMap {
     }
     // Decoration must not swallow clicks meant for fields and planets below it
     // (the stage is interactive, so passive children would still be hit-tested).
-    for (const layer of [this.drones, this.shuttles, this.probe, this.probeRoute, this.accessPoint, this.storageMarks, this.selection, this.belt]) layer.eventMode = "none";
+    for (const layer of [this.drones, this.shuttles, this.probe, this.probeRoute, this.storageMarks, this.selection, this.belt]) layer.eventMode = "none";
     // A click on the ship opens its window; the camera follows it.
     this.ship.eventMode = "static";
     this.ship.cursor = "pointer";
@@ -589,13 +591,44 @@ export class SolarSystemMap {
     const label = new Text({ text: t("map.accessPoint"), style: { fill: 0xd9c38a, fontSize: 12, fontFamily: "Segoe UI, system-ui, sans-serif" } });
     label.anchor.set(0.5, 0);
     this.accessLabel = label;
-    this.accessPoint.addChild(glow, gate, label);
+    this.accessPoint.addChild(glow, gate, label, this.gateRing);
+    // Clickable: opens the jump gate construction site.
+    this.accessPoint.eventMode = "static";
+    this.accessPoint.cursor = "pointer";
+    this.accessPoint.hitArea = { contains: (px: number, py: number) => px * px + py * py <= 30 * 30 };
+    this.accessPoint.on("pointertap", (e: FederatedPointerEvent) => {
+      e.stopPropagation();
+      if (!this.drag?.moved) this.callbacks.onSelect("access");
+    });
     this.world.addChild(this.probeRoute, this.accessPoint, this.probe);
     this.probe.circle(0, 0, 3).fill(0xffffff).circle(0, 0, 6).stroke({ width: 1, color: 0xf0d58a, alpha: 0.7 });
     this.probe.visible = false;
   }
 
+  /** The gate ring around the access point: one arc per segment, solid when built, faint for the rest. */
+  private updateGateRing(state: GameState | null): void {
+    if (!state || !gateUnlocked(state, rules)) {
+      if (this.gateKey !== "") this.gateRing.clear();
+      this.gateKey = "";
+      return;
+    }
+    const n = rules.gate.length;
+    const progress = gateProgress(state, rules);
+    const key = `${state.gate.segment}:${Math.floor(progress * 50)}`;
+    if (key === this.gateKey) return;
+    this.gateKey = key;
+    const g = this.gateRing.clear();
+    const r = 24;
+    const gap = 0.12;
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2 - Math.PI / 2 + gap / 2;
+      const a1 = ((i + 1) / n) * Math.PI * 2 - Math.PI / 2 - gap / 2;
+      g.moveTo(Math.cos(a0) * r, Math.sin(a0) * r).arc(0, 0, r, a0, a1).stroke({ width: 3, color: 0xc9a24a, alpha: i < state.gate.segment ? 0.95 : 0.18 });
+    }
+  }
+
   private updateProbe(state: GameState | null, now: number, z: number): void {
+    this.updateGateRing(state);
     if (this.accessLabel) {
       this.accessLabel.scale.set(1 / z);
       this.accessLabel.y = 16 / Math.max(z, 1);

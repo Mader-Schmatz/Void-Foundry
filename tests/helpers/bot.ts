@@ -61,12 +61,20 @@ export function runBot(rules: GameRules, o: BotOptions): BotResult {
   // The nearest outer field: crystals for the higher research (as the goal bar tells the player).
   const outer = rules.fields.filter((f) => (f.radial ?? 0) > 0 && !f.danger).sort((a, b) => (a.radial ?? 0) - (b.radial ?? 0))[0]!;
   const end = now + o.minutes * 60_000;
+  const gatePath = new Set<string>();
+  const addPath = (id: string) => {
+    if (gatePath.has(id)) return;
+    gatePath.add(id);
+    rules.tech.find((n) => n.id === id)?.prerequisites.forEach(addPath);
+  };
+  rules.tech.filter((n) => n.unlocks.kind === "gate").forEach((n) => addPath(n.id));
   let stuck = false;
 
   while (now < end) {
     s = C.step(s, act, rules);
     now += act;
     for (const id of s.tech.unlocked) mark(`tech:${id}`);
+    o.onRound?.(s, minute());
     if (s.ship.travel) continue;
     const at = s.ship.at!;
 
@@ -77,8 +85,19 @@ export function runBot(rules: GameRules, o: BotOptions): BotResult {
       continue;
     }
     if (at === C.ACCESS_LOCATION) {
+      // Jump gate: deliver what the hold has, then back to work.
+      if (C.canDeliverGate(s, rules) && apply(C.deliverGate(s, rules))) {
+        for (let i = 1; i <= rules.gate.length; i++) if (s.gate.segment >= i) mark(`gate:${i}`);
+      }
       apply(C.travel(s, rules, home, now));
       continue;
+    }
+    const gateOpen = C.gateUnlocked(s, rules) && !C.gateComplete(s, rules);
+    if (gateOpen) {
+      const missing = C.gateMissing(s, rules);
+      const load = Math.min(missing.metal, 0.9 * C.cargoCap(s, rules));
+      const ready = s.resources.metal.toNumber() >= load && s.resources.crystals.toNumber() >= Math.min(missing.crystals, 1) * missing.crystals && s.resources.credits.toNumber() >= missing.credits;
+      if (ready && apply(C.travel(s, rules, C.ACCESS_LOCATION, now))) continue;
     }
     // Research blocked by crystals only: take the ship's drones to the outer field.
     const crystalBlocked = !s.tech.probe && rules.tech.some((n) => C.techReachable(s, n) && (n.crystals ?? 0) > 0 && !C.canLaunchProbe(s, rules, n) && C.canLaunchProbe({ ...s, resources: { ...s.resources, crystals: s.resources.crystals.add(1e9) } }, rules, n));
@@ -94,12 +113,13 @@ export function runBot(rules: GameRules, o: BotOptions): BotResult {
     }
     // Contracts and market.
     for (const c of s.station.contracts) if (C.canFulfil(s, c.id) && c.reward.resource === "credits") apply(C.fulfilContract(s, c.id));
-    if (C.dockedAtTrade(s)) {
+    if (C.dockedAtTrade(s) && !gateOpen) {
       if (s.resources.metal.toNumber() > 0.5 * C.cargoCap(s, rules)) apply(C.sellAtMarket(s, rules, "metal", 0.5, now));
     }
     // Probe: cheapest reachable node.
     if (!s.tech.probe) {
-      const cand = rules.tech.filter((n) => C.canLaunchProbe(s, rules, n)).sort((a, b) => a.tier - b.tier);
+      // Like the goal bar: the way to the jump gate first, then the cheapest.
+      const cand = rules.tech.filter((n) => C.canLaunchProbe(s, rules, n)).sort((a, b) => Number(!gatePath.has(a.id)) - Number(!gatePath.has(b.id)) || a.tier - b.tier);
       if (cand[0]) apply(C.launchProbe(s, rules, cand[0], now));
     }
     if (C.canBuildStation(s, rules) && apply(C.buildStation(s, rules))) mark(`station:${s.stations.length}`);
@@ -140,7 +160,6 @@ export function runBot(rules: GameRules, o: BotOptions): BotResult {
     }
     const drones = (s.generators.miningDrone ?? 0) + (s.generators.heavyDrone ?? 0);
     if (drones === 0 && !s.tech.probe && minute() > 10) stuck = true;
-    o.onRound?.(s, minute());
   }
   return { state: s, events, longestIdle, stuck, nowMs: now };
 }

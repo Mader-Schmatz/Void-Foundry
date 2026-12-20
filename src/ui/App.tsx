@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { claudeBoost, currentGoal, formatNumber, generateSystem, rates, unreadCount, type GameState } from "../core";
 import { rules } from "../content/rules";
+import { GatePanel } from "./GatePanel";
 import { formatDuration, t } from "../content/i18n";
 import { BuildPanel } from "./BuildPanel";
 import { CloseView } from "./close/CloseView";
@@ -128,6 +129,7 @@ export function App() {
 
       {planet && <PlanetInfo planet={planet} index={system.planets.indexOf(planet)} state={state} onClose={() => setSelected(null)} />}
       {field && <FieldInfo field={field} state={state} onClose={() => setSelected(null)} />}
+      {selected === "access" && <GatePanel state={state} onClose={() => setSelected(null)} />}
       <StationWindows state={state} />
 
       <SkillTree state={state} />

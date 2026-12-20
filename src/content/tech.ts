@@ -30,11 +30,13 @@ const nodes: readonly TechNode[] = [
   { id: "longRangeRelay", nameKey: "upgrade.longRangeRelay", descKey: "tech.longRangeRelay", tier: 7, row: 0, prerequisites: ["droneFirmware"], cost: { resource: "credits", amount: 3000 }, unlocks: { kind: "upgrade", id: "longRangeRelay" } },
   { id: "aurexContacts", nameKey: "upgrade.aurexContacts", descKey: "tech.aurexContacts", tier: 7, row: 1, prerequisites: ["smelterPatent"], requires: { kind: "stations", count: 1 }, cost: { resource: "credits", amount: 6000 }, unlocks: { kind: "upgrade", id: "aurexContacts" } },
   { id: "planetLanding", nameKey: "tech.planetLanding.name", descKey: "tech.planetLanding", tier: 7, row: 2, prerequisites: ["tradeCrystals"], requires: { kind: "stations", count: 2 }, cost: { resource: "credits", amount: 8000 }, unlocks: { kind: "colonies" } },
+  // The jump gate: after stations II and planet landing, not the whole tree, so it fits 2-4 h (M8 plan).
+  { id: "jumpGate", nameKey: "tech.jumpGate.name", descKey: "tech.jumpGate", tier: 9, row: 2, prerequisites: ["stationBuild2", "planetLanding"], cost: { resource: "credits", amount: 50000 }, unlocks: { kind: "gate" } },
   { id: "planetTrade", nameKey: "tech.planetTrade.name", descKey: "tech.planetTrade", tier: 8, row: 2, prerequisites: ["planetLanding", "aurexContacts"], cost: { resource: "credits", amount: 15000 }, unlocks: { kind: "tradePosts" } },
 ];
 
 /** Crystals on top of the cost from tier 6 on: crystals are the research currency (roadmap 0.3, C7). TODO(balance). */
-export const crystalsByTier: Readonly<Record<number, number>> = { 6: 25, 7: 80, 8: 200 };
+export const crystalsByTier: Readonly<Record<number, number>> = { 6: 25, 7: 80, 8: 200, 9: 300 };
 
 export const tech: readonly TechNode[] = nodes.map((n) => (crystalsByTier[n.tier] ? { ...n, crystals: crystalsByTier[n.tier] } : n));
 
@@ -42,7 +44,7 @@ export const tech: readonly TechNode[] = nodes.map((n) => (crystalsByTier[n.tier
  * Round trip of the probe in seconds per tier: 10 s at the start, from tier 5 minutes (2/5/10/20 min), so
  * compute cores are worth something there (roadmap 0.3, A1). TODO(balance).
  */
-export const probeSeconds: readonly number[] = [10, 16, 24, 40, 120, 300, 600, 1200];
+export const probeSeconds: readonly number[] = [10, 16, 24, 40, 120, 300, 600, 1200, 1800];
 
 /** One compute core cuts 5 s off a probe trip, at most half of it. */
 export const probeBoost: ProbeBoostBalance = { msPerCore: 5000, maxShare: 0.5 };

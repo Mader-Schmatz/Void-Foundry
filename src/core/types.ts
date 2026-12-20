@@ -27,6 +27,8 @@ export interface GameState {
   };
   /** Survives jumps: stardust, history and lifetime counters. */
   meta: MetaState;
+  /** Jump gate under construction at the access point: segments done and what lies in the current one. */
+  gate: GateState;
   claude: ClaudeState;
   settings: Settings;
   /** Seed of the procedurally generated solar system; fixed for a playthrough. */
@@ -131,7 +133,9 @@ export type TechUnlock =
   /** One more space station may be built (the first node brings the blueprint). */
   | { kind: "stations" }
   /** Drones reach one field further along the belt. */
-  | { kind: "droneRange" };
+  | { kind: "droneRange" }
+  /** Blueprint of the jump gate at the access point. */
+  | { kind: "gate" };
 
 export interface TechNode {
   id: string;
@@ -346,7 +350,9 @@ export type GoalCondition =
   | { kind: "produced"; resource: "ore" | "metal"; amount: number }
   | { kind: "stations"; count: number }
   | { kind: "tradeStation" }
-  | { kind: "resource"; resource: ResourceId; amount: number };
+  | { kind: "resource"; resource: ResourceId; amount: number }
+  /** Finished jump gate segments. */
+  | { kind: "gate"; segments: number };
 
 export interface GoalDef {
   id: string;
@@ -354,6 +360,21 @@ export interface GoalDef {
   done: GoalCondition;
   /** Small thank-you from Aurex when the goal is reached. */
   reward?: { resource: ResourceId; amount: number };
+}
+
+export type GateGood = "metal" | "crystals" | "credits";
+
+export interface GateState {
+  /** Finished segments; the gate is complete when this reaches the number of segments. */
+  segment: number;
+  /** Delivered into the current segment. */
+  delivered: Record<GateGood, number>;
+}
+
+export interface GateSegmentDef {
+  id: string;
+  nameKey: string;
+  need: Record<GateGood, number>;
 }
 
 export interface SystemRecord {
@@ -581,6 +602,7 @@ export interface GameRules {
   story: readonly StoryEntry[];
   goals: readonly GoalDef[];
   prestige: PrestigeBalance;
+  gate: readonly GateSegmentDef[];
   structures: readonly StructureDef[];
   upgrades: readonly UpgradeDef[];
   colonies: ColonyBalance;

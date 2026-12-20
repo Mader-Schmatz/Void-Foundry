@@ -30,6 +30,8 @@ export function goalMet(state: GameState, rules: GameRules, c: GoalCondition): b
       return tradeBuilt(state);
     case "resource":
       return state.resources[c.resource].gte(c.amount);
+    case "gate":
+      return state.gate.segment >= c.segments;
   }
 }
 

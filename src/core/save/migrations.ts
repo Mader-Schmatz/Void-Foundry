@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 23;
+export const SAVE_VERSION = 24;
 
 type RawSave = Record<string, unknown>;
 
@@ -119,6 +119,8 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
       meta: { stardust: 0, stardustTotal: 0, jumps: 0, systems: [], lifetime: { ore: "0", metal: "0", crystals: "0", credits: "0", exported: "0", playMs: 0 } },
     };
   },
+  // v24: jump gate construction site at the access point (nothing built yet).
+  23: (save) => ({ ...save, gate: { segment: 0, delivered: { metal: 0, crystals: 0, credits: 0 } } }),
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

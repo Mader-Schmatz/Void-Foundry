@@ -18,6 +18,7 @@ export * from "./fields";
 export * from "./story";
 export * from "./goals";
 export * from "./prestige";
+export * from "./gate";
 export * from "./structures";
 export * from "./colonies";
 export * from "./tech";

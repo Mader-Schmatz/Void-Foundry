@@ -12,6 +12,7 @@ import { newVessel, stepHull, stepTrader } from "./vessel";
 import { applyStarterAid } from "./start";
 import { updateGoals } from "./goals";
 import { newMeta } from "./prestige";
+import { newGate } from "./gate";
 import type { BaseId, Difficulty, GameRules, GameState, GeneratorDef, SpaceStation } from "./types";
 
 
@@ -190,6 +191,7 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     generators: {},
     stats: { producedOre: D(0), producedMetal: D(0), aid: 0, exported: D(0), earnedCredits: D(0), minedCrystals: D(0), playMs: 0 },
     meta: newMeta(),
+    gate: newGate(),
     claude: emptyClaudeState(),
     settings: { ...DEFAULT_SETTINGS },
     systemSeed,

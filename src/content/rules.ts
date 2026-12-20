@@ -5,7 +5,8 @@ import { fieldBalance, fields, surveySeconds } from "./fields";
 import { generators } from "./generators";
 import { story } from "./story";
 import { goals } from "./goals";
+import { gate } from "./gate";
 import { probeBoost, probeSeconds, tech } from "./tech";
 import { structures, upgrades } from "./structures";
 
-export const rules: GameRules = { generators, fields, story, goals, structures, upgrades, colonies, tech, probeSeconds, probeBoost, surveySeconds, fieldBalance, claude: claudeBalance, difficulty, storage, layout, bays, station, vessel, cargo, mass, start, prestige };
+export const rules: GameRules = { generators, fields, story, goals, structures, upgrades, colonies, tech, probeSeconds, probeBoost, surveySeconds, fieldBalance, claude: claudeBalance, difficulty, storage, layout, bays, station, vessel, cargo, mass, start, prestige, gate };
