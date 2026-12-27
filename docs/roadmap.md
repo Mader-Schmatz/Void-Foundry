@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** **M9 ist umgesetzt (2026-12-20, Saves v27–v28).** **M10 ist umgesetzt (2026-12-20, Saves v29–v31).** Nächster Schritt: Plan für M11 (Statistiken und Achievements).
+> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** **M9 ist umgesetzt (2026-12-20, Saves v27–v28).** **M10 ist umgesetzt (2026-12-20, Saves v29–v31).** Plan für M11 (Statistiken und Achievements) steht in Abschnitt 0.7 und wartet auf Julians OK.
 > **Wo Julians Antworten dem Rest dieser Datei widersprechen, gelten seine Antworten (Abschnitt 0).**
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
@@ -324,6 +324,40 @@ Grundlage sind R8 mit A3, R9 mit C8, R16 (nur Module) und R10. Regel 1 gilt: Ang
 - Nie mehr als 5 offene Events, nichts Angenommenes verschwindet, Ergebnisse warten auch nach 24 h offline.
 - Gleicher Seed, gleiche Events.
 - Erstes Tor weiter in 2–4 h, 10 Sprünge weiter unter 1e15/s.
+
+### 0.7 Plan für M11 – Statistiken und Achievements (Vorschlag vom 2026-12-27)
+
+Grundlage sind R11, R12 und die Liste in 5.5. Regel 4 gilt: Coding-Stats sind nur Anzeige, Coding-Achievements belohnen Gewohnheiten (Tage, Sessions, genutzte Wartezeit), nie Tokenmengen.
+
+**Reihenfolge und Save-Versionen**
+
+| Schritt | Inhalt | Save |
+|---|---|---|
+| 1 | Zähler: 14 Tages-Eimer für Coding-Stats (Tokens nach Typ, Tool-Calls, Sessions, Zeit „Claude arbeitet“ und „Claude wartet“), neue Spielzähler (Expeditionen, angenommene Events, erfüllte Aufträge, Besucher, Aktionen während Claude arbeitet, Stunden ohne Energiemangel) in diesem System und gesamt | v32 |
+| 2 | Fenster „Statistik“ mit X: Reiter Spiel (dieses System / gesamt) und Coding (heute / 7 Tage / gesamt) | – |
+| 3 | 24 Achievements als Daten in `src/content/achievements.ts`, Prüfung im Step (offline mit), Boni dauerhaft in `meta` (überleben den Sprung) | v33 |
+| 4 | Achievement-Ansicht im Statistik-Fenster, ruhige Meldung im Logbuch (kein Popup, kein Blinken) | – |
+| 5 | Tests und Doku | – |
+
+**Zähler (Schritt 1)**
+
+- Die Coding-Daten kommen wie bisher aus Transcripts und Hooks. Neu wird pro Kalendertag gezählt; nach 14 Tagen fällt der älteste Tag weg, die Gesamtsummen bleiben. Das hält den Save klein (CLAUDE.md: SQLite erst bei Bedarf).
+- „Wartezeit“ zeigt zwei Zahlen: wie lange Claude gearbeitet hat (deine Wartezeit) und wie lange Claude auf dich gewartet hat. Die UI meldet den Status, der Core zählt.
+- „Aktionen während Claude arbeitet“ zählt jede Spieler-Aktion, solange der Status „arbeitet“ ist. Genau dafür ist das Spiel gedacht.
+
+**Achievements (Schritt 3)** – Bonus in Klammern, alle zusammen etwa +35 %
+
+| Gruppe | Achievements |
+|---|---|
+| Abbau | Erster Brocken: 1 Drohne (+1 % Erz) · Schwarm: 50 Drohnen (+1 % Erz) · Volle Hangars: alle Drohnenslots des Schiffs voll (+2 % Erz) · Millionär in Tonnen: 1 Mio. Erz insgesamt (+1 % Erz) |
+| Verarbeitung | Erste Schmelze: 1 Metall (+1 % Metall) · Mk III: erster Mk-III-Slot (+1 % Metall) · Saubere Bilanz: 1 h ohne Energiemangel (+1 % Solar) |
+| Expansion | Netzwerk: 3 Stationen (+2 % Produktion) · Ganzer Gürtel: alle Felder vermessen (+1 % Erz) · Bodenkontakt: erster Außenposten (+1 % Credits) · Gefahrenzone: Drohnen in Epsilon (+1 % Kristalle) |
+| Handel | Erste Credits: 1.000 Cr verdient (+1 % Credits) · Gastgeber: 100 Besucher (+1 % Gebühren) · Zuverlässig: 25 Aufträge (+2 % Credits) |
+| Expeditionen | Ausflug: 1 Expedition (+1 % Kristalle) · Weitgereist: 25 Expeditionen (+2 % Produktion) · Signalspur: alle Logbucheinträge aus Expeditionen (+2 % Kristalle) |
+| Prestige | Torbauer: erstes Tor (+2 % Produktion) · Reisender: 3 Sprünge (+2 % Sternenstaub) · Fremdes Licht: ein Tor in einem System mit Modifikator (+2 % Sternenstaub) |
+| Coding | Schichtbeginn: erste Claude-Session (+1 % Erz) · Stammgast: an 7 Tagen gearbeitet (+1 % Produktion) · Langstrecke: 30 Tage (+2 % Produktion) · Gute Pause: 50 Aktionen, während Claude arbeitete (+1 % Erz) |
+
+Gestrichen aus 5.5: „Gießer“ (keine Legierung), „Börsenspekulant“ (Kursspiel lädt zum Warten auf Preise ein), „Hook gesetzt“ (das Spiel sieht den Hook nur, wenn er feuert; lieber kein Bonus fürs Einrichten). Die Boni werden addiert und wirken wie der Sternenstaub-Bonus auf die Produktion bzw. Credits, Sternenstaub oder Gebühren. Der Test „10 Sprünge < 1e15/s“ bleibt Pflicht.
 
 ## 1. Bestandsaufnahme
 
