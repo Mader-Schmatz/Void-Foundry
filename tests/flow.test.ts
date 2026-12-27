@@ -80,6 +80,16 @@ describe("jump gate cycle (M8)", () => {
     }
   });
 
+  it("achievements (M11): kept across 10 jumps, the jump achievements come, and all boni stay under +40 %", () => {
+    for (const { seed, r } of long) {
+      const ids = r.state.meta.achievements.map((a) => a.id);
+      expect(new Set(ids).size, `seed ${seed}`).toBe(ids.length);
+      expect(ids, `seed ${seed}`).toEqual(expect.arrayContaining(["firstRock", "gateBuilder", "traveller"]));
+      const sum = rules.achievements.filter((a) => ids.includes(a.id)).reduce((x, a) => x + a.bonus.value, 0);
+      expect(sum, `seed ${seed}`).toBeLessThan(0.4);
+    }
+  });
+
   it("every system modifier is playable without a softlock and its gate fits in 4 hours", () => {
     for (const m of rules.systems) {
       const r = runBot(rules, { seed: 7, minutes: 240, actEvery: 60, modifier: m.id });

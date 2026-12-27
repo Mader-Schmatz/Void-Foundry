@@ -144,6 +144,14 @@ Bekannt aus dem Bot: Credits stapeln sich ab Stunde 2 (über 1 Mio., großteils 
 - [x] Ablauftests: höchstens 5 offene Events, Expedition und Beute in jedem Lauf, 24 h weg ohne Verlust; erstes Tor weiter in 2–4 h (mit Expeditionsschiff beim Bot 0–13 min später)
 - Bekannt: Nicht eingesammelte Ergebnisse bleiben beim Sprung im alten System, nur ihr Sternenstaub kommt mit; eine laufende Mission endet beim Sprung. Das Sprungfenster sagt beides vorher.
 
+## M11 – Statistiken und Achievements (2026-12-27, Plan in `docs/roadmap.md` 0.7)
+- [x] Zähler (Save v32): Coding-Werte pro Kalendertag für die letzten 90 Tage (Tokens nach Typ, Tool-Calls, Sessions, Zeit „Claude arbeitet“ und „Claude wartet“), Tage mit Claude insgesamt; Spielzähler für dieses System und gesamt (Expeditionen, angenommene Events, erfüllte Aufträge, Besucher, Aktionen während Claude arbeitet, längste Zeit ohne Energiemangel)
+- [x] Fenster „Statistik“ mit X: Reiter Spiel (dieses System / gesamt), Coding (heute / 7 Tage / Monat / gesamt) mit Monatsübersicht (ein Balken pro Tag, laufender und die zwei vorigen Monate, wählbar Arbeitszeit, Sessions, Tool-Calls, Output)
+- [x] 24 Achievements als Daten in `src/content/achievements.ts`, Prüfung einmal pro Step (offline mit), gespeichert in `meta` und damit über den Sprung (Save v33). Alte Saves bekommen beim ersten Step, was sie schon erfüllen. Boni addieren sich (alle zusammen +35 %) und wirken auf Produktion, Erz, Metall, Kristalle, Credits, Solar, Gebühren oder Sternenstaub
+- [x] Reiter „Erfolge“ im Statistik-Fenster, Zähler am Statistik-Knopf für neue, ruhige Zeile im Logbuch (kein Popup)
+- [x] Tests: Tages-Eimer, Ansichten, Zähler, Save-Rundlauf und Fixtures v31/v32, Boni, Sprung; Ablauf: ein erster Lauf (4 h) bringt beim Bot 10 Achievements, über 10 Sprünge bleiben alle Boni unter +40 % und „< 1e15/s“ hält. Der Step kostet mit Prüfung etwa 0,02 ms mehr (0,10 statt 0,08 ms)
+- Bekannt: Die Zeiten „arbeitet“ und „wartet“ zählen nur, solange das Spiel läuft. „Fremdes Licht“ zählt erst ab v33, frühere Tore in Systemen mit Modifikator nicht rückwirkend.
+
 ## Offene Punkte
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).

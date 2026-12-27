@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** **M9 ist umgesetzt (2026-12-20, Saves v27–v28).** **M10 ist umgesetzt (2026-12-20, Saves v29–v31).** Plan für M11 (Statistiken und Achievements) steht in Abschnitt 0.7 und wartet auf Julians OK.
+> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** **M9 ist umgesetzt (2026-12-20, Saves v27–v28).** **M10 ist umgesetzt (2026-12-20, Saves v29–v31).** **M11 ist umgesetzt (2026-12-27, Saves v32–v33).**
 > **Wo Julians Antworten dem Rest dieser Datei widersprechen, gelten seine Antworten (Abschnitt 0).**
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
@@ -325,7 +325,7 @@ Grundlage sind R8 mit A3, R9 mit C8, R16 (nur Module) und R10. Regel 1 gilt: Ang
 - Gleicher Seed, gleiche Events.
 - Erstes Tor weiter in 2–4 h, 10 Sprünge weiter unter 1e15/s.
 
-### 0.7 Plan für M11 – Statistiken und Achievements (Vorschlag vom 2026-12-27, geändert am selben Tag)
+### 0.7 Plan für M11 – Statistiken und Achievements (umgesetzt am 2026-12-27)
 
 > Geändert nach Julians Rückmeldung (2026-12-27): Monatsansichten (90 Tage statt 14), die drei gestrichenen Achievements wandern als Figuren-Ideen in die „Später“-Liste (Abschnitt 8).
 
