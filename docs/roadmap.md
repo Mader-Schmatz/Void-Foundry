@@ -325,7 +325,9 @@ Grundlage sind R8 mit A3, R9 mit C8, R16 (nur Module) und R10. Regel 1 gilt: Ang
 - Gleicher Seed, gleiche Events.
 - Erstes Tor weiter in 2–4 h, 10 Sprünge weiter unter 1e15/s.
 
-### 0.7 Plan für M11 – Statistiken und Achievements (Vorschlag vom 2026-12-27)
+### 0.7 Plan für M11 – Statistiken und Achievements (Vorschlag vom 2026-12-27, geändert am selben Tag)
+
+> Geändert nach Julians Rückmeldung (2026-12-27): Monatsansichten (90 Tage statt 14), die drei gestrichenen Achievements wandern als Figuren-Ideen in die „Später“-Liste (Abschnitt 8).
 
 Grundlage sind R11, R12 und die Liste in 5.5. Regel 4 gilt: Coding-Stats sind nur Anzeige, Coding-Achievements belohnen Gewohnheiten (Tage, Sessions, genutzte Wartezeit), nie Tokenmengen.
 
@@ -333,15 +335,15 @@ Grundlage sind R11, R12 und die Liste in 5.5. Regel 4 gilt: Coding-Stats sind nu
 
 | Schritt | Inhalt | Save |
 |---|---|---|
-| 1 | Zähler: 14 Tages-Eimer für Coding-Stats (Tokens nach Typ, Tool-Calls, Sessions, Zeit „Claude arbeitet“ und „Claude wartet“), neue Spielzähler (Expeditionen, angenommene Events, erfüllte Aufträge, Besucher, Aktionen während Claude arbeitet, Stunden ohne Energiemangel) in diesem System und gesamt | v32 |
-| 2 | Fenster „Statistik“ mit X: Reiter Spiel (dieses System / gesamt) und Coding (heute / 7 Tage / gesamt) | – |
+| 1 | Zähler: 90 Tages-Eimer für Coding-Stats (Tokens nach Typ, Tool-Calls, Sessions, Zeit „Claude arbeitet“ und „Claude wartet“), neue Spielzähler (Expeditionen, angenommene Events, erfüllte Aufträge, Besucher, Aktionen während Claude arbeitet, Stunden ohne Energiemangel) in diesem System und gesamt | v32 |
+| 2 | Fenster „Statistik“ mit X: Reiter Spiel (dieses System / gesamt) und Coding (heute / 7 Tage / Monat / gesamt), dazu eine Monatsübersicht mit einem Balken pro Tag | – |
 | 3 | 24 Achievements als Daten in `src/content/achievements.ts`, Prüfung im Step (offline mit), Boni dauerhaft in `meta` (überleben den Sprung) | v33 |
 | 4 | Achievement-Ansicht im Statistik-Fenster, ruhige Meldung im Logbuch (kein Popup, kein Blinken) | – |
 | 5 | Tests und Doku | – |
 
 **Zähler (Schritt 1)**
 
-- Die Coding-Daten kommen wie bisher aus Transcripts und Hooks. Neu wird pro Kalendertag gezählt; nach 14 Tagen fällt der älteste Tag weg, die Gesamtsummen bleiben. Das hält den Save klein (CLAUDE.md: SQLite erst bei Bedarf).
+- Die Coding-Daten kommen wie bisher aus Transcripts und Hooks. Neu wird pro Kalendertag gezählt; gespeichert werden die letzten 90 Tage (rund 3 Monate, etwa 15–20 KB im Save), ältere Tage stecken nur noch in den Gesamtsummen. Die Monatsansicht zeigt den laufenden und die zwei vorigen Kalendermonate. SQLite erst, wenn mehr Verlauf gebraucht wird (CLAUDE.md: erst messen).
 - „Wartezeit“ zeigt zwei Zahlen: wie lange Claude gearbeitet hat (deine Wartezeit) und wie lange Claude auf dich gewartet hat. Die UI meldet den Status, der Core zählt.
 - „Aktionen während Claude arbeitet“ zählt jede Spieler-Aktion, solange der Status „arbeitet“ ist. Genau dafür ist das Spiel gedacht.
 
@@ -357,7 +359,7 @@ Grundlage sind R11, R12 und die Liste in 5.5. Regel 4 gilt: Coding-Stats sind nu
 | Prestige | Torbauer: erstes Tor (+2 % Produktion) · Reisender: 3 Sprünge (+2 % Sternenstaub) · Fremdes Licht: ein Tor in einem System mit Modifikator (+2 % Sternenstaub) |
 | Coding | Schichtbeginn: erste Claude-Session (+1 % Erz) · Stammgast: an 7 Tagen gearbeitet (+1 % Produktion) · Langstrecke: 30 Tage (+2 % Produktion) · Gute Pause: 50 Aktionen, während Claude arbeitete (+1 % Erz) |
 
-Gestrichen aus 5.5: „Gießer“ (keine Legierung), „Börsenspekulant“ (Kursspiel lädt zum Warten auf Preise ein), „Hook gesetzt“ (das Spiel sieht den Hook nur, wenn er feuert; lieber kein Bonus fürs Einrichten). Die Boni werden addiert und wirken wie der Sternenstaub-Bonus auf die Produktion bzw. Credits, Sternenstaub oder Gebühren. Der Test „10 Sprünge < 1e15/s“ bleibt Pflicht.
+Gestrichen aus 5.5: „Gießer“, „Börsenspekulant“, „Hook gesetzt“. Die ersten beiden kommen später als Figuren wieder (Abschnitt 8, „Figuren“). Die Boni werden addiert und wirken wie der Sternenstaub-Bonus auf die Produktion bzw. Credits, Sternenstaub oder Gebühren. Der Test „10 Sprünge < 1e15/s“ bleibt Pflicht.
 
 ## 1. Bestandsaufnahme
 
@@ -1288,6 +1290,11 @@ Die drei Punkte, die ich als Nächstes umsetzen würde: **Sicherer Start** (R1 +
 ## 8. „Später“-Liste
 
 Vorerst niedrige Priorität. Ausnahmen, die Gameplay sichtbar machen, stehen in Abschnitt 3: Torbaustelle auf der Karte (R3), Export-Hinweis am Lager (R2), Zielleiste (R4).
+
+**Figuren (Julian, 2026-12-27: im Hinterkopf behalten)**
+- Es soll später mehr Personen geben: Reisende, Händler und Ähnliches, die als Besucher, Events oder Auftraggeber auftauchen.
+- Ideen aus den gestrichenen M11-Achievements: ein **Gießer** (Handwerker, der mit Legierung kommt, falls es sie gibt) und ein **Börsenspekulant** (Händler mit schwankenden Angeboten, ohne dass man auf Kurse warten muss). „Hook gesetzt“ bleibt ohne Figur.
+- Vorhandene Ansätze dafür: reisender Händler, Helion-Besucher, Kristallsammler und Erzaufkäufer im Eingang.
 
 **Optik und 3D**
 - Miner-Modell weiter verfeinern (Julian war mit v2 noch nicht ganz zufrieden).
