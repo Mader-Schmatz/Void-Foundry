@@ -320,3 +320,14 @@ button.primary:disabled { opacity: 0.45; }
 .stats-chart { background: #141922; border: 1px solid #232a36; border-radius: 6px; margin-top: 8px; }
 .stats-chart .bar { fill: #4f6d8f; }
 .stats-chart .bar.today { fill: #8fb3d9; }
+.ach-list { list-style: none; padding: 0; margin: 4px 0 12px; }
+.ach-list .ach { display: flex; gap: 6px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid #232a36; opacity: 0.55; }
+.ach-list .ach.done { opacity: 1; }
+.ach-list .ach .ach-bonus { margin-left: auto; color: #a9c3e0; white-space: nowrap; }
+.ach-list .ach-new { color: #e6d39c; font-size: 0.85em; }
+.log-achievement { padding: 6px 10px; }
+.stats-window { max-height: 88vh; display: flex; flex-direction: column; }
+.stats-window .jump-body { overflow-y: auto; }
+.stats-controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.stats-chart { flex-shrink: 0; height: 96px; }
+.stats-axis { display: flex; justify-content: space-between; margin-top: -8px; font-size: 0.8em; }

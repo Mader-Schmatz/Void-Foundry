@@ -12,6 +12,7 @@ import {
   buyUpgrade,
   checkStory,
   markStoryRead,
+  markAchievementsSeen,
   projectStatuses,
   readNextStory,
   withSettings,
@@ -74,6 +75,7 @@ interface GameStore {
   tradePost: (planet: PlanetRef) => void;
   selectField: (id: string) => void;
   readStory: () => void;
+  seeAchievements: () => void;
   launch: (node: TechNode) => void;
   /** Open 3D close-up, null while the map is shown. */
   closeUp: CloseTarget | null;
@@ -150,6 +152,10 @@ export const useGame = create<GameStore>((set, get) => ({
   readStory: () => {
     const s = get().state;
     if (s) set({ state: markStoryRead(s) });
+  },
+  seeAchievements: () => {
+    const s = get().state;
+    if (s) set({ state: markAchievementsSeen(s) });
   },
   launch: (node) => {
     const s = get().state;

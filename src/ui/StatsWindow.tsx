@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { codingSummary, formatDuration, formatNumber, monthDays, systemCounts, totalCounts, lifetimeTotals, type CodingDay, type CodingRange, type GameState } from "../core";
+import { achievementBonus, codingSummary, formatDuration, formatNumber, monthDays, systemCounts, totalCounts, lifetimeTotals, type AchievementBonus, type AchievementDef, type CodingDay, type CodingRange, type GameState } from "../core";
 import { t } from "../content/i18n";
+import { rules } from "../content/rules";
+import { useGame } from "./store";
 import { localDay } from "../bridge/claude";
 
-type Tab = "game" | "coding";
+type Tab = "game" | "coding" | "achievements";
 type Metric = "workingMs" | "sessions" | "toolCalls" | "output";
 
 const value = (d: CodingDay, m: Metric): number => (m === "output" ? d.tokens.output : d[m]);
@@ -18,7 +20,7 @@ export function StatsWindow({ state, onClose }: { state: GameState; onClose: () 
   }, [onClose]);
   return (
     <div className="modal" role="dialog" onClick={onClose}>
-      <div className="settings-window jump-window" onClick={(e) => e.stopPropagation()}>
+      <div className="settings-window jump-window stats-window" onClick={(e) => e.stopPropagation()}>
         <header className="settings-title">
           <span>{t("stats.title")}</span>
           <button className="link" onClick={onClose} aria-label={t("menu.close")}>
@@ -27,13 +29,13 @@ export function StatsWindow({ state, onClose }: { state: GameState; onClose: () 
         </header>
         <div className="jump-body">
           <div className="segmented">
-            {(["game", "coding"] as const).map((x) => (
+            {(["game", "coding", "achievements"] as const).map((x) => (
               <button key={x} className={tab === x ? "active" : ""} onClick={() => setTab(x)}>
                 {t(`stats.tab.${x}`)}
               </button>
             ))}
           </div>
-          {tab === "game" ? <GameStats state={state} /> : <CodingStats state={state} />}
+          {tab === "game" ? <GameStats state={state} /> : tab === "coding" ? <CodingStats state={state} /> : <Achievements state={state} />}
         </div>
       </div>
     </div>
@@ -128,7 +130,7 @@ function CodingStats({ state }: { state: GameState }) {
         </tbody>
       </table>
       <h3>{t("stats.month")}</h3>
-      <div className="row">
+      <div className="stats-controls">
         <div className="segmented">
           {months.map((m) => (
             <button key={m} className={month === m ? "active" : ""} onClick={() => setMonth(m)}>
@@ -155,7 +157,58 @@ function CodingStats({ state }: { state: GameState }) {
           );
         })}
       </svg>
+      <div className="stats-axis hint">
+        <span>1.</span>
+        <span>15.</span>
+        <span>{days.length}.</span>
+      </div>
       <p className="hint">{t("stats.chartHelp")}</p>
+    </>
+  );
+}
+
+const GROUPS: AchievementDef["group"][] = ["mining", "processing", "expansion", "trade", "expeditions", "prestige", "coding"];
+const BONI: AchievementBonus[] = ["production", "ore", "metal", "crystals", "credits", "solar", "fees", "stardust"];
+const pct = (v: number) => String(Math.round(v * 100));
+
+/** Earned and open achievements by group; opening the tab marks the new ones as seen. */
+function Achievements({ state }: { state: GameState }) {
+  const see = useGame((s) => s.seeAchievements);
+  const have = state.meta.achievements;
+  // Which ones were new when the tab opened; they keep their mark while it stays open.
+  const [fresh] = useState(() => new Set(have.slice(state.meta.achievementsSeen).map((a) => a.id)));
+  useEffect(() => {
+    see();
+  }, [see, have.length]);
+  const total = BONI.map((k) => [k, achievementBonus(state, rules, k)] as const).filter(([, v]) => v > 0);
+  return (
+    <>
+      <p className="hint">{t("stats.achHelp", { have: have.length, all: rules.achievements.length })}</p>
+      {total.length > 0 && (
+        <p>
+          {t("stats.achTotal")}: {total.map(([k, v]) => t(`ach.bonus.${k}`, { value: pct(v) })).join(" · ")}
+        </p>
+      )}
+      {GROUPS.map((g) => (
+        <section key={g}>
+          <h3>{t(`stats.achGroup.${g}`)}</h3>
+          <ul className="ach-list">
+            {rules.achievements
+              .filter((a) => a.group === g)
+              .map((a) => {
+                const done = have.some((x) => x.id === a.id);
+                return (
+                  <li key={a.id} className={done ? "ach done" : "ach"}>
+                    <strong>{t(a.nameKey)}</strong>
+                    {fresh.has(a.id) && <span className="ach-new"> {t("stats.achNew")}</span>}
+                    <span className="hint"> {t(a.descKey)}</span>
+                    <span className="ach-bonus">{t(`ach.bonus.${a.bonus.kind}`, { value: pct(a.bonus.value) })}</span>
+                  </li>
+                );
+              })}
+          </ul>
+        </section>
+      ))}
     </>
   );
 }

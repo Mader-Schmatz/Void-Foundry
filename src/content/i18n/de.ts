@@ -258,6 +258,8 @@ export const de = {
   "story.radioEcho.title": "Funkecho",
   "story.radioEcho.body": "Ein Echo auf einer toten Frequenz, nur Sekunden lang. TALLY hat es gespeichert: dieselbe Signatur wie das Signal hinter dem Tor. Jemand hat hier schon einmal gerufen.",
   "stats.button": "Statistik",
+  "stats.buttonCount": "Statistik ({count})",
+  "log.achievement": "Erfolg erreicht",
   "ach.firstRock": "Erster Brocken",
   "ach.firstRock.desc": "Die erste Drohne gebaut.",
   "ach.swarm": "Schwarm",

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { claudeBoost, expeditionUnlocked, currentGoal, formatNumber, generateSystem, rates, unreadCount, type GameState } from "../core";
+import { claudeBoost, expeditionUnlocked, currentGoal, formatNumber, generateSystem, rates, unreadCount, unseenAchievements, type GameState } from "../core";
 import { rules } from "../content/rules";
 import { GatePanel } from "./GatePanel";
 import { StardustWindow } from "./StardustWindow";
@@ -130,7 +130,9 @@ export function App() {
             {t("menu.build")}
           </button>
           <button onClick={() => useGame.getState().setShipWindow("overview")}>{t("ship.button")}</button>
-          <button onClick={() => setStatsOpen(true)}>{t("stats.button")}</button>
+          <button onClick={() => setStatsOpen(true)} className={unseenAchievements(state) > 0 ? "has-unread" : ""}>
+            {unseenAchievements(state) > 0 ? t("stats.buttonCount", { count: unseenAchievements(state) }) : t("stats.button")}
+          </button>
           {state.meta.stardustTotal > 0 && <button onClick={() => setStardustOpen(true)}>{t("stardust.button", { value: formatNumber(state.meta.stardust) })}</button>}
           <button onClick={() => setSettingsOpen(true)} aria-label={t("settings.window")} title={t("settings.window")}>
             ⚙
