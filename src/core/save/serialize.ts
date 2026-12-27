@@ -490,6 +490,8 @@ function parseClaude(value: unknown): ClaudeState {
       toolCalls: num(totals.toolCalls),
       sessions: num(totals.sessions),
       cores: num(totals.cores),
+      workingMs: num(totals.workingMs),
+      waitingMs: num(totals.waitingMs),
     },
     history: parseHistory(value.history),
     activeDays: Math.floor(num(value.activeDays)),

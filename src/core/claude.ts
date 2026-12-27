@@ -51,7 +51,7 @@ export interface ClaudeState {
   /** Cores credited today after the softcap. Drives the production boost. */
   dayCores: number;
   sessions: Record<string, { weighted: number; lastDay: string }>;
-  totals: { tokens: TokenTotals; toolCalls: number; sessions: number; cores: number };
+  totals: { tokens: TokenTotals; toolCalls: number; sessions: number; cores: number; workingMs: number; waitingMs: number };
   /** Daily values for the statistics (M11): the last `HISTORY_DAYS` days, oldest first. */
   history: CodingDay[];
   /** Days with any Claude activity, ever (not limited by the history). */
@@ -96,7 +96,7 @@ export function emptyClaudeState(): ClaudeState {
     dayToolCalls: 0,
     dayCores: 0,
     sessions: {},
-    totals: { tokens: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }, toolCalls: 0, sessions: 0, cores: 0 },
+    totals: { tokens: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }, toolCalls: 0, sessions: 0, cores: 0, workingMs: 0, waitingMs: 0 },
     history: [],
     activeDays: 0,
   };
@@ -196,7 +196,7 @@ export function applyClaudeEvents(state: GameState, events: readonly ClaudeEvent
       dayToolCalls,
       dayCores: c.dayCores + gain,
       sessions,
-      totals: { tokens, toolCalls, sessions: sessionCount, cores: c.totals.cores + gain },
+      totals: { ...c.totals, tokens, toolCalls, sessions: sessionCount, cores: c.totals.cores + gain },
     };
   }
 
@@ -223,6 +223,45 @@ export function rollClaudeDay(state: GameState, day: string, b: ClaudeBalance): 
  */
 export function recordClaudeTime(state: GameState, status: "idle" | "working" | "waiting", dtMs: number, day: string): GameState {
   if (status === "idle" || !(dtMs > 0) || dtMs > 60_000) return state;
-  const claude = withDay(state.claude, day, (d) => (status === "working" ? { ...d, workingMs: d.workingMs + dtMs } : { ...d, waitingMs: d.waitingMs + dtMs }));
-  return { ...state, claude };
+  const c = withDay(state.claude, day, (d) => (status === "working" ? { ...d, workingMs: d.workingMs + dtMs } : { ...d, waitingMs: d.waitingMs + dtMs }));
+  const t = c.totals;
+  const totals = status === "working" ? { ...t, workingMs: t.workingMs + dtMs } : { ...t, waitingMs: t.waitingMs + dtMs };
+  return { ...state, claude: { ...c, totals } };
+}
+
+export type CodingRange = "day" | "week" | "month" | "total";
+
+/** Sums for the statistics window: today, the last 7 days, this calendar month, or everything. */
+export function codingSummary(c: ClaudeState, today: string, range: CodingRange): Omit<CodingDay, "day"> {
+  if (range === "total") {
+    const t = c.totals;
+    return { tokens: { ...t.tokens }, toolCalls: t.toolCalls, sessions: t.sessions, workingMs: t.workingMs, waitingMs: t.waitingMs };
+  }
+  const weekStart = new Date(Date.parse(today) - 6 * 86_400_000).toISOString().slice(0, 10);
+  const inRange = (d: string) => (range === "day" ? d === today : range === "week" ? d >= weekStart && d <= today : d.slice(0, 7) === today.slice(0, 7) && d <= today);
+  const sum = emptyCodingDay(today);
+  for (const d of c.history) {
+    if (!inRange(d.day)) continue;
+    sum.tokens.input += d.tokens.input;
+    sum.tokens.output += d.tokens.output;
+    sum.tokens.cacheRead += d.tokens.cacheRead;
+    sum.tokens.cacheCreation += d.tokens.cacheCreation;
+    sum.toolCalls += d.toolCalls;
+    sum.sessions += d.sessions;
+    sum.workingMs += d.workingMs;
+    sum.waitingMs += d.waitingMs;
+  }
+  const { day: _day, ...rest } = sum;
+  void _day;
+  return rest;
+}
+
+/** The days of a calendar month ("YYYY-MM") with their values (empty days included), for the month chart. */
+export function monthDays(c: ClaudeState, month: string): CodingDay[] {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return Array.from({ length: count }, (_, i) => {
+    const day = `${month}-${String(i + 1).padStart(2, "0")}`;
+    return c.history.find((d) => d.day === day) ?? emptyCodingDay(day);
+  });
 }

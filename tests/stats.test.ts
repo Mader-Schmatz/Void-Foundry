@@ -77,3 +77,17 @@ describe("game counters (M11 step 1)", () => {
     expect(later.counters.bestEnergyOkMs).toBe(30 * 60_000);
   });
 });
+
+describe("coding views (M11 step 2)", () => {
+  it("sums today, 7 days, this month and total; the month chart has every day", async () => {
+    const { codingSummary, monthDays } = await import("../src/core");
+    const s = applyClaudeEvents(newGame(0, 0), [usage("2026-11-29"), usage("2026-12-21"), usage("2026-12-26"), usage("2026-12-27"), usage("2026-12-27")], rules.claude).state;
+    const out = (r: "day" | "week" | "month" | "total") => codingSummary(s.claude, "2026-12-27", r).tokens.output;
+    expect([out("day"), out("week"), out("month"), out("total")]).toEqual([200, 400, 400, 500]);
+    expect(codingSummary(recordClaudeTime(s, "waiting", 5000, "2026-12-27").claude, "2026-12-27", "total").waitingMs).toBe(5000);
+    const nov = monthDays(s.claude, "2026-11");
+    expect(nov).toHaveLength(30);
+    expect(nov[28]!.tokens.output).toBe(100);
+    expect(monthDays(s.claude, "2027-02")).toHaveLength(28);
+  });
+});

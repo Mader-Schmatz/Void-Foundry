@@ -312,3 +312,11 @@ button.primary:disabled { opacity: 0.45; }
 .jump-difficulty { display: flex; gap: 8px; }
 .jump-difficulty button.active { border-color: #7fb0ff; color: #dfe8f5; }
 .jump-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+
+/* Statistics window (M11) */
+.stats-table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
+.stats-table th, .stats-table td { text-align: right; padding: 4px 8px; border-bottom: 1px solid #232a36; }
+.stats-table th:first-child, .stats-table td:first-child { text-align: left; color: #a9b1c2; }
+.stats-chart { background: #141922; border: 1px solid #232a36; border-radius: 6px; margin-top: 8px; }
+.stats-chart .bar { fill: #4f6d8f; }
+.stats-chart .bar.today { fill: #8fb3d9; }

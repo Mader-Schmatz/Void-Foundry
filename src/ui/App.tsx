@@ -5,6 +5,7 @@ import { GatePanel } from "./GatePanel";
 import { StardustWindow } from "./StardustWindow";
 import { InboxWindow } from "./InboxWindow";
 import { ExpeditionWindow } from "./ExpeditionWindow";
+import { StatsWindow } from "./StatsWindow";
 import { formatDuration, t } from "../content/i18n";
 import { BuildPanel } from "./BuildPanel";
 import { CloseView } from "./close/CloseView";
@@ -38,6 +39,7 @@ export function App() {
   const [stardustOpen, setStardustOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [expeditionOpen, setExpeditionOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
 
   useEffect(() => {
     void startApp();
@@ -128,6 +130,7 @@ export function App() {
             {t("menu.build")}
           </button>
           <button onClick={() => useGame.getState().setShipWindow("overview")}>{t("ship.button")}</button>
+          <button onClick={() => setStatsOpen(true)}>{t("stats.button")}</button>
           {state.meta.stardustTotal > 0 && <button onClick={() => setStardustOpen(true)}>{t("stardust.button", { value: formatNumber(state.meta.stardust) })}</button>}
           <button onClick={() => setSettingsOpen(true)} aria-label={t("settings.window")} title={t("settings.window")}>
             ⚙
@@ -152,6 +155,7 @@ export function App() {
       <ShipWindow state={state} />
       <StoryPopup state={state} system={system} />
       {settingsOpen && <SettingsModal state={state} onClose={() => setSettingsOpen(false)} />}
+      {statsOpen && <StatsWindow state={state} onClose={() => setStatsOpen(false)} />}
       {expeditionOpen && <ExpeditionWindow state={state} onClose={() => setExpeditionOpen(false)} />}
       {inboxOpen && <InboxWindow state={state} onClose={() => setInboxOpen(false)} />}
       {stardustOpen && <StardustWindow state={state} onClose={() => setStardustOpen(false)} />}
