@@ -1,7 +1,28 @@
 import { D } from "./decimal";
-import type { GameRules, GameState, LifetimeCounters, MetaState, ShopEffect, StardustPerk } from "./types";
+import type { CountTotals, GameCounters, GameRules, GameState, LifetimeCounters, MetaState, ShopEffect, StardustPerk } from "./types";
 
-export const emptyLifetime = (): LifetimeCounters => ({ ore: D(0), metal: D(0), crystals: D(0), credits: D(0), exported: D(0), playMs: 0 });
+export const emptyCounts = (): CountTotals => ({ expeditions: 0, events: 0, contracts: 0, visitors: 0, actions: 0 });
+export const newCounters = (): GameCounters => ({ expeditions: 0, events: 0, contracts: 0, actions: 0, energyOkMs: 0, bestEnergyOkMs: 0 });
+
+export const emptyLifetime = (): LifetimeCounters => ({ ore: D(0), metal: D(0), crystals: D(0), credits: D(0), exported: D(0), playMs: 0, counts: emptyCounts() });
+
+/** Plain counters of this system (visitors come from the trade station). */
+export function systemCounts(state: GameState): CountTotals {
+  const c = state.counters;
+  return { expeditions: c.expeditions, events: c.events, contracts: c.contracts, visitors: Math.floor(state.station.visits), actions: c.actions };
+}
+
+/** Earlier systems plus this one. */
+export function totalCounts(state: GameState): CountTotals {
+  const a = state.meta.lifetime.counts;
+  const b = systemCounts(state);
+  return { expeditions: a.expeditions + b.expeditions, events: a.events + b.events, contracts: a.contracts + b.contracts, visitors: a.visitors + b.visitors, actions: a.actions + b.actions };
+}
+
+/** One more player action; counted only while Claude works (the waiting time the game is made for). */
+export function countAction(state: GameState): GameState {
+  return { ...state, counters: { ...state.counters, actions: state.counters.actions + 1 } };
+}
 
 export const newMeta = (): MetaState => ({ stardust: 0, stardustTotal: 0, jumps: 0, systems: [], lifetime: emptyLifetime(), shop: {} });
 
@@ -36,6 +57,7 @@ export function lifetimeTotals(state: GameState): LifetimeCounters {
     credits: l.credits.add(s.earnedCredits),
     exported: l.exported.add(s.exported),
     playMs: l.playMs + s.playMs,
+    counts: totalCounts(state),
   };
 }
 

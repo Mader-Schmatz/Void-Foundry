@@ -423,6 +423,7 @@ export function fulfilContract(state: GameState, id: number): GameState {
       [c.reward.resource]: state.resources[c.reward.resource].add(c.reward.amount),
     },
     station: { ...state.station, contracts: state.station.contracts.filter((x) => x.id !== id), accepted: state.station.accepted.filter((x) => x.id !== id) },
+    counters: { ...state.counters, contracts: state.counters.contracts + 1 },
   }, c.reward.resource === "credits" ? c.reward.amount : 0);
 }
 

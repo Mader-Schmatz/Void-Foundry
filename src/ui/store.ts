@@ -30,6 +30,8 @@ import {
   pickValidSave,
   pruneActivity,
   rollClaudeDay,
+  recordClaudeTime,
+  countAction,
   serialize,
   step,
   generateSystem,
@@ -154,6 +156,9 @@ export const useGame = create<GameStore>((set, get) => ({
     if (s) set({ state: launchProbe(s, rules, node, Date.now()) });
   },
 }));
+
+/** True while the game itself changes the state (ticks, Claude data), so these are not counted as player actions. */
+let ticking = false;
 
 /** Updates the status bar; sends a toast on the switch to "waiting" if the player wants one. */
 async function updateStatus(now: number): Promise<void> {
@@ -283,11 +288,23 @@ export async function startApp(): Promise<void> {
       const dt = t - s.lastTickAt;
       // Clock jump while running: same clamping as offline progress.
       const next = dt > offlineCapMs(s, rules, balance.offlineCapMs) || dt < 0 ? catchUp(s, t, offlineCapMs(s, rules, balance.offlineCapMs), rules).state : step(s, dt, rules);
-      useGame.setState({ state: checkStory(rollClaudeDay(next, localDay(t), rules.claude), rules.story, t) });
+      const timed = recordClaudeTime(next, useGame.getState().status, dt, localDay(t));
+      ticking = true;
+      useGame.setState({ state: checkStory(rollClaudeDay(timed, localDay(t), rules.claude), rules.story, t) });
+      ticking = false;
     }
     setTimeout(tick, tickDelay[useGame.getState().windowMode]);
   };
   tick();
+  // "Gute Pause": every change of the game that is not a tick or Claude data is a player action. Counted only
+  // while Claude works, which is the waiting time the game is made for.
+  useGame.subscribe((now, before) => {
+    if (ticking || !now.state || !before.state || now.state === before.state || now.status !== "working") return;
+    if (now.state.claude !== before.state.claude) return;
+    ticking = true;
+    useGame.setState({ state: countAction(now.state) });
+    ticking = false;
+  });
   void watchWindowMode((windowMode) => useGame.setState({ windowMode }));
 
   // Claude-Code activity: the watcher buffers events, including those from while the game was closed.
@@ -297,7 +314,11 @@ export async function startApp(): Promise<void> {
     try {
       const { earning, activity } = await drainClaudeEvents();
       const s = useGame.getState().state;
-      if (earning.length > 0 && s) useGame.setState({ state: applyClaudeEvents(s, earning, rules.claude).state });
+      if (earning.length > 0 && s) {
+        ticking = true;
+        useGame.setState({ state: applyClaudeEvents(s, earning, rules.claude).state });
+        ticking = false;
+      }
       const now = Date.now();
       useGame.setState({ activity: pruneActivity(applyActivity(useGame.getState().activity, activity), now, activityBalance) });
       await updateStatus(now);

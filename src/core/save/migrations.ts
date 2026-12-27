@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 31;
+export const SAVE_VERSION = 32;
 
 type RawSave = Record<string, unknown>;
 
@@ -138,6 +138,18 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   29: (save) => ({ ...save, expedition: { built: false, modules: [], mission: null, next: 1 } }),
   // v31: freight shuttles per station (station.shuttle); no station has one yet, nothing to change.
   30: (save) => ({ ...save }),
+  // v32: statistics (M11): daily coding history (starts empty), counters of this system and of earlier ones.
+  31: (save) => {
+    const claude = typeof save.claude === "object" && save.claude ? save.claude : {};
+    const meta = typeof save.meta === "object" && save.meta ? (save.meta as Record<string, unknown>) : {};
+    const lifetime = typeof meta.lifetime === "object" && meta.lifetime ? meta.lifetime : {};
+    return {
+      ...save,
+      claude: { ...claude, history: [], activeDays: 0 },
+      counters: { expeditions: 0, events: 0, contracts: 0, actions: 0, energyOkMs: 0, bestEnergyOkMs: 0 },
+      meta: { ...meta, lifetime: { ...lifetime, counts: { expeditions: 0, events: 0, contracts: 0, visitors: 0, actions: 0 } } },
+    };
+  },
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

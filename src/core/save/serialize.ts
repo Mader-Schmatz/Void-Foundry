@@ -1,6 +1,6 @@
 import { D, type Decimal } from "../decimal";
-import { emptyClaudeState, type ClaudeState } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type GoalState, type MetaState, type SystemRecord, type GateState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract, type InboxState, type InboxItem, type Buff, type ExpeditionState, type Loot } from "../types";
+import { HISTORY_DAYS, emptyClaudeState, type ClaudeState, type CodingDay } from "../claude";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type GoalState, type MetaState, type SystemRecord, type GateState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract, type InboxState, type InboxItem, type Buff, type ExpeditionState, type Loot, type GameCounters, type CountTotals } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 import { parseSettings } from "../settings";
 import { newStation } from "../stations";
@@ -11,8 +11,8 @@ import { newExpedition } from "../expedition";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV31 {
-  version: 31;
+interface SaveV32 {
+  version: 32;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -40,6 +40,7 @@ interface SaveV31 {
   slotMk: Record<string, number>;
   inbox: InboxState;
   expedition: ExpeditionState;
+  counters: GameCounters;
   vessel: VesselState;
   stations: SpaceStation[];
   trade: { at: string | null };
@@ -48,7 +49,7 @@ interface SaveV31 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV31 = {
+  const save: SaveV32 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -76,6 +77,7 @@ export function serialize(state: GameState, savedAt: number): string {
     slotMk: state.slotMk,
     inbox: state.inbox,
     expedition: state.expedition,
+    counters: state.counters,
     vessel: state.vessel,
     stations: state.stations,
     trade: state.trade,
@@ -146,6 +148,7 @@ export function deserialize(json: string): GameState {
     slotMk: parseSlotMk(save.slotMk),
     inbox: parseInbox(save.inbox, typeof save.lastTickAt === "number" ? save.lastTickAt : 0),
     expedition: parseExpedition(save.expedition),
+    counters: parseCounters(save.counters),
     stations: parseStations(save.stations),
     trade: { at: isRecord(save.trade) && typeof save.trade.at === "string" && /^(field|planet|station):/.test(save.trade.at) ? save.trade.at : null },
     station: parseStationState(save.station),
@@ -208,7 +211,7 @@ interface SavedMeta {
   stardustTotal: number;
   jumps: number;
   systems: SystemRecord[];
-  lifetime: { ore: string; metal: string; crystals: string; credits: string; exported: string; playMs: number };
+  lifetime: { ore: string; metal: string; crystals: string; credits: string; exported: string; playMs: number; counts: CountTotals };
   shop: Record<string, number>;
 }
 
@@ -219,7 +222,7 @@ function saveMeta(m: MetaState): SavedMeta {
     stardustTotal: m.stardustTotal,
     jumps: m.jumps,
     systems: m.systems,
-    lifetime: { ore: l.ore.toString(), metal: l.metal.toString(), crystals: l.crystals.toString(), credits: l.credits.toString(), exported: l.exported.toString(), playMs: l.playMs },
+    lifetime: { ore: l.ore.toString(), metal: l.metal.toString(), crystals: l.crystals.toString(), credits: l.credits.toString(), exported: l.exported.toString(), playMs: l.playMs, counts: l.counts },
     shop: m.shop,
   };
 }
@@ -240,7 +243,7 @@ function parseMeta(value: unknown): MetaState {
     stardustTotal,
     jumps: Math.floor(nonNegative(value.jumps)),
     systems,
-    lifetime: { ore: dec("ore"), metal: dec("metal"), crystals: dec("crystals"), credits: dec("credits"), exported: dec("exported"), playMs: nonNegative(l.playMs) },
+    lifetime: { ore: dec("ore"), metal: dec("metal"), crystals: dec("crystals"), credits: dec("credits"), exported: dec("exported"), playMs: nonNegative(l.playMs), counts: parseCounts(l.counts) },
     shop: isRecord(value.shop) ? Object.fromEntries(Object.entries(value.shop).flatMap(([k, v]) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? [[k, v]] : []))) : {},
   };
 }
@@ -443,6 +446,28 @@ function num(value: unknown): number {
 }
 
 /** Lenient: bad bookkeeping data must never make a save unloadable. */
+function parseHistory(value: unknown): CodingDay[] {
+  if (!Array.isArray(value)) return [];
+  const out = value.flatMap((d): CodingDay[] => {
+    if (!isRecord(d) || typeof d.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d.day)) return [];
+    const t = isRecord(d.tokens) ? d.tokens : {};
+    return [{ day: d.day, tokens: { input: num(t.input), output: num(t.output), cacheRead: num(t.cacheRead), cacheCreation: num(t.cacheCreation) }, toolCalls: num(d.toolCalls), sessions: num(d.sessions), workingMs: num(d.workingMs), waitingMs: num(d.waitingMs) }];
+  });
+  return out.sort((a, b) => (a.day < b.day ? -1 : 1)).slice(-HISTORY_DAYS);
+}
+
+function parseCounts(value: unknown): CountTotals {
+  const v = isRecord(value) ? value : {};
+  return { expeditions: Math.floor(num(v.expeditions)), events: Math.floor(num(v.events)), contracts: Math.floor(num(v.contracts)), visitors: Math.floor(num(v.visitors)), actions: Math.floor(num(v.actions)) };
+}
+
+function parseCounters(value: unknown): GameCounters {
+  const v = isRecord(value) ? value : {};
+  const { visitors: _v, ...c } = parseCounts(v);
+  void _v;
+  return { ...c, energyOkMs: num(v.energyOkMs), bestEnergyOkMs: num(v.bestEnergyOkMs) };
+}
+
 function parseClaude(value: unknown): ClaudeState {
   const empty = emptyClaudeState();
   if (!isRecord(value)) return empty;
@@ -466,6 +491,8 @@ function parseClaude(value: unknown): ClaudeState {
       sessions: num(totals.sessions),
       cores: num(totals.cores),
     },
+    history: parseHistory(value.history),
+    activeDays: Math.floor(num(value.activeDays)),
   };
 }
 

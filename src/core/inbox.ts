@@ -128,6 +128,7 @@ export function takeEvent(state: GameState, rules: GameRules, id: number, choice
   let s: GameState = { ...state, inbox: { ...state.inbox, items: state.inbox.items.filter((i) => i.id !== id) } };
   if (item.loot) return collectLoot(s, item.loot, nowMs);
   const e = eventDef(rules, item)!.effect;
+  s = { ...s, counters: { ...s.counters, events: s.counters.events + 1 } };
   const res = s.resources;
   switch (e.kind) {
     case "sellOre": {

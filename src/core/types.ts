@@ -60,6 +60,8 @@ export interface GameState {
   inbox: InboxState;
   /** The expedition ship (M10): built or not, its own modules, the running mission. */
   expedition: ExpeditionState;
+  /** Counters of this system for the statistics and achievements (M11). */
+  counters: GameCounters;
   /** Hull, modules and the travelling trader. */
   vessel: VesselState;
   /** Space stations (outposts) at fields and planets, at most one per place. */
@@ -436,6 +438,25 @@ export interface LifetimeCounters {
   credits: Decimal;
   exported: Decimal;
   playMs: number;
+  /** Sums of the plain counters of all earlier systems. */
+  counts: CountTotals;
+}
+
+/** Plain counters that add up over systems (M11). */
+export interface CountTotals {
+  expeditions: number;
+  events: number;
+  contracts: number;
+  visitors: number;
+  /** Player actions while the status bar said "Claude arbeitet". */
+  actions: number;
+}
+
+/** Visitors of this system are `station.visits`, so they are not counted twice. */
+export interface GameCounters extends Omit<CountTotals, "visitors"> {
+  /** Game time without energy shortage right now, and the longest such stretch in this system. */
+  energyOkMs: number;
+  bestEnergyOkMs: number;
 }
 
 export interface MetaState {

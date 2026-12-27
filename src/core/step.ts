@@ -11,7 +11,7 @@ import { DEFAULT_SETTINGS } from "./settings";
 import { newVessel, stepHull, stepTrader } from "./vessel";
 import { applyStarterAid } from "./start";
 import { updateGoals } from "./goals";
-import { newMeta } from "./prestige";
+import { newCounters, newMeta } from "./prestige";
 import { newGate } from "./gate";
 import { newInbox, stepInbox } from "./inbox";
 import { newExpedition, stepExpedition } from "./expedition";
@@ -119,6 +119,7 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
       minedCrystals: state.stats.minedCrystals.add((r.crystals + r.away.reduce((sum, a) => sum + a.crystals, 0)) * seconds),
       playMs: state.stats.playMs + dt,
     },
+    counters: energyStreak(state, r.energy, dt),
     fields,
   };
   const served = stepShuttles(stepExpedition(stepInbox(stepTrader(stepHull(refreshContracts(applyServices(next, rules, seconds), rules, end), rules, seconds), rules, end), rules, end, dt, r.metal), rules, end), rules, end);
@@ -217,11 +218,20 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     slotMk: {},
     inbox: newInbox(nowMs),
     expedition: newExpedition(),
+    counters: newCounters(),
     stations: [],
     trade: { at: null },
     station: newStation(),
     vessel: newVessel(),
   };
+}
+
+/** Time without energy shortage while something needs energy (for the statistics and an achievement). */
+function energyStreak(state: GameState, e: { demand: number; efficiency: number }, dt: number): GameState["counters"] {
+  const c = state.counters;
+  if (e.demand <= 0) return c;
+  const ok = e.efficiency >= 1 ? c.energyOkMs + dt : 0;
+  return { ...c, energyOkMs: ok, bestEnergyOkMs: Math.max(c.bestEnergyOkMs, ok) };
 }
 
 // ---------- comfort: buy max, Aurex automation (R14) ----------

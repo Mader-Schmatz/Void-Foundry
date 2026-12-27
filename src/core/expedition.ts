@@ -130,7 +130,7 @@ export function stepExpedition(state: GameState, rules: GameRules, endMs: number
   const loot = resolveLoot(state, rules);
   const ib = state.inbox;
   const items = loot ? [...ib.items, { id: ib.next, event: `expedition:${m.id}`, arrivedAt: m.endAt, expiresAt: null, amount: 0, seed: m.seed, loot }] : ib.items;
-  return { ...state, inbox: { ...ib, items, next: ib.next + 1 }, expedition: { ...state.expedition, mission: null } };
+  return { ...state, inbox: { ...ib, items, next: ib.next + 1 }, expedition: { ...state.expedition, mission: null }, counters: { ...state.counters, expeditions: state.counters.expeditions + 1 } };
 }
 
 /** Share of the running mission that is done (0..1), or null. */

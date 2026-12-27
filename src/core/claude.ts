@@ -52,6 +52,41 @@ export interface ClaudeState {
   dayCores: number;
   sessions: Record<string, { weighted: number; lastDay: string }>;
   totals: { tokens: TokenTotals; toolCalls: number; sessions: number; cores: number };
+  /** Daily values for the statistics (M11): the last `HISTORY_DAYS` days, oldest first. */
+  history: CodingDay[];
+  /** Days with any Claude activity, ever (not limited by the history). */
+  activeDays: number;
+}
+
+/** One calendar day of coding: shown only, never rewarded by amount (CLAUDE.md rule 4). */
+export interface CodingDay {
+  day: string;
+  tokens: TokenTotals;
+  toolCalls: number;
+  /** Sessions active that day. */
+  sessions: number;
+  /** Time the status bar said "Claude arbeitet" (the player's waiting time) and "wartet auf dich". */
+  workingMs: number;
+  waitingMs: number;
+}
+
+/** About three months: enough for monthly views, small enough for the JSON save. */
+export const HISTORY_DAYS = 90;
+
+export const emptyCodingDay = (day: string): CodingDay => ({ day, tokens: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }, toolCalls: 0, sessions: 0, workingMs: 0, waitingMs: 0 });
+
+/** Changes one day's bucket (created if new; history trimmed to the newest HISTORY_DAYS days). */
+export function withDay(c: ClaudeState, day: string, fn: (d: CodingDay) => CodingDay): ClaudeState {
+  const i = c.history.findIndex((d) => d.day === day);
+  if (i >= 0) {
+    const history = [...c.history];
+    history[i] = fn(history[i]!);
+    return { ...c, history };
+  }
+  // A day older than everything kept is not stored any more (only the totals count it).
+  if (c.history.length >= HISTORY_DAYS && day < c.history[0]!.day) return c;
+  const history = [...c.history, fn(emptyCodingDay(day))].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)).slice(-HISTORY_DAYS);
+  return { ...c, history, activeDays: c.activeDays + 1 };
 }
 
 export function emptyClaudeState(): ClaudeState {
@@ -62,6 +97,8 @@ export function emptyClaudeState(): ClaudeState {
     dayCores: 0,
     sessions: {},
     totals: { tokens: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }, toolCalls: 0, sessions: 0, cores: 0 },
+    history: [],
+    activeDays: 0,
   };
 }
 
@@ -125,6 +162,13 @@ export function applyClaudeEvents(state: GameState, events: readonly ClaudeEvent
 
     if (e.kind === "usage") {
       const prev = sessions[e.sessionId];
+      // A session counts once per day it is active.
+      const newToday = !prev || prev.lastDay < e.day;
+      c = withDay(c, e.day, (d) => ({
+        ...d,
+        sessions: d.sessions + (newToday ? 1 : 0),
+        tokens: { input: d.tokens.input + safe(e.inputTokens), output: d.tokens.output + safe(e.outputTokens), cacheRead: d.tokens.cacheRead + safe(e.cacheReadTokens), cacheCreation: d.tokens.cacheCreation + safe(e.cacheCreationTokens) },
+      }));
       if (!prev) sessionCount += 1;
       const before = prev?.weighted ?? 0;
       const after = before + weightedTokens(e, b);
@@ -135,6 +179,7 @@ export function applyClaudeEvents(state: GameState, events: readonly ClaudeEvent
       tokens.cacheRead += safe(e.cacheReadTokens);
       tokens.cacheCreation += safe(e.cacheCreationTokens);
     } else {
+      c = withDay(c, e.day, (d) => ({ ...d, toolCalls: d.toolCalls + 1 }));
       toolCalls += 1;
       const bonusBefore = Math.min(dayToolCalls * b.toolBonusPerCall, b.toolBonusDailyCap);
       dayToolCalls += 1;
@@ -170,4 +215,14 @@ export function applyClaudeEvents(state: GameState, events: readonly ClaudeEvent
 export function rollClaudeDay(state: GameState, day: string, b: ClaudeBalance): GameState {
   const c = rollDay(state.claude, day, b);
   return c === state.claude ? state : { ...state, claude: c };
+}
+
+/**
+ * Counts time by the status bar's state (only while the game runs; the watcher cannot tell it afterwards).
+ * Long gaps (sleep, clock jumps) are not counted.
+ */
+export function recordClaudeTime(state: GameState, status: "idle" | "working" | "waiting", dtMs: number, day: string): GameState {
+  if (status === "idle" || !(dtMs > 0) || dtMs > 60_000) return state;
+  const claude = withDay(state.claude, day, (d) => (status === "working" ? { ...d, workingMs: d.workingMs + dtMs } : { ...d, waitingMs: d.waitingMs + dtMs }));
+  return { ...state, claude };
 }
