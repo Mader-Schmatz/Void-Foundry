@@ -1,3 +1,4 @@
+import { checkAchievements } from "./achievements";
 import { enforceSolarLimits } from "./solarLimits";
 import { emptyClaudeState } from "./claude";
 import { D } from "./decimal";
@@ -147,7 +148,7 @@ export function step(state: GameState, dtMs: number, rules: GameRules): GameStat
     s = stepChunk(s, dt, rules);
     remaining -= dt;
   }
-  return s;
+  return checkAchievements(s, rules, s.lastTickAt);
 }
 
 /** Where solar panels and drones go by default: the station the ship is parked at (if it has room), else the ship. */

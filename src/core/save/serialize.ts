@@ -11,8 +11,8 @@ import { newExpedition } from "../expedition";
 import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
-interface SaveV32 {
-  version: 32;
+interface SaveV33 {
+  version: 33;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -49,7 +49,7 @@ interface SaveV32 {
 
 
 export function serialize(state: GameState, savedAt: number): string {
-  const save: SaveV32 = {
+  const save: SaveV33 = {
     version: SAVE_VERSION,
     savedAt,
     lastTickAt: state.lastTickAt,
@@ -213,6 +213,8 @@ interface SavedMeta {
   systems: SystemRecord[];
   lifetime: { ore: string; metal: string; crystals: string; credits: string; exported: string; playMs: number; counts: CountTotals };
   shop: Record<string, number>;
+  achievements: { id: string; at: number }[];
+  achievementsSeen: number;
 }
 
 function saveMeta(m: MetaState): SavedMeta {
@@ -224,6 +226,8 @@ function saveMeta(m: MetaState): SavedMeta {
     systems: m.systems,
     lifetime: { ore: l.ore.toString(), metal: l.metal.toString(), crystals: l.crystals.toString(), credits: l.credits.toString(), exported: l.exported.toString(), playMs: l.playMs, counts: l.counts },
     shop: m.shop,
+    achievements: m.achievements,
+    achievementsSeen: m.achievementsSeen,
   };
 }
 
@@ -238,6 +242,10 @@ function parseMeta(value: unknown): MetaState {
       )
     : [];
   const stardustTotal = Math.floor(nonNegative(value.stardustTotal));
+  const achievements: { id: string; at: number }[] = [];
+  for (const x of Array.isArray(value.achievements) ? value.achievements : []) {
+    if (isRecord(x) && typeof x.id === "string" && !achievements.some((a) => a.id === x.id)) achievements.push({ id: x.id, at: nonNegative(x.at) });
+  }
   return {
     stardust: Math.min(stardustTotal, Math.floor(nonNegative(value.stardust))),
     stardustTotal,
@@ -245,6 +253,8 @@ function parseMeta(value: unknown): MetaState {
     systems,
     lifetime: { ore: dec("ore"), metal: dec("metal"), crystals: dec("crystals"), credits: dec("credits"), exported: dec("exported"), playMs: nonNegative(l.playMs), counts: parseCounts(l.counts) },
     shop: isRecord(value.shop) ? Object.fromEntries(Object.entries(value.shop).flatMap(([k, v]) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? [[k, v]] : []))) : {},
+    achievements,
+    achievementsSeen: Math.min(achievements.length, Math.floor(nonNegative(value.achievementsSeen))),
   };
 }
 

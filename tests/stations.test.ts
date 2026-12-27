@@ -4,7 +4,10 @@ import {
   containersTotal, deploy, deserialize, fulfilContract, acceptContract, canAccept, cancelContract, cancelCost, marketPrice, newGame, placePriceFactor, rates, refreshContracts, relocateTrade, sellAtMarket, startTravel,
   stationBlock, stationCost, stationOutput, stationStacks, stationFill, stationProduces, step, storageStacks, syncWorld, takeFromStation, type GameState,
 } from "../src/core";
-import { rules } from "../src/content/rules";
+import { rules as allRules } from "../src/content/rules";
+
+// Mechanics without achievement boni, which would change the rates when one is earned mid-test (tests/achievements.test.ts covers them).
+const rules = { ...allRules, achievements: [] };
 
 const def = (id: string) => rules.generators.find((g) => g.id === id)!;
 const allTech = { unlocked: rules.tech.map((n) => n.id), probe: null };

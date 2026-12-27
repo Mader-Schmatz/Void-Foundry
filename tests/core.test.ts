@@ -4,7 +4,10 @@ import {
   D, buyGenerator, canBuy, catchUp, checkStory, clampElapsed, energyBalance, generatorCost, markStoryRead, newGame, rates,
   setActiveField, startSurvey, step, surveyCost, unreadCount, type GameState,
 } from "../src/core";
-import { rules } from "../src/content/rules";
+import { rules as allRules } from "../src/content/rules";
+
+// Mechanics without achievement boni, which would change the rates when one is earned mid-test (tests/achievements.test.ts covers them).
+const rules = { ...allRules, achievements: [] };
 
 const gen = (id: string) => rules.generators.find((g) => g.id === id)!;
 const field = (id: string) => rules.fields.find((f) => f.id === id)!;

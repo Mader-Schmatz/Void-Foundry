@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 32;
+export const SAVE_VERSION = 33;
 
 type RawSave = Record<string, unknown>;
 
@@ -149,6 +149,11 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
       counters: { expeditions: 0, events: 0, contracts: 0, actions: 0, energyOkMs: 0, bestEnergyOkMs: 0 },
       meta: { ...meta, lifetime: { ...lifetime, counts: { expeditions: 0, events: 0, contracts: 0, visitors: 0, actions: 0 } } },
     };
+  },
+  // v33: achievements (M11); earned ones are found again on the first step from what the save already holds.
+  32: (save) => {
+    const meta = typeof save.meta === "object" && save.meta ? save.meta : {};
+    return { ...save, meta: { ...meta, achievements: [], achievementsSeen: 0 } };
   },
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };

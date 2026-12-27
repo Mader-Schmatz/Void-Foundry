@@ -1,3 +1,4 @@
+import { achievementBonus } from "./achievements";
 import { gateComplete } from "./gate";
 import { hasPerk, lifetimeTotals, runValue, shopEffect, stardustFor } from "./prestige";
 import { createRng, hashSeed } from "./rng";
@@ -29,7 +30,8 @@ export function jumpTargets(state: GameState, rules: GameRules): JumpTarget[] {
 }
 
 /** Stardust the jump would bring now (the value keeps growing while the player waits). */
-export const jumpStardust = (state: GameState, rules: GameRules): number => stardustFor(runValue(state, rules), rules);
+export const jumpStardust = (state: GameState, rules: GameRules): number =>
+  Math.floor(stardustFor(runValue(state, rules), rules) * (1 + achievementBonus(state, rules, "stardust")));
 
 /**
  * Jumps through the finished gate into the chosen system with the chosen difficulty. Kept (C5): stardust and
@@ -41,7 +43,7 @@ export function jump(state: GameState, rules: GameRules, target: JumpTarget, dif
   const value = runValue(state, rules);
   // Stardust from uncollected expedition results comes along; the rest of a result belongs to this system.
   const pending = state.inbox.items.reduce((a, i) => a + (i.loot?.stardust ?? 0), 0);
-  const stardust = stardustFor(value, rules) + pending;
+  const stardust = jumpStardust(state, rules) + pending;
   const fresh = newGame(nowMs, rules.difficulty[difficulty].startingOre + shopEffect(state, rules, "startOre"), target.seed, null, difficulty);
   const meta = {
     ...state.meta,

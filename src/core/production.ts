@@ -7,6 +7,7 @@ import { panelEnergy, sunFactor } from "./sun";
 import { miningBonus } from "./vessel";
 import { placePriceFactor } from "./stations";
 import { stardustBonus } from "./prestige";
+import { achievementBonus } from "./achievements";
 import { systemEffects } from "./systems";
 import type { GameRules, GameState, GeneratorDef, Requirement, UpgradeTarget } from "./types";
 import type { StorageStacks } from "./storage";
@@ -20,6 +21,7 @@ export function productionMultiplier(state: GameState, rules: GameRules, withCla
   }
   // Every space station adds to production.
   bonus += rules.station.productionPerStation * state.stations.length;
+  bonus += achievementBonus(state, rules, "production");
   return (1 + bonus) * (rules.difficulty[state.difficulty]?.production ?? 1) * stardustBonus(state, rules);
 }
 
@@ -27,7 +29,8 @@ export function productionMultiplier(state: GameState, rules: GameRules, withCla
 export function upgradeMultiplier(state: GameState, rules: GameRules, target: UpgradeTarget): number {
   let m = 1;
   for (const u of rules.upgrades) if (u.effect.kind === "multiplier" && u.effect.target === target && state.upgrades.includes(u.id)) m *= u.effect.value;
-  return m;
+  // Achievement boni (M11) add up and sit on top of the upgrades.
+  return m * (1 + achievementBonus(state, rules, target));
 }
 
 export function meetsRequirement(state: GameState, req: Requirement | undefined): boolean {
@@ -57,11 +60,12 @@ export function energyBalance(input: GameState, rules: GameRules): EnergyBalance
   let supply = 0;
   let demand = 0;
   // Solar panels: stronger per level, and stronger the closer their base is to the star.
+  const solarM = systemEffects(state, rules).solar * buffFactor(state, "solar") * (1 + achievementBonus(state, rules, "solar"));
   for (const [key, bay] of Object.entries(state.bays)) {
     const def = rules.generators.find((g) => g.id === bay.kind);
     const k = parseBayKey(key);
     if (!def?.energy || def.energy <= 0 || !k || bayType(def) !== "solar") continue;
-    supply += panelEnergy(rules, def.energy, bay.level) * genFactor(state, rules, key) * sunFactor(state, rules, k.base) * systemEffects(state, rules).solar * buffFactor(state, "solar");
+    supply += panelEnergy(rules, def.energy, bay.level) * genFactor(state, rules, key) * sunFactor(state, rules, k.base) * solarM;
   }
   // Only units in a slot work; the depot just keeps them.
   for (const def of rules.generators) {

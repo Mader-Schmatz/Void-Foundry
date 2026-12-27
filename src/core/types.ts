@@ -471,6 +471,40 @@ export interface MetaState {
   lifetime: LifetimeCounters;
   /** Stardust shop: level per item. */
   shop: Record<string, number>;
+  /** Achievements earned, in order (M11). They and their boni stay forever, across jumps. */
+  achievements: { id: string; at: number }[];
+  /** How many of them the player has already looked at (the stats button shows the rest). */
+  achievementsSeen: number;
+}
+
+/** What an achievement's bonus raises; all boni add up (M11). */
+export type AchievementBonus = "production" | "ore" | "metal" | "crystals" | "credits" | "solar" | "fees" | "stardust";
+
+/** When an achievement is earned. Game totals count all systems; "system" checks look at the current one. */
+export type AchievementCheck =
+  | { kind: "drones"; count: number }
+  | { kind: "shipHangarsFull"; min: number }
+  | { kind: "lifetime"; resource: "ore" | "metal" | "crystals" | "credits"; amount: number }
+  | { kind: "generation"; mk: number }
+  | { kind: "energyStreak"; ms: number }
+  | { kind: "stations"; count: number }
+  | { kind: "allSurveyed" }
+  | { kind: "outpost" }
+  | { kind: "deployedAt"; field: string }
+  | { kind: "count"; counter: keyof CountTotals; amount: number }
+  | { kind: "story"; ids: readonly string[] }
+  | { kind: "gate"; withModifier: boolean }
+  | { kind: "jumps"; count: number }
+  | { kind: "claudeSessions"; count: number }
+  | { kind: "claudeDays"; days: number };
+
+export interface AchievementDef {
+  id: string;
+  group: "mining" | "processing" | "expansion" | "trade" | "expeditions" | "prestige" | "coding";
+  nameKey: string;
+  descKey: string;
+  check: AchievementCheck;
+  bonus: { kind: AchievementBonus; value: number };
 }
 
 /** Automatic bonus once this much stardust has been earned in all (C4). */
@@ -864,6 +898,7 @@ export interface GameRules {
   missions: readonly MissionDef[];
   expedition: ExpeditionBalance;
   shuttle: ShuttleBalance;
+  achievements: readonly AchievementDef[];
 }
 
 /** Freight shuttle per station (R10, M10). */
