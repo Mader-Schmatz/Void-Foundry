@@ -400,7 +400,7 @@ Vertrauen und kennengelernte Figuren überleben den Sprung (sie sind Personen, k
 
 **Schritte, endgültig:** 1 Figuren-Mechanik (v35) · 2 sechs Figuren als Daten, bestehende Angebote umziehen · 3 Legierung mit Gießerei, Henriks Verkauf, Mk IV und späten Upgrades (v36) · 4 Reiter „Kontakte“ im Eingang mit Porträts · 5 Story-Einträge · 6 Tests, Bot, Doku.
 
-### 0.9 Plan für M13 – Optik und 3D (vom 2026-12-29, freigegeben)
+### 0.9 Plan für M13 – Optik und 3D (vom 2026-12-29, freigegeben, umgesetzt bis auf den PC-Test)
 
 > Zweites der drei Pakete, die Julian am 2026-12-29 bestellt hat. Grundlage ist Abschnitt 8 „Optik und 3D“. Regel 5 gilt: alles ruhig, nichts blinkt, Animationen nur kurz und nur nach einer Aktion des Spielers. Der Core bleibt unverändert, alles passiert in `src/ui/` (Ausnahme: Schiffsfarben brauchen einen Save-Eintrag).
 

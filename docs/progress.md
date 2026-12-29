@@ -162,6 +162,14 @@ Bekannt aus dem Bot: Credits stapeln sich ab Stunde 2 (über 1 Mio., großteils 
 - [x] Tests: Vertrauen, Freischaltungen, Händlerin, Tauschangebote, Legierung, Mk IV, Save v34/v35, Sprung; Ablauf: über 10 Sprünge trifft der Bot mindestens 4 Personen
 - Bekannt: Alle Werte sind erste Schätzungen (TODO(balance)); das Paket „Balancing“ kommt nach Optik und 3D. Der Bot baut keine Gießerei.
 
+## M13 – Optik und 3D (2026-12-29, Plan in `docs/roadmap.md` 0.9)
+- [x] Sprungtor in der Nahansicht (`src/ui/close/gate.ts`): fünf Ringbögen neben dem Aurex Access Point. Fertige Bögen sind Rumpf, der Bogen in Arbeit zeigt sein Gerüst und wächst mit den Lieferungen, offene sind nur angedeutet. Fertig füllt ein ruhiges Feld den Ring. Auf der Karte füllt sich der laufende Bogen anteilig
+- [x] Schiffe der Figuren (`src/ui/close/visitors.ts`): jede Person hat ein eigenes kleines Schiff in den Farben ihres Porträts. Wer ein offenes Angebot hat (und Mara, solange der Händler wartet), liegt an einem Port der Handelsstation, ohne Handelsstation an der ersten Raumstation (`presentCharacters` im Core)
+- [x] Lackierungen (Save v37): sechs Lacke im Sternenstaub-Laden (Aurex-Werkslack gratis, 15–60 Sternenstaub), einmal gekauft für immer, Wechsel kostenlos, bleiben über den Sprung (`meta.paints`, `meta.paint`)
+- [x] Kurze Animationen (2,5 s, nur nach eigener Aktion, Einstellung „Kurze Animationen“, an): Ring und Spur beim Sondenstart (gold) und Expeditionsabflug (blau) auf der Karte, ein ruhiger Lichtschleier beim Torsprung
+- [x] Innenräume: Raumstation als Schnitt mit Modulen, Fachwerk, Dock und Kern wie das 3D-Modell; Handelsstation als Draufsicht mit sechs Räumen (Klick öffnet den Reiter) und den angedockten Schiffen
+- Offen: Abnahme auf Julians PC (Leistung, Aussehen). 3D ist hier nur mit Software-Rendering geprüft.
+
 ## Offene Punkte
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).
