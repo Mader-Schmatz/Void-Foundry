@@ -56,6 +56,8 @@ export interface GameState {
   depot: Record<GeneratorId, number>;
   /** Generation (Mk) per slot key, only entries above 1. Belongs to the slot, whatever stands in it. */
   slotMk: Record<string, number>;
+  /** Aurex concessions bought in this system (M14); they end with the jump. */
+  concessions: number;
   /** Event inbox (M10): offers, running boni and what events gave for this system. */
   inbox: InboxState;
   /** The expedition ship (M10): built or not, its own modules, the running mission. */
@@ -943,6 +945,14 @@ export interface GenerationBalance {
   solarShare: number;
 }
 
+/** Aurex concessions (M14): a credit sink without end. Each level adds to production in this system. */
+export interface ConcessionBalance {
+  base: number;
+  growth: number;
+  /** Production bonus per level, added like the station bonus. */
+  perLevel: number;
+}
+
 export interface GameRules {
   generators: readonly GeneratorDef[];
   fields: readonly FieldDef[];
@@ -954,6 +964,7 @@ export interface GameRules {
   perks: readonly StardustPerk[];
   shop: readonly ShopItem[];
   paints: readonly PaintDef[];
+  concessions: ConcessionBalance;
   structures: readonly StructureDef[];
   upgrades: readonly UpgradeDef[];
   colonies: ColonyBalance;

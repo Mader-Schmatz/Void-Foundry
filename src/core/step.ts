@@ -229,6 +229,7 @@ export function newGame(nowMs: number, startingOre: number, systemSeed = hashSee
     bays: {},
     depot: {},
     slotMk: {},
+    concessions: 0,
     inbox: newInbox(nowMs),
     expedition: newExpedition(),
     counters: newCounters(),

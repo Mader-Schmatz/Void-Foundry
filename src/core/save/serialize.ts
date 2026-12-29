@@ -12,7 +12,7 @@ import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
 interface SaveV33 {
-  version: 37;
+  version: 38;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -38,6 +38,7 @@ interface SaveV33 {
   bays: Record<string, Bay>;
   depot: Record<string, number>;
   slotMk: Record<string, number>;
+  concessions: number;
   inbox: InboxState;
   expedition: ExpeditionState;
   counters: GameCounters;
@@ -75,6 +76,7 @@ export function serialize(state: GameState, savedAt: number): string {
     bays: state.bays,
     depot: state.depot,
     slotMk: state.slotMk,
+    concessions: state.concessions,
     inbox: state.inbox,
     expedition: state.expedition,
     counters: state.counters,
@@ -146,6 +148,7 @@ export function deserialize(json: string): GameState {
     bays: parseBays(save.bays),
     depot: parseLevels(save.depot ?? {}),
     slotMk: parseSlotMk(save.slotMk),
+    concessions: typeof save.concessions === "number" && Number.isFinite(save.concessions) ? Math.max(0, Math.floor(save.concessions)) : 0,
     inbox: parseInbox(save.inbox, typeof save.lastTickAt === "number" ? save.lastTickAt : 0),
     expedition: parseExpedition(save.expedition),
     counters: parseCounters(save.counters),

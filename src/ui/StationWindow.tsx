@@ -3,7 +3,7 @@ import {
   FEES, STORAGE_KINDS, addContainer, baySlots, bayKeys, baysUsed, buildStation, canAddContainer, canBuildStructure, canFulfil, canRelocateTrade, canUpgradeContainer,
   containerMaxLevel, containersTotal, dockedAt, dockedAtTrade, formatDuration, formatNumber, fulfilContract, acceptContract, canAccept, canCancel, cancelContract, cancelCost, marketPrice, placePriceFactor, relocateTrade, sellAtMarket,
   sellAtStation, serviceRates, setStation, stationAt, stationBlock, stationById, stationCost, stationLimit, stationPrice, storageCost, stationFill, stationProduces, storageFull, storageSlots, stationStacks,
-  storageUnlocked, structureCost, characterDef, presentCharacters, buildShuttle, canBuildShuttle, sunFactor, takeFromStation, tradeBuilt, tradeLevel, upgradeContainer, type Contract, type GameState, type ShipLocation, type StationState, type StructureDef,
+  storageUnlocked, structureCost, characterDef, presentCharacters, buyConcession, canBuyConcession, concessionBonus, concessionCost, buildShuttle, canBuildShuttle, sunFactor, takeFromStation, tradeBuilt, tradeLevel, upgradeContainer, type Contract, type GameState, type ShipLocation, type StationState, type StructureDef,
 } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -398,6 +398,17 @@ function TradeOverview({ state }: { state: GameState }) {
       <button onClick={() => useGame.getState().setCloseUp({ kind: "station", id: "trade" })}>{t("close.open")}</button>
       <p>{t("trade.prices", { metal: pct(placePriceFactor(state, rules, "metal")), crystals: pct(placePriceFactor(state, rules, "crystals")) })}</p>
       <p className="hint">{t("trade.pricesHelp")}</p>
+      <div className="generator concession">
+        <div>
+          <div>
+            {t("concession.title")} {state.concessions > 0 && <span className="owned">{t("concession.level", { level: state.concessions, bonus: Math.round(concessionBonus(state, rules) * 100) })}</span>}
+          </div>
+          <div className="hint">{t("concession.desc", { value: Math.round(rules.concessions.perLevel * 100) })}</div>
+        </div>
+        <button disabled={!canBuyConcession(state, rules)} onClick={() => update((s) => buyConcession(s, rules))}>
+          {t("concession.buy", { credits: formatNumber(concessionCost(state, rules)) })}
+        </button>
+      </div>
       <p>{t("nexus.visitors", { count: svc.visitorsPerHour.toLocaleString("de-DE", { maximumFractionDigits: 1 }), credits: formatNumber(svc.total) })}</p>
       {parts.map((def) => {
         const level = state.structures[def.id] ?? 0;

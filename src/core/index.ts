@@ -41,3 +41,4 @@ export * from "./start";
 export * from "./achievements";
 export * from "./characters";
 export * from "./paints";
+export * from "./concessions";

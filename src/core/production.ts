@@ -7,6 +7,7 @@ import { panelEnergy, sunFactor } from "./sun";
 import { miningBonus } from "./vessel";
 import { placePriceFactor } from "./stations";
 import { stardustBonus } from "./prestige";
+import { concessionBonus } from "./concessions";
 import { achievementBonus } from "./achievements";
 import { systemEffects } from "./systems";
 import type { GameRules, GameState, GeneratorDef, Requirement, UpgradeTarget } from "./types";
@@ -22,6 +23,7 @@ export function productionMultiplier(state: GameState, rules: GameRules, withCla
   // Every space station adds to production.
   bonus += rules.station.productionPerStation * state.stations.length;
   bonus += achievementBonus(state, rules, "production");
+  bonus += concessionBonus(state, rules);
   return (1 + bonus) * (rules.difficulty[state.difficulty]?.production ?? 1) * stardustBonus(state, rules);
 }
 
