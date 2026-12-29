@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { buyShop, canBuyShop, formatNumber, type GameState } from "../core";
+import { buyPaint, buyShop, canBuyPaint, canBuyShop, formatNumber, ownsPaint, selectPaint, type GameState, type PaintDef } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { useGame } from "./store";
@@ -15,6 +15,10 @@ export function StardustWindow({ state, onClose }: { state: GameState; onClose: 
   const buy = (id: string) => {
     const s = useGame.getState().state;
     if (s) useGame.setState({ state: buyShop(s, rules, id) });
+  };
+  const paint = (id: string) => {
+    const s = useGame.getState().state;
+    if (s) useGame.setState({ state: ownsPaint(s, rules, id) ? selectPaint(s, rules, id) : buyPaint(s, rules, id) });
   };
   return (
     <div className="modal" role="dialog" onClick={onClose}>
@@ -52,8 +56,36 @@ export function StardustWindow({ state, onClose }: { state: GameState; onClose: 
               </div>
             );
           })}
+          <h3>{t("stardust.paints")}</h3>
+          <p className="hint">{t("stardust.paintsHelp")}</p>
+          <div className="paint-grid">
+            {rules.paints.map((p) => {
+              const owned = ownsPaint(state, rules, p.id);
+              const on = m.paint === p.id;
+              return (
+                <button key={p.id} className={`paint-card ${on ? "on" : ""}`} disabled={!owned && !canBuyPaint(state, rules, p.id)} onClick={() => paint(p.id)}>
+                  <Swatch paint={p} />
+                  <span>{t(p.nameKey)}</span>
+                  <span className="hint">{on ? t("stardust.paintOn") : owned ? t("stardust.paintUse") : t("stardust.buy", { cost: p.cost })}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>
+  );
+}
+
+/** A small side view of the ship's habitat in the paint: hull, stripe band and trim lines. */
+function Swatch({ paint }: { paint: PaintDef }) {
+  return (
+    <svg viewBox="0 0 120 44" width="120" height="44" aria-hidden="true">
+      <path d="M8 22 L20 8 H104 Q114 8 114 22 Q114 36 104 36 H20 Z" fill={paint.hull} stroke="#0008" strokeWidth="1" />
+      <rect x="18" y="24" width="92" height="7" fill={paint.stripe} />
+      <rect x="18" y="22" width="92" height="1.5" fill={paint.trim} />
+      <rect x="18" y="32" width="92" height="1" fill={paint.trim} />
+      <circle cx="30" cy="15" r="3" fill={paint.trim} />
+    </svg>
   );
 }

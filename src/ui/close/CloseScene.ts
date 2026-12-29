@@ -10,7 +10,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import {
-  GATE_GOODS, characterDef, gateUnlocked, presentCharacters, beltRotation, createRng, isHangar, stationAt, stationById, stationStacks, tradeLevel, visitorsPerSecond, type GameRules, type GameState,
+  GATE_GOODS, characterDef, currentPaint, gateUnlocked, presentCharacters, beltRotation, createRng, isHangar, stationAt, stationById, stationStacks, tradeLevel, visitorsPerSecond, type GameRules, type GameState,
   type StructureDef, type SystemDef, type TextureQuality,
 } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceMaps } from "../gfx/surfaceClient";
@@ -19,7 +19,7 @@ import { SystemGeometry } from "../../core";
 import { MinerSwarm, minerMaterials, type MinerMaterials } from "./miner";
 import { buildSpaceStation, buildTradeHub, TRADE_HUB_SOLAR } from "./stations";
 import {
-  asteroidGeometry, buildAccessGate, buildAurexShip, SolarArms, setCrateFill, type CrateView, cityLights, disposeTree, glowSprite, planetTexture,
+  asteroidGeometry, buildAccessGate, buildAurexShip, paintShip, SolarArms, setCrateFill, type CrateView, cityLights, disposeTree, glowSprite, planetTexture,
   type AurexShip, type NexusModel,
 } from "./models";
 
@@ -119,6 +119,7 @@ export class CloseScene {
   private dock: { host: Group; slot: (i: number) => { pos: Vector3; rotY: number } } | null = null;
   private charShips = new Group();
   private charKey = "";
+  private paintKey = "";
   private probe: Mesh | null = null;
   private frameId = 0;
   private last = 0;
@@ -538,6 +539,9 @@ export class CloseScene {
     ship.root.position.copy(at);
     ship.root.rotation.y = rotY;
     parent.add(ship.root);
+    this.paintKey = "";
+    this.ship = ship;
+    this.updatePaint(this.opts.getState());
     // Solar panels on their arms, as many and as big as the ship really has.
     ship.solar = new SolarArms(ship.mounts, this.shipPanels(this.opts.getState()));
     ship.root.add(ship.solar.group);
@@ -596,6 +600,15 @@ export class CloseScene {
       this.shuttles.push(v);
     }
     return hub;
+  }
+
+  /** The ship wears the paint chosen in the stardust shop (M13). */
+  private updatePaint(state: GameState | null): void {
+    if (!state || !this.ship) return;
+    const p = currentPaint(state, this.opts.rules);
+    if (p.id === this.paintKey) return;
+    this.paintKey = p.id;
+    paintShip(this.ship, p);
   }
 
   /** Ships of the people who wait with an offer; rebuilt only when who is here changes. */
@@ -773,6 +786,7 @@ export class CloseScene {
       if (state) {
         this.updateJumpGate(state);
         this.updateCharacterShips(state);
+        this.updatePaint(state);
       }
     }
     for (const s of this.spin) s.obj.rotation[s.axis] = t * s.speed + (s.obj.userData.base ?? (s.obj.userData.base = s.obj.rotation[s.axis]));

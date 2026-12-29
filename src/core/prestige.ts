@@ -24,7 +24,7 @@ export function countAction(state: GameState): GameState {
   return { ...state, counters: { ...state.counters, actions: state.counters.actions + 1 } };
 }
 
-export const newMeta = (): MetaState => ({ stardust: 0, stardustTotal: 0, jumps: 0, systems: [], lifetime: emptyLifetime(), shop: {}, achievements: [], achievementsSeen: 0, characters: {} });
+export const newMeta = (): MetaState => ({ stardust: 0, stardustTotal: 0, jumps: 0, systems: [], lifetime: emptyLifetime(), shop: {}, achievements: [], achievementsSeen: 0, characters: {}, paints: ["aurex"], paint: "aurex" });
 
 /** What this system's run is worth: credits earned (export included) plus metal and crystals at fixed values. */
 export function runValue(state: GameState, rules: GameRules): number {

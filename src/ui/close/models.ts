@@ -8,6 +8,14 @@ import { fbm, makeNoise3 } from "../gfx/noise";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /** Aurex house colors: ivory hull, navy panels, gold trim. Corporate, not flashy. */
+/** Colours of a ship paint (M13), CSS hex. */
+export interface ShipPaint {
+  hull: string;
+  stripe: string;
+  trim: string;
+}
+export const AUREX_PAINT: ShipPaint = { hull: "#ece8df", stripe: "#15203a", trim: "#c9a24a" };
+
 export const AUREX = { ivory: 0xece8df, navy: 0x15203a, gold: 0xc9a24a, light: 0xf0d58a, engine: 0x7fc4ff };
 
 const std = (color: number, opts: Partial<{ metalness: number; roughness: number; emissive: number; emissiveIntensity: number }> = {}) =>
@@ -32,22 +40,22 @@ export function glowSprite(color: number, size: number, opacity = 0.8): Sprite {
 }
 
 /** Hull livery: the wordmark and the house stripes, drawn once on a canvas. */
-function liveryTexture(): CanvasTexture {
+function liveryTexture(p: ShipPaint = AUREX_PAINT): CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 1024;
   c.height = 256;
   const g = c.getContext("2d")!;
-  g.fillStyle = "#ece8df";
+  g.fillStyle = p.hull;
   g.fillRect(0, 0, 1024, 256);
-  g.fillStyle = "#15203a";
+  g.fillStyle = p.stripe;
   g.fillRect(0, 150, 1024, 70);
-  g.fillStyle = "#c9a24a";
+  g.fillStyle = p.trim;
   g.fillRect(0, 140, 1024, 8);
   g.fillRect(0, 222, 1024, 4);
   // Emblem: a gold chevron "A" in a navy shield.
   g.save();
   g.translate(120, 75);
-  g.fillStyle = "#15203a";
+  g.fillStyle = p.stripe;
   g.beginPath();
   g.moveTo(-48, -52);
   g.lineTo(48, -52);
@@ -56,10 +64,10 @@ function liveryTexture(): CanvasTexture {
   g.lineTo(-48, 18);
   g.closePath();
   g.fill();
-  g.strokeStyle = "#c9a24a";
+  g.strokeStyle = p.trim;
   g.lineWidth = 5;
   g.stroke();
-  g.fillStyle = "#c9a24a";
+  g.fillStyle = p.trim;
   g.beginPath();
   g.moveTo(0, -36);
   g.lineTo(30, 26);
@@ -71,12 +79,12 @@ function liveryTexture(): CanvasTexture {
   g.fill();
   g.fillRect(-12, 6, 24, 6);
   g.restore();
-  g.fillStyle = "#15203a";
+  g.fillStyle = p.stripe;
   g.font = "600 86px 'Segoe UI', system-ui, sans-serif";
   g.textBaseline = "middle";
   g.fillText("AUREX", 200, 70);
   g.font = "500 30px 'Segoe UI', system-ui, sans-serif";
-  g.fillStyle = "#c9a24a";
+  g.fillStyle = p.trim;
   g.fillText("C O N S O R T I U M", 205, 124);
   g.fillStyle = "#f0d58a";
   g.font = "500 26px 'Segoe UI', system-ui, sans-serif";
@@ -117,6 +125,18 @@ export interface AurexShip {
   solar: SolarArms | null;
   /** Mount points of the solar arms on the truss, in slot order (local). */
   mounts: { pos: Vector3; dir: Vector3 }[];
+  /** Materials the paint changes (M13). */
+  paint: { hull: MeshStandardMaterial; stripe: MeshStandardMaterial; trim: MeshStandardMaterial; livery: MeshStandardMaterial };
+}
+
+/** Puts a paint on the ship: hull, stripe parts, trim and the livery panels. */
+export function paintShip(ship: AurexShip, p: ShipPaint): void {
+  ship.paint.hull.color.set(p.hull);
+  ship.paint.stripe.color.set(p.stripe);
+  ship.paint.trim.color.set(p.trim);
+  ship.paint.livery.map?.dispose();
+  ship.paint.livery.map = liveryTexture(p);
+  ship.paint.livery.needsUpdate = true;
 }
 
 /** Grid of solar cells: navy cells, thin light lines, a gold frame. */
@@ -346,7 +366,7 @@ export function buildAurexShip(): AurexShip {
   const joint = new Mesh(new BoxGeometry(1.2, 1.2, 1.9), steel);
   joint.position.set(-0.8, 0, 0);
   root.add(joint);
-  return { root, navLights, ring, hangar: new Vector3(2.2, -2.3, 0), solar: null, mounts };
+  return { root, navLights, ring, hangar: new Vector3(2.2, -2.3, 0), solar: null, mounts, paint: { hull: ivory, stripe: navy, trim: gold, livery: liveryMat } };
 }
 
 interface WingView {

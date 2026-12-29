@@ -401,3 +401,9 @@ button.cal-cell { cursor: pointer; }
 .contact details summary { cursor: pointer; color: #a9b1c2; }
 .contact-story { margin: 8px 0 0 12px; }
 .contact-story p { font-size: 13px; }
+
+/* Ship paints in the stardust shop (M13) */
+.paint-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
+.paint-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px; text-align: center; }
+.paint-card.on { border-color: var(--accent, #c9a24a); box-shadow: 0 0 0 1px var(--accent, #c9a24a) inset; }
+.paint-card:disabled { opacity: 0.5; }

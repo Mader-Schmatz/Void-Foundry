@@ -486,6 +486,21 @@ export interface MetaState {
   achievementsSeen: number;
   /** People met (M12), by character id; they and their trust survive the jump. */
   characters: Record<string, CharacterState>;
+  /** Ship paints bought in the stardust shop (M13), kept forever; the first one is free. */
+  paints: string[];
+  /** Paint on the ship now (one of paints). */
+  paint: string;
+}
+
+/** A paint job for the player's ship (M13): hull colour, stripe band and trim, as CSS hex colours. */
+export interface PaintDef {
+  id: string;
+  nameKey: string;
+  /** Stardust; 0 = owned from the start. */
+  cost: number;
+  hull: string;
+  stripe: string;
+  trim: string;
 }
 
 /** What an achievement's bonus raises; all boni add up (M11). */
@@ -936,6 +951,7 @@ export interface GameRules {
   systems: readonly SystemModifierDef[];
   perks: readonly StardustPerk[];
   shop: readonly ShopItem[];
+  paints: readonly PaintDef[];
   structures: readonly StructureDef[];
   upgrades: readonly UpgradeDef[];
   colonies: ColonyBalance;

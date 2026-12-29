@@ -12,7 +12,7 @@ import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
 interface SaveV33 {
-  version: 36;
+  version: 37;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -216,6 +216,8 @@ interface SavedMeta {
   achievements: { id: string; at: number }[];
   achievementsSeen: number;
   characters: Record<string, CharacterState>;
+  paints: string[];
+  paint: string;
 }
 
 function saveMeta(m: MetaState): SavedMeta {
@@ -230,6 +232,8 @@ function saveMeta(m: MetaState): SavedMeta {
     achievements: m.achievements,
     achievementsSeen: m.achievementsSeen,
     characters: m.characters,
+    paints: m.paints,
+    paint: m.paint,
   };
 }
 
@@ -274,7 +278,17 @@ function parseMeta(value: unknown): MetaState {
           Object.entries(value.characters).flatMap(([k, v]) => (isRecord(v) ? [[k, { met: nonNegative(v.met), deals: Math.floor(nonNegative(v.deals)) }]] : [])),
         )
       : {},
+    ...parsePaints(value),
   };
+}
+
+/** Owned paints (strings, no doubles, the free one always) and the one on the ship (must be owned). */
+function parsePaints(value: Record<string, unknown>): { paints: string[]; paint: string } {
+  const d = newMeta();
+  const paints = [...d.paints];
+  for (const p of Array.isArray(value.paints) ? value.paints : []) if (typeof p === "string" && !paints.includes(p)) paints.push(p);
+  const paint = typeof value.paint === "string" && paints.includes(value.paint) ? value.paint : d.paint;
+  return { paints, paint };
 }
 
 function parseGate(value: unknown): GateState {
