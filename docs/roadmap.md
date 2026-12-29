@@ -400,6 +400,26 @@ Vertrauen und kennengelernte Figuren überleben den Sprung (sie sind Personen, k
 
 **Schritte, endgültig:** 1 Figuren-Mechanik (v35) · 2 sechs Figuren als Daten, bestehende Angebote umziehen · 3 Legierung mit Gießerei, Henriks Verkauf, Mk IV und späten Upgrades (v36) · 4 Reiter „Kontakte“ im Eingang mit Porträts · 5 Story-Einträge · 6 Tests, Bot, Doku.
 
+### 0.9 Plan für M13 – Optik und 3D (Vorschlag vom 2026-12-29)
+
+> Zweites der drei Pakete, die Julian am 2026-12-29 bestellt hat. Grundlage ist Abschnitt 8 „Optik und 3D“. Regel 5 gilt: alles ruhig, nichts blinkt, Animationen nur kurz und nur nach einer Aktion des Spielers. Der Core bleibt unverändert, alles passiert in `src/ui/` (Ausnahme: Schiffsfarben brauchen einen Save-Eintrag).
+
+**Vorschlag (Kern)**
+
+| Schritt | Inhalt | Save |
+|---|---|---|
+| 1 | **Sprungtor in 3D und auf der Karte:** das Tor wächst sichtbar mit jedem fertigen Segment (5 Ringteile), fertig leuchtet es ruhig | – |
+| 2 | **Schiffe der Figuren:** Mara, Henrik, Okoro, Vera, Juna und Ilias haben je ein eigenes, kleines Schiff. Wer ein offenes Angebot hat, liegt sichtbar an deiner Station | – |
+| 3 | **Schiffsfarben:** Lackierungen für das eigene Schiff (Grundfarbe, Streifen), sie überleben den Sprung | v37 |
+| 4 | **Kurze Animationen:** Sondenstart, Expeditionsabflug, Torsprung (je 2–3 s, ruhig, abschaltbar) | – |
+| 5 | Test auf deinem PC (Leistung, Aussehen), Feinschliff | – |
+
+**Später, falls gewünscht:** Innenräume von Raumstation und Handelsstation, Miner v3, eigene Modelle für Expeditionsziele, PixiJS-Stationsansicht.
+
+**Hinweis:** 3D lässt sich hier nur eingeschränkt prüfen (Screenshots ohne echte Grafikkarte). Die Abnahme passiert auf deinem PC, sobald du zu Hause bist; bis dahin schicke ich Screenshots.
+
+**Offene Fragen** stehen auf Karten an Julian (2026-12-29): Umfang, woher die Farben kommen, Animationen.
+
 ## 1. Bestandsaufnahme
 
 ### 1.1 Meilensteine M0–M6 im Vergleich
