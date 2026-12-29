@@ -325,6 +325,39 @@ Grundlage sind R8 mit A3, R9 mit C8, R16 (nur Module) und R10. Regel 1 gilt: Ang
 - Gleicher Seed, gleiche Events.
 - Erstes Tor weiter in 2–4 h, 10 Sprünge weiter unter 1e15/s.
 
+### 0.8 Plan für M12 – Figuren (Vorschlag vom 2026-12-29)
+
+> Julian, 2026-12-29: nach der Statistik zuerst Figuren, dann Optik und 3D, dann Balancing im späten Spiel. Jedes Paket bekommt vorher einen kurzen Plan. Grundlage ist Abschnitt 8 „Figuren“.
+
+**Idee:** Personen geben den bisherigen Angeboten ein Gesicht. Sie kommen über den Eingang (M10) und bringen ihre eigenen Angebote mit. Wer ihre Angebote annimmt, gewinnt ihr Vertrauen (Stufe 0–5). Vertrauen sinkt nie, auch nicht durch Ablehnen oder Abwesenheit (Regel 1). Höhere Stufen bringen bessere Angebote und je drei kurze Logbuch-Einträge mit ihrer Geschichte (höchstens 50 Wörter).
+
+**Generische Mechanik** (Core): Figuren sind Daten in `src/content/characters.ts` (Name, Rolle, Herkunft, Porträt-Merkmale, Angebote je Vertrauensstufe, Story-Einträge). Der Core bekommt nur „Figur besucht dich“ (seeded wie die Events, eine Figur zur Zeit pro Station) und „Vertrauen steigt“. Bestehende Angebote werden zu Angeboten einer Figur, die Wirkungen der Events bleiben dieselben.
+
+**Vorgeschlagene Figuren**
+
+| Figur | Rolle | Bringt |
+|---|---|---|
+| Mara Selin | reisende Händlerin (ersetzt den namenlosen Händler) | Schiffsmodule; ab Vertrauen 3 seltene, ab 5 epische und 10 % Rabatt |
+| Ilias Brandt | Börsenspekulant | feste Kauf- oder Verkaufsangebote mit gutem Kurs, die 8 h gelten (kein Warten auf Kurse, keine Charts) |
+| Henrik Voss | Gießer, Handwerker | veredelt einen Slot dauerhaft gegen Metall, Kristalle und Credits (offene Frage: oder eine neue Ressource Legierung) |
+| Juna Ferro | Reisende | bittet um Mitflug oder Treibstoff, gibt dafür Hinweise (Feldertrag vorab), Rechenkerne und Geschichten |
+| Dr. Okoro | Aurex-Inspektor (aus dem Event „Inspektion“) | Rechenkerne, später Aurex-Lizenzen günstiger |
+| Vera Lind | Helion-Agentin (nur Story, keine Spionage-Mechanik) | Tauschgeschäfte, Hinweise auf Helion, eigene Story-Linie |
+
+**Schritte**
+
+| Schritt | Inhalt | Save |
+|---|---|---|
+| 1 | Figuren-Mechanik im Core, Vertrauen, Besuche über den Eingang | v35 |
+| 2 | Die Figuren als Daten, bestehende Händler- und Event-Angebote umziehen | – |
+| 3 | Ansicht für die Figuren (offene Frage: eigenes Fenster „Kontakte“ oder im Eingang) mit Porträt, Vertrauen und Geschichte | – |
+| 4 | Story-Einträge je Figur (deutsch, kurz) | – |
+| 5 | Tests (keine Strafe, Vertrauen sinkt nie, Offline, 10 Sprünge), Bot und Doku | – |
+
+Vertrauen und kennengelernte Figuren überleben den Sprung (sie sind Personen, kein Systembesitz). Sichtbare Schiffe der Besucher an den Stationen kommen erst im Paket Optik und 3D.
+
+**Offene Fragen** stehen auf Karten an Julian (2026-12-29): Anzahl der Figuren, Gießer mit oder ohne Legierung, Ort der Ansicht, Art der Porträts.
+
 ### 0.7 Plan für M11 – Statistiken und Achievements (umgesetzt am 2026-12-27)
 
 > Geändert nach Julians Rückmeldung (2026-12-27): Monatsansichten (90 Tage statt 14), die drei gestrichenen Achievements wandern als Figuren-Ideen in die „Später“-Liste (Abschnitt 8).
