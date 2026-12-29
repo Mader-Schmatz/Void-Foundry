@@ -392,7 +392,9 @@ Gestrichen aus 5.5: „Gießer“, „Börsenspekulant“, „Hook gesetzt“. D
 
 Vertrauen und kennengelernte Figuren überleben den Sprung (sie sind Personen, kein Systembesitz). Sichtbare Schiffe der Besucher an den Stationen kommen erst im Paket Optik und 3D.
 
-**Offene Fragen** stehen auf Karten an Julian (2026-12-29): Anzahl der Figuren, Gießer mit oder ohne Legierung, Ort der Ansicht, Art der Porträts.
+**Julians Antworten (2026-12-29):** alle sechs Figuren; der Gießer bringt eine **neue Ressource Legierung**; die Figuren stehen **im Eingang** (Reiter „Kontakte“, kein neuer HUD-Knopf); **gezeichnete Porträts** (SVG, vorher Bilder zum Prüfen).
+
+**Legierung (neu, Folgefragen an Julian):** Henrik Voss bringt den Bauplan. Offen ist, wie sie entsteht (eigene Gießerei im Slot aus Metall und Kristallen oder nur über Henrik) und wofür sie gebraucht wird (Mk IV und späte Upgrades, Teil der Torsegmente oder Schiffs- und Stationsausbau). Die Legierung bekommt einen eigenen Schritt mit eigener Save-Version.
 
 ## 1. Bestandsaufnahme
 
