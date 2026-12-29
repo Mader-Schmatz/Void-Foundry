@@ -28,7 +28,7 @@ const offer = (s: GameState, event: string, amount = 0): GameState => {
 };
 
 describe("inbox (M10 step 1)", () => {
-  it("events arrive every 30-60 min once there is a station, at most 5 open", () => {
+  it("events arrive every 20-45 min once there is a station, at most 5 open", () => {
     const quiet = stepInbox(newGame(0, 0, 4711, "alpha"), rules, 3 * H, 3 * H, 0);
     expect(quiet.inbox.items).toEqual([]);
     let s = world();
@@ -37,7 +37,7 @@ describe("inbox (M10 step 1)", () => {
     expect(s.inbox.items.length).toBeLessThanOrEqual(5);
     for (const i of s.inbox.items) expect(i.expiresAt! - i.arrivedAt).toBe(8 * H);
     const gaps = s.inbox.items.slice(1).map((i, n) => i.arrivedAt - s.inbox.items[n]!.arrivedAt);
-    for (const g of gaps) expect(g).toBeGreaterThanOrEqual(30 * 60_000);
+    for (const g of gaps) expect(g).toBeGreaterThanOrEqual(rules.inbox.minMinutes * 60_000);
     // Many hours away: never more than 5, and nothing older than its offer time.
     const long = stepInbox(world(), rules, 30 * H, 30 * H, 1);
     expect(long.inbox.items.length).toBeLessThanOrEqual(5);

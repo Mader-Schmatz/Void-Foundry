@@ -420,13 +420,13 @@ Vertrauen und kennengelernte Figuren überleben den Sprung (sie sind Personen, k
 
 **Julians Antworten (2026-12-29):** Vorschlag **plus Innenräume** von Raumstation und Handelsstation (neuer Schritt 5, Test am PC wird Schritt 6); Lackierungen kommen aus dem **Sternenstaub-Laden** (einmal gekauft, für immer); Animationen **dezent und abschaltbar**.
 
-### 0.10 Plan für M14 – Balancing im Spätspiel (vom 2026-12-29, Entwurf)
+### 0.10 Plan für M14 – Balancing im Spätspiel (vom 2026-12-29, Julian: alle drei Ideen; umgesetzt)
 
 > Drittes Paket vom 2026-12-29. Gemessen mit dem Bot (Seeds 1–3, Stand M13): Nach 2 h liegen 36k–200k Credits auf dem Konto, nach 4 h 3–8 Mio., nach 6 h 7–17 Mio. (verdient bis dahin 23–34 Mio.). Das Tor ist nach rund 3–4 h fertig. Danach gibt es für Credits fast nichts mehr zu kaufen; Kristalle bremsen Mk III und Mk IV.
 
 | Schritt | Inhalt | Save |
 |---|---|---|
-| 1 | **Aurex-Konzessionen:** eine Credit-Senke ohne Ende. Jede Stufe gibt +5 % Produktion in diesem System, Kosten 250k × 2,2^Stufe. Sie gelten nur bis zum Sprung | v38 |
+| 1 | **Aurex-Konzessionen:** eine Credit-Senke ohne Ende. Jede Stufe gibt +5 % Produktion in diesem System, Kosten 250k × 1,8^Stufe (umgesetzt, statt 2,2). Sie gelten nur bis zum Sprung | v38 |
 | 2 | **Kristalle für Credits:** die Börse verkauft Kristalle. Der Preis steigt mit jedem Kauf und fällt über Stunden wieder (kein Zeitdruck) | v39 |
 | 3 | **Restguthaben beim Sprung:** übrige Credits geben etwas Sternenstaub dazu, logarithmisch (10 Mio. ≈ +10 %), damit Sparen nie falsch ist | – |
 | 4 | **Zahlen aus M12 nachjustieren:** Vertrauen, Legierung, Mk IV, Gießerei, mit Bot-Messung | – |

@@ -160,6 +160,6 @@ export const generations: GenerationBalance = {
     // Mk IV (M12): needs alloy and three deals with Henrik (trust 3). TODO(balance).
     { metal: 250_000, crystals: 1_500, credits: 3_000_000, alloy: 3_000 },
   ],
-  requiresDeals: [{ mk: 4, character: "henrik", count: 3 }],
+  requiresDeals: [{ mk: 4, character: "henrik", count: 2 }],
   solarShare: 0.5,
 };

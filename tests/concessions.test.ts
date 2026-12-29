@@ -29,13 +29,13 @@ describe("Aurex concessions (M14)", () => {
     expect(buyConcession(poor, rules)).toBe(poor);
   });
 
-  it("the doubling of credits buys only about one more level (no runaway)", () => {
+  it("doubling the credits buys at most two more levels (no runaway)", () => {
     const levels = (credits: number) => {
       let s = rich(credits);
       while (canBuyConcession(s, rules)) s = buyConcession(s, rules);
       return s.concessions;
     };
-    expect(levels(2e7) - levels(1e7)).toBeLessThanOrEqual(1);
+    expect(levels(2e7) - levels(1e7)).toBeLessThanOrEqual(2);
     expect(levels(1e7)).toBeGreaterThanOrEqual(4);
   });
 
@@ -58,4 +58,15 @@ describe("leftover credits at the jump (M14)", () => {
     expect(leftoverBonus(rich(2e7), rules) - leftoverBonus(rich(1e7), rules)).toBeLessThan(0.04);
     expect(leftoverBonus(rich(1e30), rules)).toBe(rules.prestige.leftover.max);
   });
+});
+
+describe("late-game corridor (M14)", () => {
+  it("after 6 h the bot always has something to spend credits on and keeps at most about one concession unbought", async () => {
+    const { runBot } = await import("./helpers/bot");
+    for (const seed of [1, 2]) {
+      const s = runBot(base, { seed, minutes: 360, actEvery: 60 }).state;
+      expect(s.concessions, `seed ${seed}`).toBeGreaterThanOrEqual(4);
+      expect(s.resources.credits.toNumber(), `seed ${seed}`).toBeLessThan(concessionCost(s, base).toNumber() + 500_000);
+    }
+  }, 300_000);
 });

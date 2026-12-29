@@ -22,6 +22,8 @@ export interface BotOptions {
   modifier?: string;
   /** Upgrade full slots to Mk II/III (default true). */
   generations?: boolean;
+  /** Late credit sinks of M14 (concessions, crystals at the market); default on. */
+  lateSinks?: boolean;
   /** Use the inbox, the expedition ship and shuttles (default true). */
   inbox?: boolean;
 }
@@ -191,6 +193,11 @@ export function runBot(rules: GameRules, o: BotOptions): BotResult {
         if (s.resources.credits.toNumber() < c.credits + need.credits || s.resources.metal.toNumber() < c.metal + need.metal || s.resources.crystals.toNumber() < c.crystals + need.crystals) continue;
         if (apply(C.upgradeGeneration(s, rules, k))) mark(`mk${C.slotMk(s, k)}`);
       }
+    }
+    // Late credit sinks (M14): crystals at the market when they run short, then concessions from what is left.
+    if (!gateOpen && o.lateSinks !== false) {
+      if (C.dockedAtTrade(s) && s.resources.crystals.toNumber() < 2000 && s.resources.credits.toNumber() > 3_000_000) apply(C.buyCrystals(s, rules, 10, now));
+      for (let i = 0; i < 5 && s.resources.credits.gte(C.concessionCost(s, rules).add(500_000)); i++) apply(C.buyConcession(s, rules));
     }
     const cap = C.cargoCap(s, rules);
     const hold = rules.structures.find((x) => x.id === "cargoHold")!;

@@ -68,9 +68,9 @@ export const upgrades: readonly UpgradeDef[] = [
   { id: "longRangeRelay", nameKey: "upgrade.longRangeRelay", descKey: "upgrade.longRangeRelay.desc", cost: { resource: "credits", amount: 3000 }, effect: { kind: "offlineCap", hours: 12 } },
   { id: "aurexContacts", nameKey: "upgrade.aurexContacts", descKey: "upgrade.aurexContacts.desc", cost: { resource: "credits", amount: 6000 }, effect: { kind: "multiplier", target: "credits", value: 1.4 } },
   // Late upgrades paid in alloy (M12); Henrik shows them from trust 3 (4 deals). TODO(balance).
-  { id: "alloyDrills", nameKey: "upgrade.alloyDrills", descKey: "upgrade.alloyDrills.desc", cost: { resource: "alloy", amount: 2_000 }, effect: { kind: "multiplier", target: "ore", value: 1.3 }, requires: { kind: "deals", character: "henrik", count: 4 } },
-  { id: "alloyCrucibles", nameKey: "upgrade.alloyCrucibles", descKey: "upgrade.alloyCrucibles.desc", cost: { resource: "alloy", amount: 4_000 }, effect: { kind: "multiplier", target: "metal", value: 1.3 }, requires: { kind: "deals", character: "henrik", count: 4 } },
-  { id: "alloyHulls", nameKey: "upgrade.alloyHulls", descKey: "upgrade.alloyHulls.desc", cost: { resource: "alloy", amount: 6_000 }, effect: { kind: "multiplier", target: "credits", value: 1.25 }, requires: { kind: "deals", character: "henrik", count: 4 } },
+  { id: "alloyDrills", nameKey: "upgrade.alloyDrills", descKey: "upgrade.alloyDrills.desc", cost: { resource: "alloy", amount: 2_000 }, effect: { kind: "multiplier", target: "ore", value: 1.3 }, requires: { kind: "deals", character: "henrik", count: 3 } },
+  { id: "alloyCrucibles", nameKey: "upgrade.alloyCrucibles", descKey: "upgrade.alloyCrucibles.desc", cost: { resource: "alloy", amount: 4_000 }, effect: { kind: "multiplier", target: "metal", value: 1.3 }, requires: { kind: "deals", character: "henrik", count: 3 } },
+  { id: "alloyHulls", nameKey: "upgrade.alloyHulls", descKey: "upgrade.alloyHulls.desc", cost: { resource: "alloy", amount: 6_000 }, effect: { kind: "multiplier", target: "credits", value: 1.25 }, requires: { kind: "deals", character: "henrik", count: 3 } },
   { id: "aurexAutomation", nameKey: "upgrade.aurexAutomation", descKey: "upgrade.aurexAutomation.desc", cost: { resource: "credits", amount: 25_000 }, effect: { kind: "automation" } },
   { id: "layoutOptimizer", nameKey: "upgrade.layoutOptimizer", descKey: "upgrade.layoutOptimizer.desc", cost: { resource: "credits", amount: 4000 }, effect: { kind: "layoutStrength", value: 0.5 } },
 ];

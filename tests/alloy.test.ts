@@ -43,12 +43,12 @@ describe("alloy (M12 step 3)", () => {
     expect(s.resources.credits.sub(t.resources.credits).toNumber()).toBe(150_000);
   });
 
-  it("Mk IV needs three deals with Henrik and alloy; late upgrades need four", () => {
+  it("Mk IV needs two deals with Henrik and alloy; late upgrades need three (M14)", () => {
     let s = base();
     const key = Object.keys(s.bays).find((k) => k.startsWith("ship:slot:") && s.bays[k]!.level >= rules.bays.maxLevel)!;
     s = { ...s, slotMk: { ...s.slotMk, [key]: 3 } };
-    expect(generationBlock(s, rules, key)).toBe("locked");
-    s = deals(s, 3);
+    expect(generationBlock(deals(s, 1), rules, key)).toBe("locked");
+    s = deals(s, 2);
     expect(generationCost(s, rules, key)!.alloy).toBe(3_000);
     expect(generationBlock(s, rules, key)).toBe("cost");
     s = { ...s, resources: { ...s.resources, alloy: D(10_000) } };

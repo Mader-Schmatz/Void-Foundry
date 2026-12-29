@@ -170,6 +170,14 @@ Bekannt aus dem Bot: Credits stapeln sich ab Stunde 2 (über 1 Mio., großteils 
 - [x] Innenräume: Raumstation als Schnitt mit Modulen, Fachwerk, Dock und Kern wie das 3D-Modell; Handelsstation als Draufsicht mit sechs Räumen (Klick öffnet den Reiter) und den angedockten Schiffen
 - Offen: Abnahme auf Julians PC (Leistung, Aussehen). 3D ist hier nur mit Software-Rendering geprüft.
 
+## M14 – Balancing im Spätspiel (2026-12-29, Plan in `docs/roadmap.md` 0.10, Julian: alle drei Ideen)
+- [x] Aurex-Konzessionen (Save v38): an der Handelsstation, je Stufe +5 % Produktion, 250k × 1,8^Stufe Credits, nur bis zum Sprung
+- [x] Kristalle an der Börse kaufen (Save v39): 100 Stück für 40k Cr, jeder Kauf treibt den Preis (× (1 + Nachfrage)²), die Nachfrage halbiert sich alle 2 h Spielzeit
+- [x] Restguthaben beim Sprung: +10 % Sternenstaub je Zehnerpotenz über 1 Mio. Cr (10 Mio. ≈ +10 %), höchstens +25 %
+- [x] M12 nachjustiert: Ereignisse alle 20–45 min (vorher 30–60), Henrik häufiger, Mk IV ab 2 Geschäften mit Henrik (vorher 3), Legierungs-Upgrades ab 3 (vorher 4)
+- [x] Bot nutzt Konzessionen und Kristallkauf. Gemessen nach 6 h: 6–7 Konzessionen, übrig 5–8 Mio. Cr, also weniger als die nächste Stufe kostet (Test). Korridor „Stunde 5 gegen Stunde 2“ misst jetzt abgebautes Erz pro Stunde, 1,9–4,2×, Grenze auf 1,8× gesenkt
+- Bekannt: Der Bot baut keine Gießerei, Mk IV und Legierung sind daher nur in Einzeltests geprüft. Alle Werte sind TODO(balance)
+
 ## Offene Punkte
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).
