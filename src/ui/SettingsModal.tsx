@@ -84,6 +84,9 @@ function Performance({ state }: { state: GameState }) {
       <Row title={t("settings.throttle")} desc={t("settings.throttle.desc")}>
         <Toggle on={state.settings.throttleBackground} onChange={(on) => update({ throttleBackground: on })} />
       </Row>
+      <Row title={t("settings.animations")} desc={t("settings.animations.desc")}>
+        <Toggle on={state.settings.animations} onChange={(on) => update({ animations: on })} />
+      </Row>
     </>
   );
 }

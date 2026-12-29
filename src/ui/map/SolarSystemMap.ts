@@ -7,6 +7,9 @@ import { t } from "../../content/i18n";
 import { rules } from "../../content/rules";
 import { hex, radialTexture, shade } from "./textures";
 
+/** Length of the short effects (M13). */
+const FX_MS = 2500;
+
 export type CloseTarget =
   | { kind: "ship" }
   | { kind: "field"; id: string }
@@ -75,6 +78,10 @@ export class SolarSystemMap {
   private accessLabel: Text | null = null;
   private probe = new Graphics();
   private probeRoute = new Graphics();
+  /** Short effects after a player action (M13): probe launch, expedition departure. Null keys: not seen yet. */
+  private fx = new Graphics();
+  private fxSeen: { probe: number | null; expedition: number | null } | null = null;
+  private fxRuns: { kind: "probe" | "expedition"; start: number }[] = [];
   private stationKey = "";
   private mode: WindowMode = "focused";
   private maxFps = 15;
@@ -600,7 +607,8 @@ export class SolarSystemMap {
       e.stopPropagation();
       if (!this.drag?.moved) this.callbacks.onSelect("access");
     });
-    this.world.addChild(this.probeRoute, this.accessPoint, this.probe);
+    this.world.addChild(this.probeRoute, this.accessPoint, this.probe, this.fx);
+    this.fx.eventMode = "none";
     this.probe.circle(0, 0, 3).fill(0xffffff).circle(0, 0, 6).stroke({ width: 1, color: 0xf0d58a, alpha: 0.7 });
     this.probe.visible = false;
   }
@@ -662,6 +670,46 @@ export class SolarSystemMap {
     this.probe.position.set(sx + (ax - sx) * ease, sy + (ay - sy) * ease);
     this.probe.scale.set(1 / Math.max(z, 0.5));
     this.probeRoute.moveTo(sx, sy).lineTo(ax, ay).stroke({ width: 1 / z, color: 0xc9a24a, alpha: 0.25 });
+  }
+
+  /**
+   * Quiet 2.5 s effects (M13, Julian: dezent und abschaltbar): a soft ring opens at the ship and a short streak
+   * leaves it, gold for the probe towards the access point, blue for the expedition ship towards the system edge.
+   * Only a change the player made starts one: what the save already holds on load plays nothing.
+   */
+  private updateFx(state: GameState | null, now: number, z: number): void {
+    if (!state) return;
+    const probe = state.tech.probe?.departAt ?? null;
+    const expedition = state.expedition.mission?.startAt ?? null;
+    if (this.fxSeen && state.settings.animations) {
+      if (probe !== null && probe !== this.fxSeen.probe) this.fxRuns.push({ kind: "probe", start: now });
+      if (expedition !== null && expedition !== this.fxSeen.expedition) this.fxRuns.push({ kind: "expedition", start: now });
+    }
+    this.fxSeen = { probe, expedition };
+    this.fxRuns = this.fxRuns.filter((r) => now - r.start < FX_MS);
+    this.fx.clear();
+    if (this.fxRuns.length === 0) return;
+    const { x: sx, y: sy } = this.geo.shipPosition(state, now).pos;
+    for (const r of this.fxRuns) {
+      const t = (now - r.start) / FX_MS;
+      const fade = 1 - t;
+      const color = r.kind === "probe" ? 0xf0d58a : 0x9cc4ff;
+      this.fx.circle(sx, sy, (10 + 40 * Math.sqrt(t)) / z).stroke({ width: 1.5 / z, color, alpha: 0.5 * fade });
+      let dx: number, dy: number;
+      if (r.kind === "probe") {
+        dx = this.system.accessPoint.x - sx;
+        dy = this.system.accessPoint.y - sy;
+      } else {
+        dx = sx;
+        dy = sy;
+      }
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
+      const head = (12 + 90 * t * t) / z;
+      const tail = Math.max(0, head - 40 / z);
+      this.fx.moveTo(sx + ux * tail, sy + uy * tail).lineTo(sx + ux * head, sy + uy * head).stroke({ width: 2 / z, color, alpha: 0.7 * fade });
+      this.fx.circle(sx + ux * head, sy + uy * head, 2.5 / z).fill({ color: 0xffffff, alpha: 0.8 * fade });
+    }
   }
 
   /** Map position of a station mark: a space station by id, or "trade". */
@@ -828,6 +876,7 @@ export class SolarSystemMap {
     this.updateDrones(state, now, z);
     this.updateStations(state, now, z);
     this.updateProbe(state, now, z);
+    this.updateFx(state, now, z);
 
     for (const p of this.planets) {
       this.updateColony(p, state, now);

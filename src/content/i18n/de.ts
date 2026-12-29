@@ -882,6 +882,8 @@ export const de = {
   "settings.cat.notifications": "Benachrichtigungen",
   "settings.fps": "Bildrate der Karte",
   "settings.fps.desc": "Nur die Darstellung: Die Produktion läuft bei jeder Bildrate gleich schnell. Höher sieht flüssiger aus, braucht aber mehr CPU und Grafikleistung neben Claude Code.",
+  "settings.animations": "Kurze Animationen",
+  "settings.animations.desc": "Sondenstart, Expeditionsabflug und Torsprung zeigen eine ruhige Animation von 2–3 Sekunden. Nur nach deiner eigenen Aktion.",
   "settings.throttle": "Im Hintergrund drosseln",
   "settings.throttle.desc": "Ohne Fokus zeichnen Karte und 3D-Ansicht nur 5 Bilder pro Sekunde. Minimiert pausieren sie immer. Die 3D-Ansicht zeichnet außerdem nach 10 s ohne Eingabe höchstens 30 Bilder pro Sekunde.",
   "settings.notify.desc": "Standardmäßig aus, damit das Spiel ruhig bleibt.",

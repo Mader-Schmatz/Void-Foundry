@@ -3,7 +3,7 @@ import type { GameState, Settings, TextureQuality } from "./types";
 /** Frame rate choices in the settings. Only rendering uses them; the simulation runs on real time. */
 export const FPS_OPTIONS: readonly number[] = [30, 60, 120, 144];
 
-export const DEFAULT_SETTINGS: Settings = { notifyWhenWaiting: false, maxFps: 60, throttleBackground: true, textureQuality: "medium", autoReserve: 0.5 };
+export const DEFAULT_SETTINGS: Settings = { notifyWhenWaiting: false, maxFps: 60, throttleBackground: true, textureQuality: "medium", autoReserve: 0.5, animations: true };
 
 /** Reserve choices for the Aurex automation. */
 export const RESERVE_OPTIONS: readonly number[] = [0.25, 0.5, 0.75];
@@ -23,6 +23,7 @@ export function parseSettings(value: unknown): Settings {
     maxFps: typeof v.maxFps === "number" && FPS_OPTIONS.includes(v.maxFps) ? v.maxFps : DEFAULT_SETTINGS.maxFps,
     throttleBackground: typeof v.throttleBackground === "boolean" ? v.throttleBackground : DEFAULT_SETTINGS.throttleBackground,
     textureQuality: QUALITIES.includes(v.textureQuality as TextureQuality) ? (v.textureQuality as TextureQuality) : DEFAULT_SETTINGS.textureQuality,
+    animations: typeof v.animations === "boolean" ? v.animations : DEFAULT_SETTINGS.animations,
     autoReserve: typeof v.autoReserve === "number" && RESERVE_OPTIONS.includes(v.autoReserve) ? v.autoReserve : DEFAULT_SETTINGS.autoReserve,
   };
 }

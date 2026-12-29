@@ -225,6 +225,8 @@ export interface Settings {
   textureQuality: TextureQuality;
   /** Aurex automation buys only while this share of the paying resource stays in the hold (0.25 / 0.5 / 0.75). */
   autoReserve: number;
+  /** Short calm animations after a player action (M13): probe launch, expedition departure, gate jump. */
+  animations: boolean;
 }
 
 export interface FieldState {

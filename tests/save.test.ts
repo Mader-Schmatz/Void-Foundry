@@ -66,10 +66,12 @@ describe("migration v2 -> v3", () => {
     expect(s.settings.notifyWhenWaiting).toBe(false);
   });
   it("stores the toast setting", () => {
-    const s = { ...newGame(0, 0), settings: { notifyWhenWaiting: true, maxFps: 60, throttleBackground: false, textureQuality: "high" as const, autoReserve: 0.75 } };
+    const s = { ...newGame(0, 0), settings: { notifyWhenWaiting: true, maxFps: 60, throttleBackground: false, textureQuality: "high" as const, autoReserve: 0.75, animations: false } };
     expect(deserialize(serialize(s, 1)).settings.textureQuality).toBe("high");
     expect(deserialize(serialize(s, 1)).settings.notifyWhenWaiting).toBe(true);
     expect(deserialize(serialize(s, 1)).settings.autoReserve).toBe(0.75);
+    expect(deserialize(serialize(s, 1)).settings.animations).toBe(false);
+    expect(newGame(0, 0).settings.animations).toBe(true);
   });
 });
 

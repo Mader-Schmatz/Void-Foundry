@@ -84,6 +84,8 @@ interface GameStore {
   /** null: empty slot. undefined entries while loading. */
   slots: (SlotSummary | null)[] | null;
   setCloseUp: (target: CloseTarget | null) => void;
+  /** Start of the gate jump animation (M13), null when none plays. */
+  jumpFxAt: number | null;
 }
 
 /** The store only mirrors the core's snapshot; the core owns the rules. */
@@ -97,6 +99,7 @@ export const useGame = create<GameStore>((set, get) => ({
   projects: [],
   settings: { ...DEFAULT_SETTINGS },
   closeUp: null,
+  jumpFxAt: null,
   screen: "menu",
   slot: null,
   slots: null,
@@ -256,7 +259,7 @@ export async function jumpGate(target: JumpTarget, difficulty: Difficulty): Prom
   await persist();
   const after = jump(before, rules, target, difficulty, Date.now());
   if (after === before) return;
-  useGame.setState({ state: after, closeUp: null, offline: null });
+  useGame.setState({ state: after, closeUp: null, offline: null, jumpFxAt: after.settings.animations ? Date.now() : null });
   await persist();
 }
 

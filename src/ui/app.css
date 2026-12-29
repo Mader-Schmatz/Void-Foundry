@@ -407,3 +407,20 @@ button.cal-cell { cursor: pointer; }
 .paint-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px; text-align: center; }
 .paint-card.on { border-color: var(--accent, #c9a24a); box-shadow: 0 0 0 1px var(--accent, #c9a24a) inset; }
 .paint-card:disabled { opacity: 0.5; }
+
+/* Gate jump (M13): one calm wash of light, then gone. */
+.jump-fx {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  background: radial-gradient(circle at 50% 50%, rgba(220, 235, 255, 0.85) 0%, rgba(156, 196, 255, 0.45) 30%, rgba(10, 16, 30, 0) 70%);
+  opacity: 0;
+  transform: scale(0.6);
+  animation: jump-fx 2.6s ease-in-out forwards;
+}
+@keyframes jump-fx {
+  0% { opacity: 0; transform: scale(0.6); }
+  35% { opacity: 1; transform: scale(1.4); }
+  100% { opacity: 0; transform: scale(2.2); }
+}

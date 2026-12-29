@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { claudeBoost, expeditionUnlocked, currentGoal, formatNumber, generateSystem, rates, unreadCount, unseenAchievements, type GameState } from "../core";
 import { rules } from "../content/rules";
 import { GatePanel } from "./GatePanel";
+import { JumpFx } from "./JumpFx";
 import { StardustWindow } from "./StardustWindow";
 import { InboxWindow } from "./InboxWindow";
 import { ExpeditionWindow } from "./ExpeditionWindow";
@@ -162,6 +163,7 @@ export function App() {
       {expeditionOpen && <ExpeditionWindow state={state} onClose={() => setExpeditionOpen(false)} />}
       {inboxOpen && <InboxWindow state={state} onClose={() => setInboxOpen(false)} />}
       {stardustOpen && <StardustWindow state={state} onClose={() => setStardustOpen(false)} />}
+      <JumpFx />
 
       {offline && !storyPending && (
         <div className="modal" role="dialog">
