@@ -39,3 +39,4 @@ export * from "./geometry";
 export * from "./travel";
 export * from "./start";
 export * from "./achievements";
+export * from "./characters";

@@ -1,5 +1,6 @@
 import { createRng, hashSeed, pick } from "./rng";
 import { addStory } from "./story";
+import { characterPerk, dealWith, meetCharacter, trustLevel } from "./characters";
 import { earned } from "./prestige";
 import { tradeBuilt } from "./stations";
 import { MODULE_CATEGORIES } from "./vessel";
@@ -19,7 +20,8 @@ const rngFor = (state: GameState, n: number) => createRng(hashSeed(state.systemS
 /** Events need a station first, so the start stays quiet. */
 export const inboxActive = (state: GameState): boolean => state.stations.length > 0;
 
-function needsMet(state: GameState, def: EventDef): boolean {
+function needsMet(state: GameState, rules: GameRules, def: EventDef): boolean {
+  if (def.character && def.minTrust && trustLevel(state, rules, def.character) < def.minTrust) return false;
   if (def.effect.kind === "story" && state.story.log.some((l) => l.id === (def.effect as { entry: string }).entry)) return false;
   for (const n of def.needs ?? []) {
     if (n === "deployed" && !Object.values(state.bays).some((b) => b.target)) return false;
@@ -34,7 +36,7 @@ function needsMet(state: GameState, def: EventDef): boolean {
 /** Scaled amount fixed on arrival: metal to donate (minutes of output), crystals to pay. */
 function amountFor(def: EventDef, metalPerSecond: number): number {
   const e = def.effect;
-  if (e.kind === "donate") return Math.max(e.min, Math.round((metalPerSecond * e.minutes * 60) / 100) * 100);
+  if (e.kind === "donate" || e.kind === "exchange") return Math.max(e.min, Math.round((metalPerSecond * e.minutes * 60) / 100) * 100);
   if (e.kind === "crystalTrade") return e.crystals;
   return 0;
 }
@@ -42,7 +44,7 @@ function amountFor(def: EventDef, metalPerSecond: number): number {
 function spawn(state: GameState, rules: GameRules, at: number, metalPerSecond: number): GameState {
   const ib = state.inbox;
   const rng = rngFor(state, ib.next);
-  const pool = rules.events.filter((e) => needsMet(state, e) && !ib.items.some((i) => i.event === e.id));
+  const pool = rules.events.filter((e) => needsMet(state, rules, e) && !ib.items.some((i) => i.event === e.id));
   const total = pool.reduce((a, e) => a + e.weight, 0);
   const gap = (rules.inbox.minMinutes + rng() * (rules.inbox.maxMinutes - rules.inbox.minMinutes)) * MINUTE;
   let items = ib.items;
@@ -52,6 +54,7 @@ function spawn(state: GameState, rules: GameRules, at: number, metalPerSecond: n
     const def = pool.find((e) => (r -= e.weight) < 0) ?? pool[pool.length - 1]!;
     const item: InboxItem = { id: ib.next, event: def.id, arrivedAt: at, expiresAt: at + rules.inbox.offerHours * 3_600_000, amount: amountFor(def, metalPerSecond), seed: hashSeed(rng() * 0xffffffff) };
     items = [...items, item];
+    if (def.character) return meetCharacter({ ...state, inbox: { ...ib, items, next: ib.next + 1, nextAt: at + gap } }, rules, def.character, at);
   }
   return { ...state, inbox: { ...ib, items, next: ib.next + 1, nextAt: at + gap } };
 }
@@ -107,7 +110,9 @@ export function canTakeEvent(state: GameState, rules: GameRules, id: number, cho
   const e = def.effect;
   switch (e.kind) {
     case "sellOre":
-      return (choice.share ?? 0) > 0 && (choice.share ?? 0) <= 1 && state.resources.ore.gt(0);
+      return (choice.share ?? 0) > 0 && (choice.share ?? 0) <= 1 && state.resources[e.resource ?? "ore"].gt(0);
+    case "exchange":
+      return state.resources.metal.gte(item.amount);
     case "crystalTrade":
       return state.resources.crystals.gte(item.amount);
     case "donate":
@@ -127,16 +132,25 @@ export function takeEvent(state: GameState, rules: GameRules, id: number, choice
   const item = state.inbox.items.find((i) => i.id === id)!;
   let s: GameState = { ...state, inbox: { ...state.inbox, items: state.inbox.items.filter((i) => i.id !== id) } };
   if (item.loot) return collectLoot(s, item.loot, nowMs);
-  const e = eventDef(rules, item)!.effect;
+  const def = eventDef(rules, item)!;
+  const e = def.effect;
   s = { ...s, counters: { ...s.counters, events: s.counters.events + 1 } };
+  if (def.character) s = dealWith(s, rules, def.character, nowMs);
   const res = s.resources;
   switch (e.kind) {
     case "sellOre": {
-      const ore = res.ore.toNumber() * (choice.share ?? 0);
-      const credits = ore * (1 + e.premium);
-      s = earned({ ...s, resources: { ...res, ore: res.ore.sub(ore), credits: res.credits.add(credits) } }, credits);
+      const r = e.resource ?? "ore";
+      const amount = res[r].toNumber() * (choice.share ?? 0);
+      const credits = sellCredits(state, rules, def, amount);
+      s = earned({ ...s, resources: { ...res, [r]: res[r].sub(amount), credits: res.credits.add(credits) } }, credits);
       break;
     }
+    case "exchange":
+      s = {
+        ...s,
+        resources: { ...res, metal: res.metal.sub(item.amount), computeCores: res.computeCores.add(e.cores ?? 0), crystals: res.crystals.add(e.crystals ?? 0) },
+      };
+      break;
     case "crystalTrade": {
       const rng = createRng(item.seed);
       const m: ShipModule = { id: s.vessel.nextId, category: pick(rng, MODULE_CATEGORIES), rarity: e.rarity };
@@ -167,6 +181,13 @@ export function takeEvent(state: GameState, rules: GameRules, id: number, choice
       break;
   }
   return s;
+}
+
+/** Credits for selling `amount` units through a buyer event (the buyer's trust raises the premium). */
+export function sellCredits(state: GameState, rules: GameRules, def: EventDef, amount: number): number {
+  const e = def.effect;
+  if (e.kind !== "sellOre") return 0;
+  return amount * (e.price ?? 1) * (1 + e.premium + characterPerk(state, rules, def.character, "premium"));
 }
 
 /** Puts what an expedition brought into the hold (beyond the cargo limit too: nothing is lost). */

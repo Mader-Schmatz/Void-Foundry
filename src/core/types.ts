@@ -479,6 +479,8 @@ export interface MetaState {
   achievements: { id: string; at: number }[];
   /** How many of them the player has already looked at (the stats button shows the rest). */
   achievementsSeen: number;
+  /** People met (M12), by character id; they and their trust survive the jump. */
+  characters: Record<string, CharacterState>;
 }
 
 /** What an achievement's bonus raises; all boni add up (M11). */
@@ -554,7 +556,9 @@ export interface GoalState {
 
 export interface StoryEntry {
   id: string;
-  from: "aurex" | "helion" | "ship";
+  from: "aurex" | "helion" | "ship" | "contact";
+  /** For entries from a contact (M12): who tells it. */
+  character?: string;
   titleKey: string;
   bodyKey: string;
   trigger: StoryTrigger;
@@ -638,6 +642,8 @@ export interface VesselBalance {
   /** Dangerous fields pay their bonus only above this share of max hull. */
   bonusHullShare: number;
   traderMinutes: number;
+  /** The person who runs the travelling trader (M12). */
+  traderCharacter?: string;
   shopHours: number;
 }
 
@@ -742,7 +748,9 @@ export interface Buff {
 /** What an event does when the player takes it. Amounts marked "scaled" are fixed when the event arrives. */
 export type EventEffect =
   /** Sell a chosen share of the ore in the hold for base price x (1 + premium). */
-  | { kind: "sellOre"; premium: number }
+  | { kind: "sellOre"; premium: number; resource?: "ore" | "metal"; price?: number }
+  /** Pay metal (minutes of metal output, at least `min`) for compute cores or crystals (M12). */
+  | { kind: "exchange"; minutes: number; min: number; cores?: number; crystals?: number }
   /** Pay crystals (scaled) for a module of this rarity, category seeded. */
   | { kind: "crystalTrade"; rarity: Rarity; crystals: number }
   /** A timed bonus from acceptance on; field boni need a field with drones. */
@@ -767,7 +775,48 @@ export interface EventDef {
   bodyKey: string;
   weight: number;
   needs?: readonly EventNeed[];
+  /** The person who brings this offer (M12); taking it counts as a deal with them. */
+  character?: string;
+  /** Comes only once that person's trust has reached this level. */
+  minTrust?: number;
   effect: EventEffect;
+}
+
+/** A person who visits through the inbox (M12). Trust never falls (rule 1). */
+export interface CharacterDef {
+  id: string;
+  nameKey: string;
+  roleKey: string;
+  bioKey: string;
+  faction: "aurex" | "helion" | "free";
+  /** Deals needed for trust levels 1..5 (all counted, never lost). */
+  trustAt: readonly number[];
+  /** Story entries (logbook, from this person) unlocked at a trust level. */
+  story: readonly { trust: number; entry: string }[];
+  /** Lasting effects from a trust level on. */
+  perks: readonly CharacterPerk[];
+  portrait: Portrait;
+}
+
+export type CharacterPerk =
+  | { trust: number; kind: "moduleDiscount"; value: number }
+  | { trust: number; kind: "rareModules"; value: number }
+  | { trust: number; kind: "premium"; value: number };
+
+/** Drawing parameters of a portrait (SVG, src/ui). */
+export interface Portrait {
+  skin: string;
+  hair: string;
+  hairStyle: "short" | "long" | "bun" | "bald" | "mohawk" | "curly";
+  suit: string;
+  accent: string;
+  extra?: "glasses" | "visor" | "scar" | "earring" | "beard";
+}
+
+/** What the player has with a person: when met and how many deals. Kept across jumps. */
+export interface CharacterState {
+  met: number;
+  deals: number;
 }
 
 export interface InboxItem {
@@ -903,6 +952,7 @@ export interface GameRules {
   expedition: ExpeditionBalance;
   shuttle: ShuttleBalance;
   achievements: readonly AchievementDef[];
+  characters: readonly CharacterDef[];
 }
 
 /** Freight shuttle per station (R10, M10). */

@@ -3,6 +3,7 @@
  * or from travelling traders (who wait until the player reacts). Hull and defence never make the player
  * lose anything: they unlock dangerous fields and raise their yield; damage there repairs itself over time.
  */
+import { characterPerk, dealWith, meetCharacter } from "./characters";
 import { createRng } from "./rng";
 import { D } from "./decimal";
 import { parseLocation } from "./ship";
@@ -96,25 +97,32 @@ export function stationOffers(state: GameState, rules: GameRules, stationId: str
   return makeOffers(rules, rng, 3, `${stationId}:${window}`);
 }
 
-function makeOffers(rules: GameRules, rng: () => number, n: number, key: string): ModuleOffer[] {
+/** `better` raises the chance of rare and epic offers (as a factor - 1), `discount` lowers the price. */
+function makeOffers(rules: GameRules, rng: () => number, n: number, key: string, better = 0, discount = 0): ModuleOffer[] {
+  const epic = rules.vessel.rarityChance.epic * (1 + better);
+  const rare = rules.vessel.rarityChance.rare * (1 + better);
   return Array.from({ length: n }, (_, i) => {
     const category = MODULE_CATEGORIES[Math.floor(rng() * MODULE_CATEGORIES.length)]!;
     const roll = rng();
-    const rarity: Rarity = roll < rules.vessel.rarityChance.epic ? "epic" : roll < rules.vessel.rarityChance.epic + rules.vessel.rarityChance.rare ? "rare" : "common";
-    return { key: `${key}:${i}`, category, rarity, price: modulePrice(rules, rarity) };
+    const rarity: Rarity = roll < epic ? "epic" : roll < epic + rare ? "rare" : "common";
+    return { key: `${key}:${i}`, category, rarity, price: Math.round(modulePrice(rules, rarity) * (1 - discount)) };
   });
 }
 
 /** Buys an offer into the cargo hold; offers can be bought once. */
-export function buyModule(state: GameState, offer: ModuleOffer): GameState {
+export function buyModule(state: GameState, offer: ModuleOffer, rules?: GameRules, nowMs = 0): GameState {
   if (state.vessel.bought.includes(offer.key) || state.resources.credits.lt(offer.price)) return state;
   const m: ShipModule = { id: state.vessel.nextId, category: offer.category, rarity: offer.rarity };
   const trader = state.vessel.trader ? { ...state.vessel.trader, offers: state.vessel.trader.offers.filter((o) => o.key !== offer.key) } : null;
-  return {
+  // A purchase from the travelling trader is a deal with the person who runs it (M12).
+  const who = rules?.vessel.traderCharacter;
+  const fromTrader = !!state.vessel.trader?.offers.some((o) => o.key === offer.key);
+  const after: GameState = {
     ...state,
     resources: { ...state.resources, credits: state.resources.credits.sub(D(offer.price)) },
     vessel: { ...state.vessel, cargo: [...state.vessel.cargo, m], nextId: m.id + 1, bought: [...state.vessel.bought.slice(-30), offer.key], trader: trader && trader.offers.length > 0 ? trader : null },
   };
+  return rules && who && fromTrader ? dealWith(after, rules, who, nowMs) : after;
 }
 
 /** A travelling trader arrives on schedule (also offline) and waits until the player reacts. One at a time. */
@@ -123,8 +131,10 @@ export function stepTrader(state: GameState, rules: GameRules, nowMs: number): G
   if (v.nextTraderAt === 0) return { ...state, vessel: { ...v, nextTraderAt: nowMs + rules.vessel.traderMinutes * 60_000 } };
   if (v.trader || nowMs < v.nextTraderAt) return state;
   const rng = createRng((state.systemSeed ^ Math.imul(v.nextId + Math.floor(v.nextTraderAt / 60_000), 2246822519)) >>> 0);
-  const offers = makeOffers(rules, rng, 3, `trader:${v.nextTraderAt}`);
-  return { ...state, vessel: { ...v, trader: { arrivedAt: v.nextTraderAt, offers } } };
+  const who = rules.vessel.traderCharacter;
+  const offers = makeOffers(rules, rng, 3, `trader:${v.nextTraderAt}`, characterPerk(state, rules, who, "rareModules"), characterPerk(state, rules, who, "moduleDiscount"));
+  const s = { ...state, vessel: { ...v, trader: { arrivedAt: v.nextTraderAt, offers } } };
+  return who ? meetCharacter(s, rules, who, v.nextTraderAt) : s;
 }
 
 /** Sends the trader away; the next one comes after the usual interval. */

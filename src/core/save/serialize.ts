@@ -1,6 +1,6 @@
 import { D, type Decimal } from "../decimal";
 import { HISTORY_DAYS, emptyClaudeState, type ClaudeState, type CodingDay } from "../claude";
-import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type GoalState, type MetaState, type SystemRecord, type GateState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract, type InboxState, type InboxItem, type Buff, type ExpeditionState, type Loot, type GameCounters, type CountTotals } from "../types";
+import { RESOURCE_IDS, type FieldState, type PlanetColony, type PlanetKindId, type GameState, type ResourceId, type Settings, type StoryState, type GoalState, type MetaState, type SystemRecord, type GateState, type TechState, type Difficulty, DIFFICULTIES, type ShipState, type FieldStorage, type StorageSlot, type StorageStation, type Bay, type VesselState, type ShipModule, type ModuleOffer, type StationContainer, type SpaceStation, type StationState, type Contract, type InboxState, type InboxItem, type Buff, type ExpeditionState, type Loot, type GameCounters, type CountTotals, type CharacterState } from "../types";
 import { SAVE_VERSION, migrate } from "./migrations";
 import { parseSettings } from "../settings";
 import { newStation } from "../stations";
@@ -12,7 +12,7 @@ import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
 interface SaveV33 {
-  version: 34;
+  version: 35;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -215,6 +215,7 @@ interface SavedMeta {
   shop: Record<string, number>;
   achievements: { id: string; at: number }[];
   achievementsSeen: number;
+  characters: Record<string, CharacterState>;
 }
 
 function saveMeta(m: MetaState): SavedMeta {
@@ -228,6 +229,7 @@ function saveMeta(m: MetaState): SavedMeta {
     shop: m.shop,
     achievements: m.achievements,
     achievementsSeen: m.achievementsSeen,
+    characters: m.characters,
   };
 }
 
@@ -267,6 +269,11 @@ function parseMeta(value: unknown): MetaState {
     shop: isRecord(value.shop) ? Object.fromEntries(Object.entries(value.shop).flatMap(([k, v]) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? [[k, v]] : []))) : {},
     achievements,
     achievementsSeen: Math.min(achievements.length, Math.floor(nonNegative(value.achievementsSeen))),
+    characters: isRecord(value.characters)
+      ? Object.fromEntries(
+          Object.entries(value.characters).flatMap(([k, v]) => (isRecord(v) ? [[k, { met: nonNegative(v.met), deals: Math.floor(nonNegative(v.deals)) }]] : [])),
+        )
+      : {},
   };
 }
 

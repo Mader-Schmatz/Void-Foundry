@@ -13,7 +13,7 @@ export function StoryPopup({ state, system }: { state: GameState; system: System
   return (
     <div className="modal" role="dialog">
       <div className={`modal-box story from-${entry.from}`}>
-        <div className="hint">{t(`log.from.${entry.from}`)}</div>
+        <div className="hint">{entry.from === "contact" && entry.character ? t(`char.${entry.character}`) : t(`log.from.${entry.from}`)}</div>
         <h2>{t(entry.titleKey)}</h2>
         <p>{t(entry.bodyKey, { system: system.name })}</p>
         <button onClick={readNext}>{remaining > 0 ? t("story.next", { count: remaining }) : t("story.close")}</button>

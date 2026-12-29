@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 34;
+export const SAVE_VERSION = 35;
 
 type RawSave = Record<string, unknown>;
 
@@ -157,6 +157,11 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   },
   // v34: finished systems may carry play time, modifier and difficulty; older records stay without them.
   33: (save) => ({ ...save }),
+  // v35: people (M12); nobody has been met yet.
+  34: (save) => {
+    const meta = typeof save.meta === "object" && save.meta ? save.meta : {};
+    return { ...save, meta: { ...meta, characters: {} } };
+  },
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 

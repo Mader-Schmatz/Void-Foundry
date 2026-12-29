@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { canTakeEvent, dismissEvent, eventDef, formatNumber, slotBonusTargets, takeEvent, type EventChoice, type GameState, type InboxItem } from "../core";
+import { sellCredits, canTakeEvent, dismissEvent, eventDef, formatNumber, slotBonusTargets, takeEvent, type EventChoice, type GameState, type InboxItem } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { locationName } from "./travel";
@@ -86,7 +86,7 @@ function Entry({ item, state }: { item: InboxItem; state: GameState }) {
   if (e.kind === "sellOre") {
     actions = [0.25, 0.5, 1].map((share) => (
       <button key={share} disabled={!can({ share })} onClick={() => take({ share })}>
-        {t("inbox.sell", { share: Math.round(share * 100), credits: formatNumber(state.resources.ore.toNumber() * share * (1 + e.premium)) })}
+        {t("inbox.sell", { share: Math.round(share * 100), credits: formatNumber(sellCredits(state, rules, def, state.resources[e.resource ?? "ore"].toNumber() * share)) })}
       </button>
     ));
   } else if (e.kind === "buff" && e.buff === "field") {

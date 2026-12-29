@@ -31,7 +31,7 @@ export function LogPanel({ state, system }: { state: GameState; system: SystemDe
         if (!e) return null;
         return (
           <article key={l.id} className={`log-entry from-${e.from}`}>
-            <div className="hint">{t(`log.from.${e.from}`)}</div>
+            <div className="hint">{e.from === "contact" && e.character ? t(`char.${e.character}`) : t(`log.from.${e.from}`)}</div>
             <strong>{t(e.titleKey)}</strong>
             <p>{t(e.bodyKey, { system: system.name })}</p>
           </article>

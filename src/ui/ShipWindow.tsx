@@ -431,7 +431,7 @@ function Modules({ state }: { state: GameState }) {
   const offers = shopStation ? stationOffers(state, rules, "trade", state.lastTickAt).filter((o) => !state.vessel.bought.includes(o.key)) : [];
   const trader = state.vessel.trader;
   const offerButton = (o: ModuleOffer) => (
-    <button disabled={state.resources.credits.lt(o.price)} onClick={() => update((s) => buyModule(s, o))}>
+    <button disabled={state.resources.credits.lt(o.price)} onClick={() => update((s) => buyModule(s, o, rules, s.lastTickAt))}>
       {t("module.buy")} · {formatNumber(o.price)} {t("resource.credits")}
     </button>
   );

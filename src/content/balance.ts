@@ -104,6 +104,7 @@ export const vessel: VesselBalance = {
   repairPerMinute: 0.01,
   bonusHullShare: 0.5,
   traderMinutes: 45,
+  traderCharacter: "mara",
   shopHours: 4,
 };
 
