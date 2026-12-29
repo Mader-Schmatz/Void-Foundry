@@ -396,6 +396,10 @@ Vertrauen und kennengelernte Figuren überleben den Sprung (sie sind Personen, k
 
 **Legierung (neu, Folgefragen an Julian):** Henrik Voss bringt den Bauplan. Offen ist, wie sie entsteht (eigene Gießerei im Slot aus Metall und Kristallen oder nur über Henrik) und wofür sie gebraucht wird (Mk IV und späte Upgrades, Teil der Torsegmente oder Schiffs- und Stationsausbau). Die Legierung bekommt einen eigenen Schritt mit eigener Save-Version.
 
+**Legierung, entschieden (Julian, 2026-12-29):** beides: eine eigene Gießerei im Slot (Bauplan von Henrik, macht laufend aus Metall und Kristallen Legierung, auch offline) und Henrik verkauft bei Besuchen größere Mengen gegen Credits. Gebraucht wird sie für eine neue Generation **Mk IV** und einige späte Upgrades; das frühe Spiel und die Zeit bis zum ersten Tor bleiben unverändert.
+
+**Schritte, endgültig:** 1 Figuren-Mechanik (v35) · 2 sechs Figuren als Daten, bestehende Angebote umziehen · 3 Legierung mit Gießerei, Henriks Verkauf, Mk IV und späten Upgrades (v36) · 4 Reiter „Kontakte“ im Eingang mit Porträts · 5 Story-Einträge · 6 Tests, Bot, Doku.
+
 ## 1. Bestandsaufnahme
 
 ### 1.1 Meilensteine M0–M6 im Vergleich
