@@ -153,6 +153,15 @@ Bekannt aus dem Bot: Credits stapeln sich ab Stunde 2 (über 1 Mio., großteils 
 - [x] Statistik-Fenster neu gestaltet nach Julians Antworten (2026-12-29): Skill-Tree-Größe, vier Kacheln oben mit Symbolen und Farben; Spiel in Gruppen, „gesamt“ erst nach dem ersten Sprung, Liste der Systeme (Save v34: Spielzeit, Besonderheit, Schwierigkeit pro System); Coding mit Zeiten oben, Tokens aufklappbar, Kalender mit einem Kästchen pro Tag; Erfolge als Abzeichen mit Fortschritt und Filter
 - Bekannt: Die Zeiten „arbeitet“ und „wartet“ zählen nur, solange das Spiel läuft. „Fremdes Licht“ zählt erst ab v33, frühere Tore in Systemen mit Modifikator nicht rückwirkend.
 
+## M12 – Figuren und Legierung (2026-12-29, Plan in `docs/roadmap.md` 0.8)
+- [x] Figuren-Mechanik (Save v35): Personen kommen mit ihren Angeboten über den Eingang, jedes angenommene Angebot ist ein Geschäft; Vertrauen 0–5 nach Geschäften (1/2/4/6/9), sinkt nie, bleibt über den Sprung (`meta.characters`)
+- [x] Sechs Figuren in `src/content/characters.ts`: Mara Selin (Händlerin, führt den reisenden Händler, ab Vertrauen 3 seltenere Module, ab 5 noch seltener und 10 % Rabatt), Ilias Brandt (Spekulant: Erz, ab Vertrauen 2 auch Metall zum festen Kurs, ab 3 und 5 je +10 %), Henrik Voss (Gießer), Juna Ferro (Reisende: Metall gegen Rechenkerne), Dr. Okoro (Aurex), Vera Lind (Helion: Metall gegen Kristalle, nur Story). Bestehende Events haben jetzt ein Gesicht
+- [x] Legierung (Save v36): Gießerei (Bauplan nach dem ersten Geschäft mit Henrik, 20 Metall + 0,2 Kristalle → 1 Legierung pro Sekunde und Einheit, auch offline), Henrik verkauft bis zu 1.000 Legierung zu 300 Cr, Mk IV (250k Metall, 1.500 Kristalle, 3 Mio. Cr, 3.000 Legierung, ab 3 Geschäften mit Henrik), drei späte Upgrades mit Legierung (ab 4 Geschäften)
+- [x] Reiter „Kontakte“ im Eingang mit gezeichneten Porträts (SVG aus Daten), Vertrauen, Vorteilen und Geschichten; Angebote zeigen Porträt und Namen
+- [x] 18 Story-Einträge (je drei pro Person bei Vertrauen 1, 3, 5)
+- [x] Tests: Vertrauen, Freischaltungen, Händlerin, Tauschangebote, Legierung, Mk IV, Save v34/v35, Sprung; Ablauf: über 10 Sprünge trifft der Bot mindestens 4 Personen
+- Bekannt: Alle Werte sind erste Schätzungen (TODO(balance)); das Paket „Balancing“ kommt nach Optik und 3D. Der Bot baut keine Gießerei.
+
 ## Offene Punkte
 - Besucher an Stationen sind noch nicht umgesetzt.
 - RAM-Budget auf ~450 MB angehoben (Release gemessen 448 MB, davon 37 MB die EXE, Rest WebView2).

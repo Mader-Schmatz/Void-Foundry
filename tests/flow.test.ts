@@ -90,6 +90,14 @@ describe("jump gate cycle (M8)", () => {
     }
   });
 
+  it("characters (M12): over 10 jumps the bot meets most people and their trust grows", () => {
+    for (const { seed, r } of long) {
+      const met = Object.values(r.state.meta.characters);
+      expect(met.length, `seed ${seed}`).toBeGreaterThanOrEqual(4);
+      expect(met.reduce((a, c) => a + c.deals, 0), `seed ${seed}`).toBeGreaterThanOrEqual(5);
+    }
+  });
+
   it("every system modifier is playable without a softlock and its gate fits in 4 hours", () => {
     for (const m of rules.systems) {
       const r = runBot(rules, { seed: 7, minutes: 240, actEvery: 60, modifier: m.id });

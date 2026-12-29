@@ -46,8 +46,8 @@ describe("characters (M12 step 1+2)", () => {
     expect(trustLevel(s, rules, "ilias")).toBe(1);
     expect(s.story.log.map((l) => l.id)).toContain("ilias1");
     expect(s.story.log.map((l) => l.id)).not.toContain("ilias2");
-    expect(dealsToNext(s, rules, "ilias")).toBe(2);
-    s = deals(s, "ilias", 14);
+    expect(dealsToNext(s, rules, "ilias")).toBe(1);
+    s = deals(s, "ilias", 8);
     expect(trustLevel(s, rules, "ilias")).toBe(5);
     expect(dealsToNext(s, rules, "ilias")).toBeNull();
     expect(s.story.log.filter((l) => l.id.startsWith("ilias")).map((l) => l.id)).toEqual(["ilias1", "ilias2", "ilias3"]);
@@ -77,10 +77,10 @@ describe("characters (M12 step 1+2)", () => {
       return ids;
     };
     expect(pool(s).has("metalBuyer")).toBe(false);
-    expect(pool(deals(s, "ilias", 3)).has("metalBuyer")).toBe(true);
+    expect(pool(deals(s, "ilias", 2)).has("metalBuyer")).toBe(true);
     const sell = (st: GameState) => takeEvent(offer(st, "metalBuyer"), rules, 900, { share: 0.5 }, 0).resources.credits.sub(st.resources.credits).toNumber();
     expect(sell(s)).toBeCloseTo(25_000 * 5 * 1.25, 0);
-    expect(sell(deals(s, "ilias", 15))).toBeCloseTo(25_000 * 5 * 1.45, 0);
+    expect(sell(deals(s, "ilias", 9))).toBeCloseTo(25_000 * 5 * 1.45, 0);
   });
 
   it("Mara runs the trader: her offers count as deals, and with trust 5 they cost 10 % less", () => {
@@ -89,8 +89,8 @@ describe("characters (M12 step 1+2)", () => {
     const o = s.vessel.trader!.offers[0]!;
     s = buyModule(s, o, rules, 1);
     expect(s.meta.characters.mara!.deals).toBe(1);
-    expect(characterPerk(deals(s, "mara", 15), rules, "mara", "moduleDiscount")).toBeCloseTo(0.1);
-    const rich = deals(world(), "mara", 15);
+    expect(characterPerk(deals(s, "mara", 9), rules, "mara", "moduleDiscount")).toBeCloseTo(0.1);
+    const rich = deals(world(), "mara", 9);
     const t = stepTrader(stepTrader(rich, rules, 0), rules, 46 * 60_000);
     for (const x of t.vessel.trader!.offers) expect(x.price).toBe(Math.round(rules.vessel.prices[["common", "rare", "epic"].indexOf(x.rarity)]! * 0.9));
   });
@@ -104,7 +104,7 @@ describe("characters (M12 step 1+2)", () => {
   });
 
   it("people and trust survive save, load and the jump; v34 saves start with nobody", () => {
-    const s = deals(world(), "henrik", 4);
+    const s = deals(world(), "henrik", 2);
     expect(deserialize(serialize(s, 0)).meta.characters).toEqual(s.meta.characters);
     const done = { ...s, gate: { segment: rules.gate.length, delivered: { metal: 0, crystals: 0, credits: 0 } } };
     const j = jump(done, rules, jumpTargets(done, rules)[0]!, "normal", 0);

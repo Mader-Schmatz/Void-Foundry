@@ -1,6 +1,6 @@
 # Void Foundry – Analyse und Roadmap
 
-> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** **M9 ist umgesetzt (2026-12-20, Saves v27–v28).** **M10 ist umgesetzt (2026-12-20, Saves v29–v31).** **M11 ist umgesetzt (2026-12-27, Saves v32–v33).**
+> **Status:** Alle Abschnitte 1–8 fertig (2026-12-13). Julians Antworten sind eingearbeitet (2026-12-19, Abschnitt 0, Originaltext in `docs/roadmap-antworten.md`). **M7 ist umgesetzt (2026-12-20, Saves v17–v22, Stand in `docs/progress.md`).** **M8 ist umgesetzt (2026-12-20, Saves v23–v26).** **M9 ist umgesetzt (2026-12-20, Saves v27–v28).** **M10 ist umgesetzt (2026-12-20, Saves v29–v31).** **M11 ist umgesetzt (2026-12-27, Saves v32–v34).** **M12 Figuren ist umgesetzt (2026-12-29, Saves v35–v36).**
 > **Wo Julians Antworten dem Rest dieser Datei widersprechen, gelten seine Antworten (Abschnitt 0).**
 > Stand des Codes: Branch `claude/project-thread-nuz7pl`, Commit `f3cc8e6` (Save v16), 18 Testdateien mit 158 grünen Tests, `tsc` und ESLint sauber (geprüft am 2026-12-13).
 > Diese Datei enthält nur Analyse und Planung. Es wurde kein Spielcode geändert.
@@ -361,7 +361,7 @@ Grundlage sind R11, R12 und die Liste in 5.5. Regel 4 gilt: Coding-Stats sind nu
 
 Gestrichen aus 5.5: „Gießer“, „Börsenspekulant“, „Hook gesetzt“. Die ersten beiden kommen später als Figuren wieder (Abschnitt 8, „Figuren“). Die Boni werden addiert und wirken wie der Sternenstaub-Bonus auf die Produktion bzw. Credits, Sternenstaub oder Gebühren. Der Test „10 Sprünge < 1e15/s“ bleibt Pflicht.
 
-### 0.8 Plan für M12 – Figuren (Vorschlag vom 2026-12-29)
+### 0.8 Plan für M12 – Figuren (umgesetzt am 2026-12-29)
 
 > Julian, 2026-12-29: nach der Statistik zuerst Figuren, dann Optik und 3D, dann Balancing im späten Spiel. Jedes Paket bekommt vorher einen kurzen Plan. Grundlage ist Abschnitt 8 „Figuren“.
 

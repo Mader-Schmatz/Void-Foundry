@@ -4,7 +4,7 @@ import type { CharacterDef } from "../core/types";
  * People of M12 (Julian, 2026-12-29: all six, drawn portraits, shown in the inbox). They come with offers through
  * the inbox; every offer taken is a deal, and trust (0-5) never falls. TODO(balance): thresholds and perks.
  */
-const TRUST = [1, 3, 6, 10, 15] as const;
+const TRUST = [1, 2, 4, 6, 9] as const;
 
 export const characters: readonly CharacterDef[] = [
   {
