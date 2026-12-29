@@ -48,3 +48,14 @@ describe("Aurex concessions (M14)", () => {
     expect(old.concessions).toBe(0);
   });
 });
+
+describe("leftover credits at the jump (M14)", () => {
+  it("add stardust on a log scale: 10 M ≈ +10 %, capped, nothing without credits", async () => {
+    const { leftoverBonus } = await import("../src/core");
+    expect(leftoverBonus(rich(0), rules)).toBe(0);
+    expect(leftoverBonus(rich(1e7), rules)).toBeGreaterThan(0.09);
+    expect(leftoverBonus(rich(1e7), rules)).toBeLessThan(0.11);
+    expect(leftoverBonus(rich(2e7), rules) - leftoverBonus(rich(1e7), rules)).toBeLessThan(0.04);
+    expect(leftoverBonus(rich(1e30), rules)).toBe(rules.prestige.leftover.max);
+  });
+});

@@ -690,6 +690,7 @@ export const de = {
   "market.buyCrystals": "Kristalle kaufen · {packet} Stück für {price} Cr",
   "market.buyCrystals.help": "Jeder Kauf treibt den Preis hoch. Die Nachfrage halbiert sich alle {hours} Stunden wieder, auch wenn du weg bist.",
   "market.buy": "{amount} kaufen",
+  "jump.leftover": "Deine übrigen {credits} Credits bringen +{value} % Sternenstaub mit.",
   "concession.title": "Aurex-Konzession",
   "concession.level": "Stufe {level} · +{bonus} % Produktion",
   "concession.desc": "Aurex verkauft dir Abbaurechte in diesem System: jede Stufe +{value} % Produktion. Die Preise steigen mit jeder Stufe, mit dem Sprung beginnst du wieder bei null.",

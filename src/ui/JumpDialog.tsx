@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DIFFICULTIES, formatNumber, generateSystem, jumpStardust, jumpTargets, type Difficulty, type GameState, type JumpTarget } from "../core";
+import { DIFFICULTIES, formatNumber, generateSystem, jumpStardust, jumpTargets, leftoverBonus, type Difficulty, type GameState, type JumpTarget } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { jumpGate } from "./store";
@@ -28,6 +28,7 @@ export function JumpDialog({ state, onClose }: { state: GameState; onClose: () =
         </header>
         <div className="jump-body">
           <p>{t("jump.stardust", { value: formatNumber(jumpStardust(state, rules)), bonus: Math.round((state.meta.stardustTotal + jumpStardust(state, rules)) * rules.prestige.bonusPerStardust * 100) })}</p>
+          {leftoverBonus(state, rules) >= 0.01 && <p className="hint">{t("jump.leftover", { credits: formatNumber(state.resources.credits), value: Math.round(leftoverBonus(state, rules) * 100) })}</p>}
           <h3>{t("jump.target")}</h3>
           <div className="difficulty-row">
             {targets.map((tg) => {

@@ -87,7 +87,7 @@ export const start: StartBalance = { aid: true };
  * Stardust = floor(25 + 10 x sqrt(run value / 100,000)); +1 % production per stardust ever earned, additive
  * (Julian approved the M8 plan, 2026-12-20; the spec had 2 %). TODO(balance).
  */
-export const prestige: PrestigeBalance = { base: 25, perSqrt: 10, divisor: 100_000, bonusPerStardust: 0.01, metalValue: 5, crystalValue: 60 };
+export const prestige: PrestigeBalance = { base: 25, perSqrt: 10, divisor: 100_000, bonusPerStardust: 0.01, metalValue: 5, crystalValue: 60, leftover: { perLog: 0.1, unit: 1_000_000, max: 0.25 } }; // leftover: M14, 10 M Cr ≈ +10 %. TODO(balance)
 
 /** Ship configuration: hull, defence, modules, traders (Julian approved 2026-12-13, "erstmal testen"). TODO(balance). */
 export const vessel: VesselBalance = {

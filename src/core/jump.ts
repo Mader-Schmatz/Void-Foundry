@@ -31,7 +31,17 @@ export function jumpTargets(state: GameState, rules: GameRules): JumpTarget[] {
 
 /** Stardust the jump would bring now (the value keeps growing while the player waits). */
 export const jumpStardust = (state: GameState, rules: GameRules): number =>
-  Math.floor(stardustFor(runValue(state, rules), rules) * (1 + achievementBonus(state, rules, "stardust")));
+  Math.floor(stardustFor(runValue(state, rules), rules) * (1 + achievementBonus(state, rules, "stardust") + leftoverBonus(state, rules)));
+
+/**
+ * Credits left at the jump add a little to the stardust (M14, Julian 2026-12-29), on a log scale, so saving is
+ * never wrong and spending is never wrong either (the run value counts earned credits, not the balance).
+ */
+export function leftoverBonus(state: GameState, rules: GameRules): number {
+  const l = rules.prestige.leftover;
+  const credits = Math.max(0, state.resources.credits.toNumber());
+  return Math.min(l.max, l.perLog * Math.log10(1 + credits / l.unit));
+}
 
 /**
  * Jumps through the finished gate into the chosen system with the chosen difficulty. Kept (C5): stardust and

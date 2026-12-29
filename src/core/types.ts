@@ -569,6 +569,8 @@ export interface PrestigeBalance {
   /** Run value of a unit of metal and of crystals, in credits. */
   metalValue: number;
   crystalValue: number;
+  /** Leftover credits at the jump (M14): stardust x (1 + perLog x log10(1 + credits / unit)), at most +max. */
+  leftover: { perLog: number; unit: number; max: number };
 }
 
 export interface GoalState {
