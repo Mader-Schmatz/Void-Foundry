@@ -2,7 +2,7 @@ import { Application, Container, Graphics, Sprite, Text, Texture, type Federated
 import type { TextureQuality } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceDisc } from "../gfx/surfaceClient";
 import { SystemGeometry } from "../../core";
-import { beltRotation, createRng, gateProgress, gateUnlocked, deliveryOf, isHangar, storageFull, stationStacks, tradeLevel, visitorsPerSecond, parseLocation, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
+import { GATE_GOODS, beltRotation, createRng, gateProgress, gateUnlocked, deliveryOf, isHangar, storageFull, stationStacks, tradeLevel, visitorsPerSecond, parseLocation, planetPosition, probeProgress, type FieldDef, type GameState, type PlanetDef, type StructureDef, type SystemDef } from "../../core";
 import { t } from "../../content/i18n";
 import { rules } from "../../content/rules";
 import { hex, radialTexture, shade } from "./textures";
@@ -624,6 +624,19 @@ export class SolarSystemMap {
       const a0 = (i / n) * Math.PI * 2 - Math.PI / 2 + gap / 2;
       const a1 = ((i + 1) / n) * Math.PI * 2 - Math.PI / 2 - gap / 2;
       g.moveTo(Math.cos(a0) * r, Math.sin(a0) * r).arc(0, 0, r, a0, a1).stroke({ width: 3, color: 0xc9a24a, alpha: i < state.gate.segment ? 0.95 : 0.18 });
+    }
+    // The arc in work fills up with the deliveries (M13); the finished gate gets a soft inner ring.
+    const seg = rules.gate[state.gate.segment];
+    if (seg) {
+      const share = GATE_GOODS.reduce((a, k) => a + Math.min(1, state.gate.delivered[k] / Math.max(1, seg.need[k])), 0) / GATE_GOODS.length;
+      if (share > 0.01) {
+        const i = state.gate.segment;
+        const a0 = (i / n) * Math.PI * 2 - Math.PI / 2 + gap / 2;
+        const a1 = a0 + ((Math.PI * 2) / n - gap) * share;
+        g.moveTo(Math.cos(a0) * r, Math.sin(a0) * r).arc(0, 0, r, a0, a1).stroke({ width: 3, color: 0xc9a24a, alpha: 0.6 });
+      }
+    } else {
+      g.circle(0, 0, r - 5).stroke({ width: 2, color: 0x9cc4ff, alpha: 0.45 });
     }
   }
 

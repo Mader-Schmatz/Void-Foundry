@@ -337,3 +337,6 @@ export async function startApp(): Promise<void> {
   setInterval(() => void persist(), balance.autosaveIntervalMs);
   await onBeforeClose(persist);
 }
+
+// Screenshot builds only (VITE_EXPOSE_STORE=1): lets a test script open windows and the close-up directly.
+if (import.meta.env.VITE_EXPOSE_STORE) (window as unknown as { __vf: typeof useGame }).__vf = useGame;

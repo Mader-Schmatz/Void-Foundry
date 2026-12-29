@@ -1,3 +1,4 @@
+import { JumpGateView } from "./gate";
 import {
   AdditiveBlending, AmbientLight, BufferGeometry, Box3, BoxGeometry, Color, Float32BufferAttribute, Group, HemisphereLight, InstancedMesh,
   Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PointLight, Points, PointsMaterial, Scene, Sphere, SphereGeometry,
@@ -8,7 +9,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import {
-  beltRotation, createRng, isHangar, stationAt, stationById, stationStacks, tradeLevel, visitorsPerSecond, type GameRules, type GameState,
+  GATE_GOODS, gateUnlocked, beltRotation, createRng, isHangar, stationAt, stationById, stationStacks, tradeLevel, visitorsPerSecond, type GameRules, type GameState,
   type StructureDef, type SystemDef, type TextureQuality,
 } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceMaps } from "../gfx/surfaceClient";
@@ -112,6 +113,7 @@ export class CloseScene {
   private shuttles: Group[] = [];
   private shuttleRoute: [Vector3, Vector3] | null = null;
   private gateField: Mesh | null = null;
+  private jumpGate: JumpGateView | null = null;
   private probe: Mesh | null = null;
   private frameId = 0;
   private last = 0;
@@ -286,6 +288,19 @@ export class CloseScene {
     gate.root.lookAt(new Vector3(0, 0, 0).sub(this.place("access:aurex").position).add(gate.root.position));
     this.gateField = gate.field;
     this.spin.push({ obj: gate.root, speed: 0.04, axis: "z" });
+    // The jump gate grows next to the access point, arc by arc (M13).
+    if (state && (gateUnlocked(state, this.opts.rules) || state.gate.segment > 0)) {
+      const jg = new JumpGateView(this.opts.rules.gate.length, 26);
+      const access = this.place("access:aurex");
+      jg.root.position.set(0, 0, 0);
+      const outward = access.position.clone().normalize();
+      const side = new Vector3(-outward.z, 0, outward.x);
+      jg.root.position.copy(outward.clone().multiplyScalar(70).add(side.multiplyScalar(-35)));
+      access.add(jg.root);
+      jg.root.lookAt(access.position.clone().add(jg.root.position).sub(outward));
+      this.jumpGate = jg;
+      this.updateJumpGate(state);
+    }
 
     // Stations, each at its place, where the map draws it.
     const models = new Map<string, NexusModel>();
@@ -693,6 +708,7 @@ export class CloseScene {
       this.lastSlow = now;
       this.updateCrates(state);
       this.checkDockedWings();
+      if (state) this.updateJumpGate(state);
     }
     for (const s of this.spin) s.obj.rotation[s.axis] = t * s.speed + (s.obj.userData.base ?? (s.obj.userData.base = s.obj.rotation[s.axis]));
     const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
@@ -720,6 +736,7 @@ export class CloseScene {
     this.lastFrame = now;
     this.updateDrones(state, t);
     this.updateShuttles(t);
+    this.jumpGate?.update(t);
     if (this.gateField) (this.gateField.material as MeshBasicMaterial).opacity = 0.14 + Math.sin(t * 2) * 0.06;
     if (this.probe && state) this.updateProbe(state, now);
 
@@ -728,6 +745,13 @@ export class CloseScene {
     this.camera.lookAt(this.focus);
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
+  }
+
+  private updateJumpGate(state: GameState): void {
+    if (!this.jumpGate) return;
+    const seg = this.opts.rules.gate[state.gate.segment];
+    const share = seg ? GATE_GOODS.reduce((a, g) => a + Math.min(1, state.gate.delivered[g] / Math.max(1, seg.need[g])), 0) / GATE_GOODS.length : 1;
+    this.jumpGate.set(state.gate.segment, share);
   }
 
   private updateDrones(state: GameState | null, t: number): void {
