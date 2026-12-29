@@ -1,9 +1,10 @@
-import { useEffect } from "react";
-import { sellCredits, canTakeEvent, dismissEvent, eventDef, formatNumber, slotBonusTargets, takeEvent, type EventChoice, type GameState, type InboxItem } from "../core";
+import { useEffect, useState } from "react";
+import { characterDef, dealsToNext, trustLevel, sellCredits, canTakeEvent, dismissEvent, eventDef, formatNumber, slotBonusTargets, takeEvent, type EventChoice, type GameState, type InboxItem } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
 import { locationName } from "./travel";
 import { useGame } from "./store";
+import { Portrait } from "./Portrait";
 
 const update = (fn: (s: GameState) => GameState) => {
   const s = useGame.getState().state;
@@ -18,20 +19,33 @@ export function InboxWindow({ state, onClose }: { state: GameState; onClose: () 
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   const items = state.inbox.items;
+  const [tab, setTab] = useState<"offers" | "contacts">("offers");
+  const trader = rules.vessel.traderCharacter ? characterDef(rules, rules.vessel.traderCharacter) : undefined;
   return (
     <div className="modal" role="dialog" onClick={onClose}>
-      <div className="settings-window jump-window" onClick={(e) => e.stopPropagation()}>
+      <div className="settings-window jump-window inbox-window" onClick={(e) => e.stopPropagation()}>
         <header className="settings-title">
           <span>{t("inbox.title")}</span>
+          <div className="segmented">
+            {(["offers", "contacts"] as const).map((x) => (
+              <button key={x} className={tab === x ? "active" : ""} onClick={() => setTab(x)}>
+                {t(`inbox.tab.${x}`)}
+              </button>
+            ))}
+          </div>
           <button className="link" onClick={onClose} aria-label={t("menu.close")}>
             ×
           </button>
         </header>
+        {tab === "contacts" ? (
+          <Contacts state={state} />
+        ) : (
         <div className="jump-body">
           <p className="hint">{t("inbox.help", { max: rules.inbox.maxOpen })}</p>
           {state.vessel.trader && (
-            <div className="settings-row">
-              <span>{t("trader.waiting")}</span>
+            <div className="settings-row inbox-entry">
+              {trader && <Who id={trader.id} state={state} />}
+              <span className="inbox-text">{t("trader.waiting")}</span>
               <button onClick={() => useGame.getState().setShipWindow("modules")}>{t("inbox.openTrader")}</button>
             </div>
           )}
@@ -46,7 +60,89 @@ export function InboxWindow({ state, onClose }: { state: GameState; onClose: () 
             <Entry key={item.id} item={item} state={state} />
           ))}
         </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+/** Portrait and name of the person behind an offer. */
+function Who({ id, state }: { id: string; state: GameState }) {
+  const def = characterDef(rules, id);
+  if (!def) return null;
+  return (
+    <div className="inbox-who">
+      <Portrait def={def} size={44} />
+      <span>
+        <strong>{t(def.nameKey)}</strong>
+        <small>{t("contacts.trust", { level: trustLevel(state, rules, id) })}</small>
+      </span>
+    </div>
+  );
+}
+
+/** Everyone met so far: portrait, trust, what it brings, and their stories (M12). */
+function Contacts({ state }: { state: GameState }) {
+  const met = rules.characters.filter((c) => state.meta.characters[c.id]);
+  const unknown = rules.characters.length - met.length;
+  return (
+    <div className="jump-body contacts">
+      <p className="hint">{t("contacts.help")}</p>
+      {met.length === 0 && <p>{t("contacts.empty")}</p>}
+      {met.map((c) => {
+        const level = trustLevel(state, rules, c.id);
+        const deals = state.meta.characters[c.id]!.deals;
+        const next = dealsToNext(state, rules, c.id);
+        return (
+          <article key={c.id} className={`contact faction-${c.faction}`}>
+            <Portrait def={c} size={88} />
+            <div className="contact-text">
+              <div className="contact-head">
+                <strong>{t(c.nameKey)}</strong>
+                <span className="hint">
+                  {t(c.roleKey)} · {t(`faction.${c.faction}`)}
+                </span>
+              </div>
+              <p>{t(c.bioKey)}</p>
+              <div className="trust">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <i key={n} className={n <= level ? "on" : ""} />
+                ))}
+                <span className="hint">
+                  {t("contacts.trust", { level })} · {t("contacts.deals", { deals })} · {next === null ? t("contacts.max") : t("contacts.next", { deals: next })}
+                </span>
+              </div>
+              {c.perks.length > 0 && (
+                <ul className="contact-perks">
+                  {c.perks.map((p, i) => (
+                    <li key={i} className={p.trust <= level ? "on" : ""}>
+                      {t(`contacts.perk.${p.kind}`, { trust: p.trust, value: Math.round(p.value * 100) })}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <details>
+                <summary>{t("contacts.stories")}</summary>
+                {c.story.map((st) => {
+                  const e = rules.story.find((x) => x.id === st.entry);
+                  const open = state.story.log.some((l) => l.id === st.entry);
+                  return e && open ? (
+                    <div key={st.entry} className="contact-story">
+                      <strong>{t(e.titleKey)}</strong>
+                      <p>{t(e.bodyKey)}</p>
+                    </div>
+                  ) : (
+                    <div key={st.entry} className="contact-story locked hint">
+                      {t("contacts.storyLocked", { level: st.trust })}
+                    </div>
+                  );
+                })}
+              </details>
+            </div>
+          </article>
+        );
+      })}
+      {unknown > 0 && met.length > 0 && <p className="hint">{t("contacts.unknown", { count: unknown })}</p>}
     </div>
   );
 }
@@ -117,7 +213,8 @@ function Entry({ item, state }: { item: InboxItem; state: GameState }) {
   }
   return (
     <div className="settings-row inbox-entry">
-      <div>
+      {def.character && <Who id={def.character} state={state} />}
+      <div className="inbox-text">
         <strong>{t(def.titleKey)}</strong>
         <div className="hint">{t(def.bodyKey, { amount: formatNumber(item.amount) })}</div>
         {hours !== null && <div className="hint">{t("inbox.expires", { hours: hours < 1 ? "<1" : Math.floor(hours) })}</div>}

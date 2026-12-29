@@ -113,6 +113,7 @@ export const de = {
   "contacts.next": "noch {deals} bis zur nächsten Stufe",
   "contacts.max": "höchste Stufe",
   "contacts.stories": "Geschichten",
+  "contacts.unknown": "{count} weitere Personen hast du noch nicht getroffen.",
   "contacts.storyLocked": "ab Vertrauen {level}",
   "contacts.perks": "Vorteile",
   "contacts.perk.rareModules": "ab Vertrauen {trust}: seltenere Module",
