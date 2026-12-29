@@ -88,6 +88,17 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
   const crystalsNext = (stock.crystals ?? 0) - (sold.crystals ?? 0);
   const oreFinal = capped(state.resources.ore.toNumber(), oreNext);
   const crystalsFinal = capped(state.resources.crystals.toNumber(), crystalsNext);
+  // Foundries (M12) melt what is left of metal and crystals after trade; the alloy hold has the usual limit.
+  const metalLeft = metalNow + metalGain - (sold.metal ?? 0);
+  const alloyNow = state.resources.alloy.toNumber();
+  const alloyWant = r.alloy * seconds;
+  const alloyShare =
+    alloyWant > 0
+      ? Math.min(1, Math.max(0, cap - alloyNow) / alloyWant, r.alloyUse.metal > 0 ? metalLeft / (r.alloyUse.metal * seconds) : 1, r.alloyUse.crystals > 0 ? crystalsFinal / (r.alloyUse.crystals * seconds) : 1)
+      : 0;
+  const alloyGain = alloyWant * Math.max(0, alloyShare);
+  const alloyMetal = r.alloyUse.metal * seconds * Math.max(0, alloyShare);
+  const alloyCrystals = r.alloyUse.crystals * seconds * Math.max(0, alloyShare);
   const docked = dockedStation(state);
   const overOre = Math.min(Math.max(0, oreNext - oreFinal), r.mined.ore * seconds);
   const overCrystals = Math.min(Math.max(0, crystalsNext - crystalsFinal), r.mined.crystals * seconds);
@@ -107,8 +118,9 @@ function stepChunk(input: GameState, dt: number, rules: GameRules): GameState {
     resources: {
       ...state.resources,
       ore: D(oreFinal),
-      metal: state.resources.metal.add(metalGain - (sold.metal ?? 0)).max(0),
-      crystals: D(crystalsFinal),
+      metal: state.resources.metal.add(metalGain - (sold.metal ?? 0) - alloyMetal).max(0),
+      crystals: D(Math.max(0, crystalsFinal - alloyCrystals)),
+      alloy: alloyGain > 0 ? state.resources.alloy.add(alloyGain) : state.resources.alloy,
       credits: state.resources.credits.add(creditGain + exported),
     },
     stations,
@@ -194,7 +206,7 @@ export function buyGenerator(state: GameState, def: GeneratorDef, rules?: GameRu
 export function newGame(nowMs: number, startingOre: number, systemSeed = hashSeed(nowMs), firstField: string | null = "alpha", difficulty: Difficulty = "normal"): GameState {
   return {
     lastTickAt: nowMs,
-    resources: { ore: D(startingOre), metal: D(0), crystals: D(0), credits: D(0), computeCores: D(0) },
+    resources: { ore: D(startingOre), metal: D(0), crystals: D(0), credits: D(0), computeCores: D(0), alloy: D(0) },
     generators: {},
     stats: { producedOre: D(0), producedMetal: D(0), aid: 0, exported: D(0), earnedCredits: D(0), minedCrystals: D(0), playMs: 0 },
     meta: newMeta(),

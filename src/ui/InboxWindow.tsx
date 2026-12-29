@@ -89,6 +89,12 @@ function Entry({ item, state }: { item: InboxItem; state: GameState }) {
         {t("inbox.sell", { share: Math.round(share * 100), credits: formatNumber(sellCredits(state, rules, def, state.resources[e.resource ?? "ore"].toNumber() * share)) })}
       </button>
     ));
+  } else if (e.kind === "buy") {
+    actions = [0.25, 0.5, 1].map((share) => (
+      <button key={share} disabled={!can({ share })} onClick={() => take({ share })}>
+        {t("inbox.buy", { share: Math.round(share * 100), credits: formatNumber(e.amount * share * e.price) })}
+      </button>
+    ));
   } else if (e.kind === "buff" && e.buff === "field") {
     const fields = [...new Set(Object.values(state.bays).flatMap((b) => (b.target ? [b.target] : [])))];
     actions = fields.map((f) => (

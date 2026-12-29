@@ -13,6 +13,7 @@ export const events: readonly EventDef[] = [
   { id: "radioEcho", character: "vera", titleKey: "event.radioEcho.title", bodyKey: "event.radioEcho.body", weight: 1, effect: { kind: "story", entry: "radioEcho" } },
   // People of M12 (Julian, 2026-12-29). TODO(balance).
   { id: "metalBuyer", character: "ilias", minTrust: 2, titleKey: "event.metalBuyer.title", bodyKey: "event.metalBuyer.body", weight: 2, needs: ["metal"], effect: { kind: "sellOre", premium: 0.25, resource: "metal", price: 5 } },
+  { id: "alloySale", character: "henrik", minTrust: 1, needsGenerator: "foundry", titleKey: "event.alloySale.title", bodyKey: "event.alloySale.body", weight: 2, effect: { kind: "buy", resource: "alloy", amount: 1_000, price: 300 } },
   { id: "passage", character: "juna", titleKey: "event.passage.title", bodyKey: "event.passage.body", weight: 2, needs: ["metal"], effect: { kind: "exchange", minutes: 5, min: 300, cores: 30 } },
   { id: "helionBarter", character: "vera", titleKey: "event.helionBarter.title", bodyKey: "event.helionBarter.body", weight: 1, needs: ["metal"], effect: { kind: "exchange", minutes: 8, min: 500, crystals: 120 } },
 ];

@@ -42,4 +42,14 @@ export const generators: readonly GeneratorDef[] = [
     cost: { resource: "ore", base: 120, growth: 1.6 },
     support: true,
   },
+  // Henrik's foundry (M12, Julian 2026-12-29): blueprint after the first deal with him. TODO(balance).
+  {
+    id: "foundry",
+    nameKey: "generator.foundry",
+    descKey: "generator.foundry.desc",
+    cost: { resource: "metal", base: 20_000, growth: 1.35 },
+    smelts: { metal: 20, crystals: 0.2, rate: 1 },
+    energy: -3,
+    requiresDeals: { character: "henrik", count: 1 },
+  },
 ];

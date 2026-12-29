@@ -22,6 +22,7 @@ export const inboxActive = (state: GameState): boolean => state.stations.length 
 
 function needsMet(state: GameState, rules: GameRules, def: EventDef): boolean {
   if (def.character && def.minTrust && trustLevel(state, rules, def.character) < def.minTrust) return false;
+  if (def.needsGenerator && (state.generators[def.needsGenerator] ?? 0) === 0) return false;
   if (def.effect.kind === "story" && state.story.log.some((l) => l.id === (def.effect as { entry: string }).entry)) return false;
   for (const n of def.needs ?? []) {
     if (n === "deployed" && !Object.values(state.bays).some((b) => b.target)) return false;
@@ -113,6 +114,8 @@ export function canTakeEvent(state: GameState, rules: GameRules, id: number, cho
       return (choice.share ?? 0) > 0 && (choice.share ?? 0) <= 1 && state.resources[e.resource ?? "ore"].gt(0);
     case "exchange":
       return state.resources.metal.gte(item.amount);
+    case "buy":
+      return (choice.share ?? 0) > 0 && (choice.share ?? 0) <= 1 && state.resources.credits.gte(e.amount * (choice.share ?? 0) * e.price);
     case "crystalTrade":
       return state.resources.crystals.gte(item.amount);
     case "donate":
@@ -143,6 +146,11 @@ export function takeEvent(state: GameState, rules: GameRules, id: number, choice
       const amount = res[r].toNumber() * (choice.share ?? 0);
       const credits = sellCredits(state, rules, def, amount);
       s = earned({ ...s, resources: { ...res, [r]: res[r].sub(amount), credits: res.credits.add(credits) } }, credits);
+      break;
+    }
+    case "buy": {
+      const amount = e.amount * (choice.share ?? 0);
+      s = { ...s, resources: { ...res, [e.resource]: res[e.resource].add(amount), credits: res.credits.sub(amount * e.price) } };
       break;
     }
     case "exchange":

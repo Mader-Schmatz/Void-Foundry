@@ -6,7 +6,7 @@ const v1 = readFileSync(new URL("./fixtures/saves/v1.json", import.meta.url), "u
 
 describe("savegame", () => {
   it("round-trips the current format with Decimal strings", () => {
-    const s = { ...newGame(1000, 0), resources: { ore: D("1.5e300"), metal: D(2), crystals: D(0), credits: D(9), computeCores: D(3) }, generators: { miningDrone: 4 } };
+    const s = { ...newGame(1000, 0), resources: { ore: D("1.5e300"), metal: D(2), crystals: D(0), credits: D(9), computeCores: D(3), alloy: D(0) }, generators: { miningDrone: 4 } };
     const json = serialize(s, 2000);
     expect(typeof JSON.parse(json).resources.ore).toBe("string");
     const back = deserialize(json);

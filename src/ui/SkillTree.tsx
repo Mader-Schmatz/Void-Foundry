@@ -21,6 +21,8 @@ function requirementText(req: Requirement): string {
       return t("requires.generator", { count: req.count, name: t(rules.generators.find((g) => g.id === req.generator)?.nameKey ?? req.generator) });
     case "stations":
       return t("requires.stations", { count: req.count });
+    case "deals":
+      return t("requires.deals", { count: req.count, name: t(`char.${req.character}`) });
   }
 }
 

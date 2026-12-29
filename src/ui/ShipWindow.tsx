@@ -351,6 +351,7 @@ function MkButton({ at, state }: { at: string; state: GameState }) {
     cost.metal > 0 && `${formatNumber(cost.metal)} ${t("resource.metal")}`,
     cost.crystals > 0 && `${formatNumber(cost.crystals)} ${t("resource.crystals")}`,
     cost.credits > 0 && `${formatNumber(cost.credits)} ${t("resource.credits")}`,
+    cost.alloy > 0 && `${formatNumber(cost.alloy)} ${t("resource.alloy")}`,
   ].filter(Boolean).join(" · ");
   return (
     <button disabled={block !== "none"} title={block === "none" ? t("mk.help") : t(`mk.block.${block}`)} onClick={() => update((s) => upgradeGeneration(s, rules, at))}>

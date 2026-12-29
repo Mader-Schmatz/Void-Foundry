@@ -1,8 +1,8 @@
 import type { ClaudeBalance, ClaudeState } from "./claude";
 import type { Decimal } from "./decimal";
 
-export type ResourceId = "ore" | "metal" | "crystals" | "credits" | "computeCores";
-export const RESOURCE_IDS: readonly ResourceId[] = ["ore", "metal", "crystals", "credits", "computeCores"];
+export type ResourceId = "ore" | "metal" | "crystals" | "credits" | "computeCores" | "alloy";
+export const RESOURCE_IDS: readonly ResourceId[] = ["ore", "metal", "crystals", "credits", "computeCores", "alloy"];
 export type GeneratorId = string;
 
 export interface GameState {
@@ -267,6 +267,10 @@ export interface GeneratorDef {
   support?: boolean;
   /** Shown and buyable once this many of another generator are owned. */
   requires?: { generator: GeneratorId; count: number };
+  /** Blueprint from a person (M12): available after this many deals with them (kept across jumps). */
+  requiresDeals?: { character: string; count: number };
+  /** Foundry (M12): per unit and second, these inputs become `rate` alloy. */
+  smelts?: { metal: number; crystals: number; rate: number };
 }
 
 export interface FieldDef {
@@ -299,7 +303,8 @@ export type Requirement =
   | { kind: "structure"; structure: string; level: number }
   | { kind: "produced"; resource: "ore" | "metal"; amount: number }
   | { kind: "generator"; generator: GeneratorId; count: number }
-  | { kind: "stations"; count: number };
+  | { kind: "stations"; count: number }
+  | { kind: "deals"; character: string; count: number };
 
 export interface StructureDef {
   id: string;
@@ -751,6 +756,8 @@ export type EventEffect =
   | { kind: "sellOre"; premium: number; resource?: "ore" | "metal"; price?: number }
   /** Pay metal (minutes of metal output, at least `min`) for compute cores or crystals (M12). */
   | { kind: "exchange"; minutes: number; min: number; cores?: number; crystals?: number }
+  /** Buy up to `amount` of a resource for `price` credits each, a chosen share (M12: Henrik's alloy). */
+  | { kind: "buy"; resource: ResourceId; amount: number; price: number }
   /** Pay crystals (scaled) for a module of this rarity, category seeded. */
   | { kind: "crystalTrade"; rarity: Rarity; crystals: number }
   /** A timed bonus from acceptance on; field boni need a field with drones. */
@@ -779,6 +786,8 @@ export interface EventDef {
   character?: string;
   /** Comes only once that person's trust has reached this level. */
   minTrust?: number;
+  /** Needs this generator owned (e.g. alloy offers only for players with a foundry hold). */
+  needsGenerator?: string;
   effect: EventEffect;
 }
 
@@ -910,7 +919,9 @@ export interface GenerationBalance {
   /** Highest generation. */
   max: number;
   /** Cost to reach Mk index+2 (index 0 = Mk II). */
-  costs: readonly { metal: number; crystals: number; credits: number }[];
+  costs: readonly { metal: number; crystals: number; credits: number; alloy?: number }[];
+  /** Generations that need deals with a person first (M12: Mk IV from Henrik). */
+  requiresDeals?: readonly { mk: number; character: string; count: number }[];
   /** Share of the cost for a solar panel. */
   solarShare: number;
 }

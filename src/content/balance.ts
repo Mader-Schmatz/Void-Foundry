@@ -151,10 +151,13 @@ export const storage: StorageBalance = {
 /** Mk II/III per full slot (M9, roadmap 0.5). TODO(balance): first estimates, tuned with the bot in step 5. */
 export const generations: GenerationBalance = {
   factor: 2.5,
-  max: 3,
+  max: 4,
   costs: [
     { metal: 15_000, crystals: 100, credits: 150_000 },
     { metal: 60_000, crystals: 400, credits: 750_000 },
+    // Mk IV (M12): needs alloy and three deals with Henrik (trust 2). TODO(balance).
+    { metal: 250_000, crystals: 1_500, credits: 3_000_000, alloy: 3_000 },
   ],
+  requiresDeals: [{ mk: 4, character: "henrik", count: 3 }],
   solarShare: 0.5,
 };

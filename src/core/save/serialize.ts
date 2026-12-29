@@ -12,7 +12,7 @@ import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
 interface SaveV33 {
-  version: 35;
+  version: 36;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;

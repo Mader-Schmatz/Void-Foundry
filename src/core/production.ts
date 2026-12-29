@@ -44,6 +44,8 @@ export function meetsRequirement(state: GameState, req: Requirement | undefined)
       return (state.generators[req.generator] ?? 0) >= req.count;
     case "stations":
       return state.stations.length >= req.count;
+    case "deals":
+      return (state.meta.characters[req.character]?.deals ?? 0) >= req.count;
   }
 }
 
@@ -97,6 +99,9 @@ export interface Rates {
   /** Drones deployed somewhere, by target (for the map and the close-up). */
   deployed: Record<string, number>;
   energy: EnergyBalance;
+  /** Foundries (M12): alloy per second and the metal and crystals that takes (if they are there). */
+  alloy: number;
+  alloyUse: { metal: number; crystals: number };
 }
 
 /** Rates per second at the current state (assuming inputs are available). */
@@ -105,7 +110,7 @@ export function rates(input: GameState, rules: GameRules): Rates {
   const state = baysInSync(input, rules) ? input : syncBays(input, rules);
   const mult = productionMultiplier(state, rules);
   const energy = energyBalance(state, rules);
-  const r: Rates = { ore: 0, metal: 0, crystals: 0, credits: 0, oreUse: 0, energy, trade: [], mined: { ore: 0, crystals: 0 }, away: [], deployed: {} };
+  const r: Rates = { ore: 0, metal: 0, crystals: 0, credits: 0, oreUse: 0, energy, trade: [], mined: { ore: 0, crystals: 0 }, away: [], deployed: {}, alloy: 0, alloyUse: { metal: 0, crystals: 0 } };
   const fx = systemEffects(state, rules);
   const oreM = mult * upgradeMultiplier(state, rules, "ore") * fx.ore;
   const metalM = mult * upgradeMultiplier(state, rules, "metal");
@@ -136,6 +141,11 @@ export function rates(input: GameState, rules: GameRules): Rates {
           r.away.push({ station: dest.station, ore, crystals });
         }
       }
+    } else if (def.smelts) {
+      const units = owned * eff;
+      r.alloy += def.smelts.rate * units * mult;
+      r.alloyUse.metal += def.smelts.metal * units;
+      r.alloyUse.crystals += def.smelts.crystals * units;
     } else if (def.consumes && def.produces) {
       // Placement (solar and drones next door) adds throughput on top, outside the multipliers.
       const extra = layoutExtra(state, rules, def.id);
@@ -176,6 +186,7 @@ export function generatorCost(def: GeneratorDef, owned: number): Decimal {
 }
 
 export function isUnlocked(state: GameState, def: GeneratorDef): boolean {
+  if (def.requiresDeals && (state.meta.characters[def.requiresDeals.character]?.deals ?? 0) < def.requiresDeals.count) return false;
   return !def.requires || (state.generators[def.requires.generator] ?? 0) >= def.requires.count;
 }
 

@@ -89,6 +89,7 @@ export function App() {
             })}
           />
           {state.stats.producedMetal.gt(0) || r.metal > 0 ? <Res label={t("resource.metal")} value={formatNumber(state.resources.metal)} rate={r.metal - (r.trade.find((x) => x.resource === "metal")?.rate ?? 0)} /> : null}
+          {state.resources.alloy.gt(0) || r.alloy > 0 ? <Res label={t("resource.alloy")} value={formatNumber(state.resources.alloy)} rate={r.alloy} /> : null}
           {state.resources.crystals.gt(0) ? <Res label={t("resource.crystals")} value={formatNumber(state.resources.crystals)} rate={r.crystals - (r.trade.find((x) => x.resource === "crystals")?.rate ?? 0)} /> : null}
           {r.trade.length > 0 || r.credits > 0 || state.resources.credits.gt(0) ? (
             <Res label={t("resource.credits")} value={formatNumber(state.resources.credits)} rate={r.credits + r.trade.reduce((sum, x) => sum + x.rate * x.price, 0)} />

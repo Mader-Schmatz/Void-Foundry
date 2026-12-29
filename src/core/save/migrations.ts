@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 35;
+export const SAVE_VERSION = 36;
 
 type RawSave = Record<string, unknown>;
 
@@ -161,6 +161,11 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   34: (save) => {
     const meta = typeof save.meta === "object" && save.meta ? save.meta : {};
     return { ...save, meta: { ...meta, characters: {} } };
+  },
+  // v36: alloy (M12), none yet.
+  35: (save) => {
+    const resources = typeof save.resources === "object" && save.resources ? save.resources : {};
+    return { ...save, resources: { ...resources, alloy: "0" } };
   },
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };

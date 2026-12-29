@@ -120,9 +120,9 @@ describe("buying", () => {
     expect(canBuy(unlocked, gen("refinery"), rules)).toBe(true);
   });
 
-  it("every generator has a node in the skill tree", () => {
+  it("every generator has a node in the skill tree or a blueprint from a person (M12)", () => {
     for (const g of rules.generators) {
-      expect(rules.tech.some((n) => n.unlocks.kind === "generator" && n.unlocks.id === g.id)).toBe(true);
+      expect(rules.tech.some((n) => n.unlocks.kind === "generator" && n.unlocks.id === g.id) || !!g.requiresDeals, g.id).toBe(true);
     }
   });
 });
