@@ -44,3 +44,19 @@ export function characterPerk(state: GameState, rules: GameRules, id: string | u
   const level = trustLevel(state, rules, def.id);
   return def.perks.reduce((a, p) => (p.kind === kind && p.trust <= level ? a + p.value : a), 0);
 }
+
+/**
+ * People whose ship is at the station right now (M13): everyone with an open offer in the inbox, and Mara while
+ * the travelling trader waits. Results (expedition loot) bring nobody. Order follows rules.characters.
+ */
+export function presentCharacters(state: GameState, rules: GameRules): string[] {
+  const here = new Set<string>();
+  for (const item of state.inbox.items) {
+    if (item.loot) continue;
+    const id = rules.events.find((e) => e.id === item.event)?.character;
+    if (id) here.add(id);
+  }
+  const trader = rules.vessel.traderCharacter;
+  if (state.vessel.trader && trader) here.add(trader);
+  return rules.characters.filter((c) => here.has(c.id)).map((c) => c.id);
+}

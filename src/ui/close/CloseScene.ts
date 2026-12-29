@@ -1,4 +1,5 @@
 import { JumpGateView } from "./gate";
+import { buildCharacterShip } from "./visitors";
 import {
   AdditiveBlending, AmbientLight, BufferGeometry, Box3, BoxGeometry, Color, Float32BufferAttribute, Group, HemisphereLight, InstancedMesh,
   Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PointLight, Points, PointsMaterial, Scene, Sphere, SphereGeometry,
@@ -9,7 +10,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import {
-  GATE_GOODS, gateUnlocked, beltRotation, createRng, isHangar, stationAt, stationById, stationStacks, tradeLevel, visitorsPerSecond, type GameRules, type GameState,
+  GATE_GOODS, characterDef, gateUnlocked, presentCharacters, beltRotation, createRng, isHangar, stationAt, stationById, stationStacks, tradeLevel, visitorsPerSecond, type GameRules, type GameState,
   type StructureDef, type SystemDef, type TextureQuality,
 } from "../../core";
 import { QUALITY, pixelsToCanvas, planetSpec, surfaceMaps } from "../gfx/surfaceClient";
@@ -114,6 +115,10 @@ export class CloseScene {
   private shuttleRoute: [Vector3, Vector3] | null = null;
   private gateField: Mesh | null = null;
   private jumpGate: JumpGateView | null = null;
+  /** Where the people's ships dock (M13): the trade hub's ports, else around the first station. */
+  private dock: { host: Group; slot: (i: number) => { pos: Vector3; rotY: number } } | null = null;
+  private charShips = new Group();
+  private charKey = "";
   private probe: Mesh | null = null;
   private frameId = 0;
   private last = 0;
@@ -314,6 +319,39 @@ export class CloseScene {
     if (state?.trade.at) {
       const mark = this.geo.stationMark(state.trade.at, "trade", now);
       if (mark) trade = this.addTradeHub(state, this.place(state.trade.at), this.local(state.trade.at, mark));
+    }
+
+    // People with an open offer wait with their ship at the trade hub, or else at the first station (M13).
+    if (trade) {
+      const ports = (trade.userData.ports as Vector3[] | undefined) ?? [];
+      this.dock = {
+        host: trade,
+        slot: (i) => {
+          const p = ports[(i + 1) % Math.max(1, ports.length)] ?? new Vector3(20, 0, 0);
+          const d = new Vector3(p.x, 0, p.z).normalize();
+          return { pos: p.clone().add(d.clone().multiplyScalar(10)), rotY: Math.atan2(d.z, -d.x) };
+        },
+      };
+    } else {
+      const first = models.values().next().value as NexusModel | undefined;
+      if (first) {
+        const size = new Box3().setFromObject(first.root).getSize(new Vector3());
+        const r = Math.max(size.x, size.z) / 2 + 16;
+        const host = first.root.parent as Group;
+        const c = first.root.position.clone();
+        this.dock = {
+          host,
+          slot: (i) => {
+            const a = 0.6 + i * 0.75;
+            const d = new Vector3(Math.cos(a), 0, Math.sin(a));
+            return { pos: c.clone().add(d.multiplyScalar(r)).add(new Vector3(0, (i % 2) * 4 - 2, 0)), rotY: a + Math.PI / 2 };
+          },
+        };
+      }
+    }
+    if (this.dock) {
+      this.dock.host.add(this.charShips);
+      if (state) this.updateCharacterShips(state);
     }
 
     // The ship: docked at its own station, parked at its place, or under way.
@@ -560,6 +598,30 @@ export class CloseScene {
     return hub;
   }
 
+  /** Ships of the people who wait with an offer; rebuilt only when who is here changes. */
+  private updateCharacterShips(state: GameState): void {
+    if (!this.dock) return;
+    const ids = presentCharacters(state, this.opts.rules);
+    const key = ids.join(",");
+    if (key === this.charKey) return;
+    this.charKey = key;
+    for (const c of [...this.charShips.children]) {
+      this.charShips.remove(c);
+      disposeTree(c);
+    }
+    const all = this.opts.rules.characters.map((c) => c.id);
+    for (const id of ids) {
+      const def = characterDef(this.opts.rules, id);
+      if (!def) continue;
+      const ship = buildCharacterShip(def);
+      const { pos, rotY } = this.dock.slot(all.indexOf(id));
+      ship.position.copy(pos);
+      ship.rotation.y = rotY;
+      ship.scale.setScalar(1.8);
+      this.charShips.add(ship);
+    }
+  }
+
   /** Docking port of a station in the coordinates of its place. */
   private portLocal(model: NexusModel): Vector3 {
     model.root.updateMatrix();
@@ -708,7 +770,10 @@ export class CloseScene {
       this.lastSlow = now;
       this.updateCrates(state);
       this.checkDockedWings();
-      if (state) this.updateJumpGate(state);
+      if (state) {
+        this.updateJumpGate(state);
+        this.updateCharacterShips(state);
+      }
     }
     for (const s of this.spin) s.obj.rotation[s.axis] = t * s.speed + (s.obj.userData.base ?? (s.obj.userData.base = s.obj.rotation[s.axis]));
     const dt = Math.min(0.1, (now - this.lastFrame) / 1000);

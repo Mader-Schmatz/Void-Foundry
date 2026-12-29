@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { D, buyModule, characterPerk, dealWith, dealsToNext, deserialize, dismissEvent, jump, jumpTargets, newGame, serialize, stepInbox, stepTrader, takeEvent, trustLevel, type GameState, type InboxItem } from "../src/core";
+import { D, buyModule, characterPerk, dealWith, dealsToNext, deserialize, dismissEvent, presentCharacters, jump, jumpTargets, newGame, serialize, stepInbox, stepTrader, takeEvent, trustLevel, type GameState, type InboxItem } from "../src/core";
 import { characters } from "../src/content/characters";
 import { de } from "../src/content/i18n/de";
 import { rules } from "../src/content/rules";
@@ -111,5 +111,24 @@ describe("characters (M12 step 1+2)", () => {
     expect(trustLevel(j, rules, "henrik")).toBe(2);
     const old = deserialize(readFileSync(new URL("./fixtures/saves/v34.json", import.meta.url), "utf8"));
     expect(old.meta.characters).toEqual({});
+  });
+});
+
+describe("people at the station (M13)", () => {
+  it("everyone with an open offer is there, plus Mara while the trader waits", () => {
+    let s = world();
+    expect(presentCharacters(s, rules)).toEqual([]);
+    s = offer(offer(s, "radioEcho", 0, 901), "oreBuyer", 0, 902);
+    expect(presentCharacters(s, rules)).toEqual(["ilias", "vera"]);
+    s = { ...s, vessel: { ...s.vessel, trader: { arrivedAt: 0, offers: [] } } };
+    expect(presentCharacters(s, rules)).toEqual(["mara", "ilias", "vera"]);
+  });
+  it("an expedition result brings nobody, and a taken offer sends the ship away", () => {
+    let s = world();
+    s = { ...s, inbox: { ...s.inbox, items: [{ id: 1, event: "oreBuyer", arrivedAt: 0, expiresAt: null, amount: 0, seed: 1, loot: { mission: "m", resources: {}, modules: [], stardust: 0, probeDiscount: 0, buff: null, story: null } }] } };
+    expect(presentCharacters(s, rules)).toEqual([]);
+    s = offer(world(), "oreBuyer", 0, 903);
+    s = dismissEvent(s, 903);
+    expect(presentCharacters(s, rules)).toEqual([]);
   });
 });
