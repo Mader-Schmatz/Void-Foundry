@@ -3,7 +3,7 @@ import {
   FEES, STORAGE_KINDS, addContainer, baySlots, bayKeys, baysUsed, buildStation, canAddContainer, canBuildStructure, canFulfil, canRelocateTrade, canUpgradeContainer,
   containerMaxLevel, containersTotal, dockedAt, dockedAtTrade, formatDuration, formatNumber, fulfilContract, acceptContract, canAccept, canCancel, cancelContract, cancelCost, marketPrice, placePriceFactor, relocateTrade, sellAtMarket,
   sellAtStation, serviceRates, setStation, stationAt, stationBlock, stationById, stationCost, stationLimit, stationPrice, storageCost, stationFill, stationProduces, storageFull, storageSlots, stationStacks,
-  storageUnlocked, structureCost, buildShuttle, canBuildShuttle, sunFactor, takeFromStation, tradeBuilt, tradeLevel, upgradeContainer, type Contract, type GameState, type ShipLocation, type StationState, type StructureDef,
+  storageUnlocked, structureCost, characterDef, presentCharacters, buildShuttle, canBuildShuttle, sunFactor, takeFromStation, tradeBuilt, tradeLevel, upgradeContainer, type Contract, type GameState, type ShipLocation, type StationState, type StructureDef,
 } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -262,7 +262,7 @@ const canSeeTrade = (state: GameState, def: StructureDef) => rules.tech.some((n)
 
 // ---------- trade station ----------
 
-const TRADE_TABS = ["overview", "services", "market", "contracts"] as const;
+const TRADE_TABS = ["overview", "interior", "services", "market", "contracts"] as const;
 type TradeTab = (typeof TRADE_TABS)[number];
 
 function TradeWindow({ state }: { state: GameState }) {
@@ -270,12 +270,118 @@ function TradeWindow({ state }: { state: GameState }) {
   const docked = dockedAtTrade(state);
   return (
     <Frame title={`${t("trade.title")} · ${t("structure.level", { level: tradeLevel(state), max: rules.structures.find((s) => s.id === "tradeMetal")?.maxLevel ?? 10 })}`} tabs={TRADE_TABS} tab={tab} setTab={setTab} prefix="nexus.tab">
-      {!docked && tab !== "overview" && tab !== "services" && <p className="notice">{t("trade.dockFirst")}</p>}
+      {!docked && tab !== "overview" && tab !== "services" && tab !== "interior" && <p className="notice">{t("trade.dockFirst")}</p>}
       {tab === "overview" && <TradeOverview state={state} />}
+      {tab === "interior" && <TradeInterior state={state} open={setTab} />}
       {tab === "services" && <Services state={state} />}
       {tab === "market" && <Market state={state} />}
       {tab === "contracts" && <Contracts state={state} />}
     </Frame>
+  );
+}
+
+/**
+ * Cut through the trade station from above, like the 3D model (M13): the drum in the middle holds six rooms, the
+ * docking ring around it has six arms. The visitor shuttles use the first port; at the others lie the ships of
+ * the people who wait with an offer. A room opens its tab.
+ */
+function TradeInterior({ state, open }: { state: GameState; open: (tab: TradeTab) => void }) {
+  const st = state.station;
+  const level = (id: string) => state.structures[id] ?? 0;
+  const onOff = (on: boolean) => t(on ? "trade.room.on" : "trade.room.off");
+  const rooms: { key: string; label: string; value: string; tab: TradeTab }[] = [
+    { key: "metal", label: t("trade.room.metal"), value: t("trade.room.level", { level: level("tradeMetal") }), tab: "overview" },
+    { key: "crystals", label: t("trade.room.crystals"), value: level("tradeCrystals") > 0 ? t("trade.room.level", { level: level("tradeCrystals") }) : t("trade.room.none"), tab: "overview" },
+    { key: "fees", label: t("trade.room.fees"), value: t(`nexus.fee.${st.fee}`), tab: "services" },
+    { key: "fuel", label: t("trade.room.fuel"), value: onOff(st.fuelSales), tab: "services" },
+    { key: "repairs", label: t("trade.room.repairs"), value: onOff(st.repairs), tab: "services" },
+    { key: "market", label: t("nexus.tab.market"), value: t("trade.room.contracts", { n: st.accepted.length }), tab: "market" },
+  ];
+  const here = presentCharacters(state, rules);
+  const all = rules.characters.map((c) => c.id);
+  const C = 210;
+  const ringR = 150;
+  const drumR = 92;
+  const angle = (i: number) => (i / 6) * Math.PI * 2 - Math.PI / 2;
+  const sector = (i: number, r0: number, r1: number) => {
+    const a0 = angle(i) + 0.03, a1 = angle(i + 1) - 0.03;
+    const p = (r: number, a: number) => `${C + Math.cos(a) * r},${C + Math.sin(a) * r}`;
+    return `M${p(r0, a0)} L${p(r1, a0)} A${r1},${r1} 0 0 1 ${p(r1, a1)} L${p(r0, a1)} A${r0},${r0} 0 0 0 ${p(r0, a0)} Z`;
+  };
+  return (
+    <div className="trade-interior">
+      <p className="hint">{t("trade.interiorHelp")}</p>
+      <svg viewBox="-90 -10 600 440" width="520" height="380" className="interior-svg trade-svg">
+        <circle cx={C} cy={C} r={ringR} className="ring" />
+        <circle cx={C} cy={C} r={ringR - 12} className="ring-inner" />
+        {Array.from({ length: 6 }, (_, i) => {
+          const a = angle(i) + Math.PI / 6;
+          return <line key={i} x1={C + Math.cos(a) * drumR} y1={C + Math.sin(a) * drumR} x2={C + Math.cos(a) * (ringR - 12)} y2={C + Math.sin(a) * (ringR - 12)} className="spoke" />;
+        })}
+        {/* Six ports on arms out from the ring; the ships of the people lie at them. */}
+        {Array.from({ length: 6 }, (_, port) => {
+          const a = angle(port) + Math.PI / 6;
+          const x = C + Math.cos(a) * (ringR + 22);
+          const y = C + Math.sin(a) * (ringR + 22);
+          const who = here.find((id) => (all.indexOf(id) + 1) % 6 === port);
+          const def = who ? characterDef(rules, who) : undefined;
+          const shipX = C + Math.cos(a) * (ringR + 40);
+          const shipY = C + Math.sin(a) * (ringR + 40);
+          return (
+            <g key={port}>
+              <line x1={C + Math.cos(a) * ringR} y1={C + Math.sin(a) * ringR} x2={x} y2={y} className="arm" />
+              <circle cx={x} cy={y} r={6} className="port" />
+              {def && (
+                <g transform={`translate(${shipX},${shipY}) rotate(${(a * 180) / Math.PI})`}>
+                  <path d="M-10,-5 L8,-4 L13,0 L8,4 L-10,5 Z" fill={def.portrait.suit} stroke={def.portrait.accent} strokeWidth={1.5} />
+                </g>
+              )}
+              {def && (
+                <text x={C + Math.cos(a) * (ringR + 60)} y={C + Math.sin(a) * (ringR + 60) + 4} className="who" textAnchor={Math.cos(a) < -0.5 ? "end" : Math.cos(a) > 0.5 ? "start" : "middle"}>
+                  {t(def.nameKey)}
+                </text>
+              )}
+              {port === 0 && !def && (
+                <text x={C + Math.cos(a) * (ringR + 50)} y={C + Math.sin(a) * (ringR + 50) + 4} className="who dim" textAnchor="middle">
+                  {t("trade.room.visitors")}
+                </text>
+              )}
+            </g>
+          );
+        })}
+        {rooms.map((r, i) => {
+          const mid = angle(i) + Math.PI / 6;
+          const tx = C + Math.cos(mid) * 58;
+          const ty = C + Math.sin(mid) * 58;
+          return (
+            <g key={r.key} className="room" onClick={() => open(r.tab)}>
+              <path d={sector(i, 24, drumR)} className="room-base" />
+              <text x={tx} y={ty - 2} className="room-label">
+                {r.label}
+              </text>
+              <text x={tx} y={ty + 12} className="room-value">
+                {r.value}
+              </text>
+            </g>
+          );
+        })}
+        <circle cx={C} cy={C} r={22} className="core" />
+      </svg>
+      <div className="trade-docked">
+        <h4>{t("trade.docked")}</h4>
+        {here.length === 0 && <p className="hint">{t("trade.dockedNone")}</p>}
+        {here.map((id) => {
+          const def = characterDef(rules, id)!;
+          return (
+            <div key={id} className="trade-who">
+              <span className="dot" style={{ background: def.portrait.accent }} />
+              <span>{t(def.nameKey)}</span>
+              <span className="hint">{t(def.roleKey)}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

@@ -169,6 +169,40 @@ function Overview({ state }: { state: GameState }) {
 }
 
 /**
+ * Cut through a space station, like the 3D model (M13): a row of round pressure modules on a long truss, the
+ * docking port with its light ring at the back (left), the core node at the front (right), wings at the truss ends.
+ * Each slot sits in a module of its own; ribs mark the joints.
+ */
+function StationHull({ width, slots, slotWidth }: { width: number; slots: number; slotWidth: number }) {
+  const x0 = 100;
+  const x1 = width - 120;
+  const ribs = Array.from({ length: slots + 1 }, (_, i) => x0 + 10 + i * slotWidth);
+  return (
+    <g className="station-hull">
+      {/* Truss above the modules, with diagonal struts. */}
+      <rect x={40} y={16} width={width - 80} height={14} className="truss" />
+      <path d={Array.from({ length: Math.floor((width - 80) / 28) }, (_, i) => `M${40 + i * 28},30 L${54 + i * 28},16 L${68 + i * 28},30`).join(" ")} className="truss-lines" />
+      {/* Solar wings at both ends of the truss, edge on. */}
+      <rect x={14} y={2} width={26} height={42} rx={2} className="wing" />
+      <rect x={width - 40} y={2} width={26} height={42} rx={2} className="wing" />
+      {/* Pressure modules in a row. */}
+      <rect x={x0} y={40} width={x1 - x0} height={160} rx={30} className="hull" />
+      {ribs.map((x) => (
+        <line key={x} x1={x - 4} y1={42} x2={x - 4} y2={198} className="rib" />
+      ))}
+      {/* Docking port: the light ring the ship docks at. */}
+      <rect x={52} y={92} width={50} height={56} rx={10} className="hull" />
+      <ellipse cx={44} cy={120} rx={9} ry={30} className="port-ring" />
+      {/* Core node at the front. */}
+      <circle cx={width - 72} cy={120} r={56} className="hull" />
+      <circle cx={width - 72} cy={120} r={40} className="core-inner" />
+      {/* Hazard stripes along the keel, like on the model. */}
+      <path d={Array.from({ length: Math.floor((x1 - x0 - 40) / 16) }, (_, i) => `M${x0 + 20 + i * 16},200 l8,0 l-6,8 l-8,0 Z`).join(" ")} className="hazard" />
+    </g>
+  );
+}
+
+/**
  * Cut through the ship: the interior slots stand in a row along the truss, from the habitat at the front
  * to the drive section at the back. Click a slot, then another to move or swap it (free).
  */
@@ -198,10 +232,16 @@ export function Interior({ state, base }: { state: GameState; base: BaseId }) {
       <p className="hint">{t(ship ? "interior.help" : "interior.helpStation")}</p>
       <div className="interior-scroll">
         <svg viewBox={`0 0 ${width} ${H}`} width="100%" style={{ maxWidth: width * 1.2 }} className="interior-svg">
-          {/* Hull outline in the proportions of the 3D model: drive at the back (left), truss, habitat at the front (right). */}
-          <path d={`M24,78 L92,64 L112,36 L${width - 150},36 L${width - 62},52 L${width - 18},120 L${width - 62},188 L${width - 150},204 L112,204 L92,176 L24,162 Z`} className="hull" />
-          <rect x={6} y={86} width={24} height={68} rx={6} className="engine" />
-          <text x={62} y={124} className="hull-label">
+          {ship ? (
+            <>
+              {/* Hull outline in the proportions of the 3D model: drive at the back (left), truss, habitat at the front (right). */}
+              <path d={`M24,78 L92,64 L112,36 L${width - 150},36 L${width - 62},52 L${width - 18},120 L${width - 62},188 L${width - 150},204 L112,204 L92,176 L24,162 Z`} className="hull" />
+              <rect x={6} y={86} width={24} height={68} rx={6} className="engine" />
+            </>
+          ) : (
+            <StationHull width={width} slots={keys.length} slotWidth={W} />
+          )}
+          <text x={ship ? 62 : 78} y={124} className="hull-label">
             {t(ship ? "interior.drive" : "interior.dock")}
           </text>
           <text x={width - 72} y={124} className="hull-label">
