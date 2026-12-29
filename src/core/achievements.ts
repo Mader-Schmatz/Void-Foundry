@@ -42,6 +42,43 @@ export function achievementMet(state: GameState, rules: GameRules, c: Achievemen
   }
 }
 
+/** How far an open achievement is: current value and target (both in ms for the energy streak), null for yes/no checks. */
+export function achievementProgress(state: GameState, rules: GameRules, c: AchievementCheck): { value: number; target: number } | null {
+  const p = (value: number, target: number) => ({ value: Math.min(value, target), target });
+  switch (c.kind) {
+    case "drones":
+      return p(rules.generators.filter((g) => g.mining).reduce((a, g) => a + (state.generators[g.id] ?? 0), 0), c.count);
+    case "shipHangarsFull": {
+      const hangars = Object.entries(state.bays).filter(([k, b]) => parseBayKey(k)?.base === "ship" && isHangar(rules, k, b));
+      return p(hangars.filter(([k, b]) => b.level >= maxLevel(rules, k)).length, Math.max(c.min, hangars.length));
+    }
+    case "lifetime":
+      return p(lifetimeTotals(state)[c.resource].toNumber(), c.amount);
+    case "generation":
+      return p(Math.max(1, ...Object.values(state.slotMk)), c.mk);
+    case "energyStreak":
+      return p(state.counters.bestEnergyOkMs, c.ms);
+    case "stations":
+      return p(state.stations.length, c.count);
+    case "allSurveyed":
+      return p(rules.fields.filter((f) => state.fields.scouted.includes(f.id)).length, rules.fields.length);
+    case "count":
+      return p(totalCounts(state)[c.counter], c.amount);
+    case "story":
+      return p(c.ids.filter((id) => state.story.log.some((l) => l.id === id)).length, c.ids.length);
+    case "gate":
+      return c.withModifier && state.modifier === "calm" ? null : p(state.gate.segment, rules.gate.length);
+    case "jumps":
+      return p(state.meta.jumps, c.count);
+    case "claudeSessions":
+      return p(state.claude.totals.sessions, c.count);
+    case "claudeDays":
+      return p(state.claude.activeDays, c.days);
+    default:
+      return null;
+  }
+}
+
 /** Earns every achievement whose check now holds (cheap checks; runs once per step, offline included). */
 export function checkAchievements(state: GameState, rules: GameRules, nowMs: number): GameState {
   const have = state.meta.achievements;

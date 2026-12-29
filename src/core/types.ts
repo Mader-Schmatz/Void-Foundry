@@ -429,6 +429,10 @@ export interface SystemRecord {
   stardust: number;
   /** Time of the jump. */
   at: number;
+  /** Play time in that system, its modifier and difficulty (v34; missing for older records). */
+  playMs?: number;
+  modifier?: string;
+  difficulty?: Difficulty;
 }
 
 export interface LifetimeCounters {

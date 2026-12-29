@@ -46,7 +46,7 @@ describe("jump (R3, C5, C10, R20)", () => {
     expect(j.meta.stardust).toBe(sd);
     expect(j.meta.stardustTotal).toBe(sd);
     expect(j.meta.jumps).toBe(1);
-    expect(j.meta.systems).toEqual([{ seed: s.systemSeed, value, stardust: sd, at: 1000 }]);
+    expect(j.meta.systems).toEqual([{ seed: s.systemSeed, value, stardust: sd, at: 1000, playMs: 3 * 3_600_000, modifier: s.modifier, difficulty: s.difficulty }]);
     expect(j.meta.lifetime.playMs).toBe(3 * 3_600_000);
     expect(j.meta.lifetime.credits.toNumber()).toBe(2e6);
     expect(j.systemSeed).toBe(tg.seed);

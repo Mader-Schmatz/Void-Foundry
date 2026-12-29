@@ -70,3 +70,26 @@ describe("achievements (M11 step 3)", () => {
     expect(achievementBonus(r.state, rules, "production")).toBeLessThanOrEqual(0.1);
   });
 });
+
+describe("statistics redesign (2026-12-29)", () => {
+  it("open achievements show their progress; yes/no checks have none", async () => {
+    const { achievementProgress } = await import("../src/core");
+    const s = { ...newGame(0, 0, 5, "alpha"), generators: { miningDrone: 32 } };
+    const swarm = achievements.find((a) => a.id === "swarm")!;
+    expect(achievementProgress(s, rules, swarm.check)).toEqual({ value: 32, target: 50 });
+    const zone = achievements.find((a) => a.id === "dangerZone")!;
+    expect(achievementProgress(s, rules, zone.check)).toBeNull();
+    const many = { ...s, generators: { miningDrone: 80 } };
+    expect(achievementProgress(many, rules, swarm.check)).toEqual({ value: 50, target: 50 });
+  });
+
+  it("system records keep play time, modifier and difficulty; v33 records load without them", () => {
+    const s0 = newGame(0, 0, 5, "alpha");
+    const done = { ...s0, gate: { segment: rules.gate.length, delivered: { metal: 0, crystals: 0, credits: 0 } }, stats: { ...s0.stats, playMs: 7_200_000 } };
+    const j = jump(done, rules, jumpTargets(done, rules)[0]!, "hard", 0);
+    expect(j.meta.systems[0]).toMatchObject({ playMs: 7_200_000, modifier: "calm", difficulty: "normal" });
+    expect(deserialize(serialize(j, 0)).meta.systems).toEqual(j.meta.systems);
+    const old = deserialize(readFileSync(new URL("./fixtures/saves/v33.json", import.meta.url), "utf8"));
+    expect(old.meta.systems).toEqual([]);
+  });
+});

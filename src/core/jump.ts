@@ -50,7 +50,7 @@ export function jump(state: GameState, rules: GameRules, target: JumpTarget, dif
     stardust: state.meta.stardust + stardust,
     stardustTotal: state.meta.stardustTotal + stardust,
     jumps: state.meta.jumps + 1,
-    systems: [...state.meta.systems, { seed: state.systemSeed, value, stardust, at: nowMs }],
+    systems: [...state.meta.systems, { seed: state.systemSeed, value, stardust, at: nowMs, playMs: state.stats.playMs, modifier: state.modifier, difficulty: state.difficulty }],
     lifetime: lifetimeTotals(state),
   };
   return withStartPerks({

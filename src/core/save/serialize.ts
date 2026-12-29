@@ -12,7 +12,7 @@ import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
 interface SaveV33 {
-  version: 33;
+  version: 34;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -238,7 +238,19 @@ function parseMeta(value: unknown): MetaState {
   const dec = (k: string) => parseDecimal(l[k] ?? "0", `meta.lifetime.${k}`).max(0);
   const systems = Array.isArray(value.systems)
     ? value.systems.flatMap((x: unknown) =>
-        isRecord(x) && typeof x.seed === "number" ? [{ seed: x.seed, value: nonNegative(x.value), stardust: nonNegative(x.stardust), at: nonNegative(x.at) }] : [],
+        isRecord(x) && typeof x.seed === "number"
+          ? [<SystemRecord>
+              {
+                seed: x.seed,
+                value: nonNegative(x.value),
+                stardust: nonNegative(x.stardust),
+                at: nonNegative(x.at),
+                ...(typeof x.playMs === "number" ? { playMs: nonNegative(x.playMs) } : {}),
+                ...(typeof x.modifier === "string" ? { modifier: x.modifier } : {}),
+                ...(x.difficulty === "easy" || x.difficulty === "normal" || x.difficulty === "hard" ? { difficulty: x.difficulty } : {}),
+              },
+            ]
+          : [],
       )
     : [];
   const stardustTotal = Math.floor(nonNegative(value.stardustTotal));

@@ -150,6 +150,7 @@ Bekannt aus dem Bot: Credits stapeln sich ab Stunde 2 (über 1 Mio., großteils 
 - [x] 24 Achievements als Daten in `src/content/achievements.ts`, Prüfung einmal pro Step (offline mit), gespeichert in `meta` und damit über den Sprung (Save v33). Alte Saves bekommen beim ersten Step, was sie schon erfüllen. Boni addieren sich (alle zusammen +35 %) und wirken auf Produktion, Erz, Metall, Kristalle, Credits, Solar, Gebühren oder Sternenstaub
 - [x] Reiter „Erfolge“ im Statistik-Fenster, Zähler am Statistik-Knopf für neue, ruhige Zeile im Logbuch (kein Popup)
 - [x] Tests: Tages-Eimer, Ansichten, Zähler, Save-Rundlauf und Fixtures v31/v32, Boni, Sprung; Ablauf: ein erster Lauf (4 h) bringt beim Bot 10 Achievements, über 10 Sprünge bleiben alle Boni unter +40 % und „< 1e15/s“ hält. Der Step kostet mit Prüfung etwa 0,02 ms mehr (0,10 statt 0,08 ms)
+- [x] Statistik-Fenster neu gestaltet nach Julians Antworten (2026-12-29): Skill-Tree-Größe, vier Kacheln oben mit Symbolen und Farben; Spiel in Gruppen, „gesamt“ erst nach dem ersten Sprung, Liste der Systeme (Save v34: Spielzeit, Besonderheit, Schwierigkeit pro System); Coding mit Zeiten oben, Tokens aufklappbar, Kalender mit einem Kästchen pro Tag; Erfolge als Abzeichen mit Fortschritt und Filter
 - Bekannt: Die Zeiten „arbeitet“ und „wartet“ zählen nur, solange das Spiel läuft. „Fremdes Licht“ zählt erst ab v33, frühere Tore in Systemen mit Modifikator nicht rückwirkend.
 
 ## Offene Punkte
