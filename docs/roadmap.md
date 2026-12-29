@@ -400,7 +400,7 @@ Vertrauen und kennengelernte Figuren überleben den Sprung (sie sind Personen, k
 
 **Schritte, endgültig:** 1 Figuren-Mechanik (v35) · 2 sechs Figuren als Daten, bestehende Angebote umziehen · 3 Legierung mit Gießerei, Henriks Verkauf, Mk IV und späten Upgrades (v36) · 4 Reiter „Kontakte“ im Eingang mit Porträts · 5 Story-Einträge · 6 Tests, Bot, Doku.
 
-### 0.9 Plan für M13 – Optik und 3D (Vorschlag vom 2026-12-29)
+### 0.9 Plan für M13 – Optik und 3D (vom 2026-12-29, freigegeben)
 
 > Zweites der drei Pakete, die Julian am 2026-12-29 bestellt hat. Grundlage ist Abschnitt 8 „Optik und 3D“. Regel 5 gilt: alles ruhig, nichts blinkt, Animationen nur kurz und nur nach einer Aktion des Spielers. Der Core bleibt unverändert, alles passiert in `src/ui/` (Ausnahme: Schiffsfarben brauchen einen Save-Eintrag).
 
@@ -418,7 +418,7 @@ Vertrauen und kennengelernte Figuren überleben den Sprung (sie sind Personen, k
 
 **Hinweis:** 3D lässt sich hier nur eingeschränkt prüfen (Screenshots ohne echte Grafikkarte). Die Abnahme passiert auf deinem PC, sobald du zu Hause bist; bis dahin schicke ich Screenshots.
 
-**Offene Fragen** stehen auf Karten an Julian (2026-12-29): Umfang, woher die Farben kommen, Animationen.
+**Julians Antworten (2026-12-29):** Vorschlag **plus Innenräume** von Raumstation und Handelsstation (neuer Schritt 5, Test am PC wird Schritt 6); Lackierungen kommen aus dem **Sternenstaub-Laden** (einmal gekauft, für immer); Animationen **dezent und abschaltbar**.
 
 ## 1. Bestandsaufnahme
 
