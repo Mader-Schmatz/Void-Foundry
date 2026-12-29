@@ -3,7 +3,7 @@ import {
   FEES, STORAGE_KINDS, addContainer, baySlots, bayKeys, baysUsed, buildStation, canAddContainer, canBuildStructure, canFulfil, canRelocateTrade, canUpgradeContainer,
   containerMaxLevel, containersTotal, dockedAt, dockedAtTrade, formatDuration, formatNumber, fulfilContract, acceptContract, canAccept, canCancel, cancelContract, cancelCost, marketPrice, placePriceFactor, relocateTrade, sellAtMarket,
   sellAtStation, serviceRates, setStation, stationAt, stationBlock, stationById, stationCost, stationLimit, stationPrice, storageCost, stationFill, stationProduces, storageFull, storageSlots, stationStacks,
-  storageUnlocked, structureCost, characterDef, presentCharacters, buyConcession, canBuyConcession, concessionBonus, concessionCost, buildShuttle, canBuildShuttle, sunFactor, takeFromStation, tradeBuilt, tradeLevel, upgradeContainer, type Contract, type GameState, type ShipLocation, type StationState, type StructureDef,
+  storageUnlocked, structureCost, characterDef, presentCharacters, buyConcession, canBuyConcession, buyCrystals, crystalPacketPrice, concessionBonus, concessionCost, buildShuttle, canBuildShuttle, sunFactor, takeFromStation, tradeBuilt, tradeLevel, upgradeContainer, type Contract, type GameState, type ShipLocation, type StationState, type StructureDef,
 } from "../core";
 import { rules } from "../content/rules";
 import { t } from "../content/i18n";
@@ -526,6 +526,19 @@ function Market({ state }: { state: GameState }) {
           </div>
         );
       })}
+      <div className="settings-row">
+        <div>
+          <div>{t("market.buyCrystals", { packet: rules.station.crystalBuy.packet, price: formatNumber(crystalPacketPrice(state, rules, now)) })}</div>
+          <div className="hint">{t("market.buyCrystals.help", { hours: rules.station.crystalBuy.halfLifeHours })}</div>
+        </div>
+        <div className="sell-row">
+          {[1, 10].map((n) => (
+            <button key={n} disabled={!docked || state.resources.credits.lt(crystalPacketPrice(state, rules, now))} onClick={() => update((s) => buyCrystals(s, rules, n, Date.now()))}>
+              {t("market.buy", { amount: formatNumber(n * rules.station.crystalBuy.packet) })}
+            </button>
+          ))}
+        </div>
+      </div>
     </>
   );
 }

@@ -695,6 +695,8 @@ export interface StationState {
   accepted: Contract[];
   /** Counter for contract ids and their seeds. */
   nextContract: number;
+  /** Crystal purchases at the market (M14): demand pushes the price up and fades with game time. */
+  crystalDemand: { value: number; at: number };
 }
 
 export interface BayBalance {
@@ -727,6 +729,11 @@ export interface StationBalance {
   repair: { metal: number; credits: number };
   rentPerSlotSecond: number;
   market: { metal: number; crystals: number; swing: number };
+  /**
+   * Buying crystals (M14): base price per crystal, packet size, demand added per packet (price x (1+demand)^2),
+   * half-life of the demand in hours.
+   */
+  crystalBuy: { price: number; packet: number; demandPerPacket: number; halfLifeHours: number };
   /**
    * offers: open offers at a time; hours: accept window of an offer; maxAccepted: contracts held at once;
    * cancel costs cancelShare of the reward value (cores valued at coreValue credits each), at least cancelMin.

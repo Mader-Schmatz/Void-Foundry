@@ -16,7 +16,7 @@ import { beltMid, locationRadius } from "./sun";
 import { isHangar, parseBayKey, stationById, systemOf, targetYield } from "./bays";
 import type { Contract, FeeLevel, GameRules, GameState, ResourceId, ShipLocation, SpaceStation, StationContainer, StationState, StorageItem, StorageKind } from "./types";
 
-export const newStation = (): StationState => ({ fee: "mid", fuelSales: true, repairs: true, rent: false, visits: 0, contracts: [], accepted: [], nextContract: 1 });
+export const newStation = (): StationState => ({ fee: "mid", fuelSales: true, repairs: true, rent: false, visits: 0, contracts: [], accepted: [], nextContract: 1, crystalDemand: { value: 0, at: 0 } });
 
 // ---------- cargo hold ----------
 
@@ -365,6 +365,38 @@ export function sellAtMarket(state: GameState, rules: GameRules, item: "metal" |
   if (amount <= 0) return state;
   const credits = amount * marketPrice(state, rules, item, nowMs);
   return earned({ ...state, resources: { ...state.resources, [item]: state.resources[item].sub(amount), credits: state.resources.credits.add(credits) } }, credits);
+}
+
+/** Demand for bought crystals right now: it halves every halfLifeHours of game time. */
+export function crystalDemand(state: GameState, rules: GameRules, nowMs: number): number {
+  const d = state.station.crystalDemand;
+  const hours = Math.max(0, nowMs - d.at) / 3_600_000;
+  return d.value * 0.5 ** (hours / rules.station.crystalBuy.halfLifeHours);
+}
+
+/** Price of the next packet of crystals (M14): rises with every packet, falls again over hours (no hurry). */
+export function crystalPacketPrice(state: GameState, rules: GameRules, nowMs: number): number {
+  const b = rules.station.crystalBuy;
+  return Math.round(b.packet * b.price * (1 + crystalDemand(state, rules, nowMs)) ** 2);
+}
+
+/** Buys up to `packets` packets of crystals at the market, as many as the credits pay for. Needs to be docked. */
+export function buyCrystals(state: GameState, rules: GameRules, packets: number, nowMs: number): GameState {
+  if (!dockedAtTrade(state)) return state;
+  const b = rules.station.crystalBuy;
+  let s = { ...state, station: { ...state.station, crystalDemand: { value: crystalDemand(state, rules, nowMs), at: nowMs } } };
+  let bought = 0;
+  for (let i = 0; i < packets; i++) {
+    const price = crystalPacketPrice(s, rules, nowMs);
+    if (s.resources.credits.lt(price)) break;
+    s = {
+      ...s,
+      resources: { ...s.resources, credits: s.resources.credits.sub(price), crystals: s.resources.crystals.add(b.packet) },
+      station: { ...s.station, crystalDemand: { value: s.station.crystalDemand.value + b.demandPerPacket, at: nowMs } },
+    };
+    bought++;
+  }
+  return bought > 0 ? s : state;
 }
 
 const REF_PRICE: Record<Contract["resource"], number> = { ore: 1, metal: 5, crystals: 60 };

@@ -12,7 +12,7 @@ import { MODULE_CATEGORIES, RARITIES, newVessel } from "../vessel";
 
 /** On-disk shape of the current version. Decimal values are stored as strings. */
 interface SaveV33 {
-  version: 38;
+  version: 39;
   savedAt: number;
   lastTickAt: number;
   resources: Record<ResourceId, string>;
@@ -464,6 +464,7 @@ function parseStationState(value: unknown): StationState {
     contracts,
     accepted,
     nextContract: typeof value.nextContract === "number" && value.nextContract >= 1 ? Math.floor(value.nextContract) : d.nextContract,
+    crystalDemand: isRecord(value.crystalDemand) ? { value: num(value.crystalDemand.value), at: num(value.crystalDemand.at) } : d.crystalDemand,
   };
 }
 

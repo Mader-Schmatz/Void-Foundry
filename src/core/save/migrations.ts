@@ -1,7 +1,7 @@
 import { hashSeed } from "../rng";
 
 /** Current savegame format version. Every format change bumps this and adds a migration below. */
-export const SAVE_VERSION = 38;
+export const SAVE_VERSION = 39;
 
 type RawSave = Record<string, unknown>;
 
@@ -174,6 +174,11 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   },
   // v38: Aurex concessions (M14), none bought yet.
   37: (save) => ({ ...save, concessions: 0 }),
+  // v39: crystal purchases at the market (M14), no demand yet.
+  38: (save) => {
+    const station = typeof save.station === "object" && save.station ? save.station : {};
+    return { ...save, station: { ...station, crystalDemand: { value: 0, at: 0 } } };
+  },
   7: (save) => ({ ...save, settings: { ...(typeof save.settings === "object" && save.settings ? save.settings : {}), maxFps: 15, throttleBackground: true } }),
 };
 
