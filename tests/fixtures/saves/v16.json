@@ -1,0 +1,300 @@
+{
+ "version": 16,
+ "savedAt": 1800005400000,
+ "lastTickAt": 1800005400000,
+ "resources": {
+  "ore": "192216.796875",
+  "metal": "12817.463998779873",
+  "crystals": "0",
+  "credits": "7986.526867786068",
+  "computeCores": "0"
+ },
+ "generators": {
+  "miningDrone": 60,
+  "refinery": 30,
+  "solarArray": 34,
+  "heavyDrone": 36
+ },
+ "stats": {
+  "producedOre": "2074006.5",
+  "producedMetal": "188766.39682740415"
+ },
+ "claude": {
+  "day": "",
+  "dayRawCores": 0,
+  "dayToolCalls": 0,
+  "dayCores": 0,
+  "sessions": {},
+  "totals": {
+   "tokens": {
+    "input": 0,
+    "output": 0,
+    "cacheRead": 0,
+    "cacheCreation": 0
+   },
+   "toolCalls": 0,
+   "sessions": 0,
+   "cores": 0
+  }
+ },
+ "settings": {
+  "notifyWhenWaiting": false,
+  "maxFps": 60,
+  "throttleBackground": true,
+  "textureQuality": "medium"
+ },
+ "systemSeed": 12345,
+ "fields": {
+  "scouted": [
+   "alpha"
+  ],
+  "active": "alpha",
+  "scouting": null
+ },
+ "story": {
+  "introSeen": false,
+  "log": [],
+  "read": 0
+ },
+ "structures": {
+  "solarRing": 1,
+  "tradeMetal": 9,
+  "segment": 3,
+  "cargoHold": 9,
+  "tradeCrystals": 3
+ },
+ "upgrades": [
+  "droneFirmware",
+  "smelterPatent",
+  "longRangeRelay",
+  "layoutOptimizer",
+  "aurexContacts"
+ ],
+ "planets": {},
+ "tech": {
+  "unlocked": [
+   "miningDrone",
+   "solarArray",
+   "refinery",
+   "powerNode",
+   "heavyDrone",
+   "cargo",
+   "solarRing",
+   "nexus",
+   "storageSimple",
+   "tradeMetal",
+   "segment",
+   "droneFirmware",
+   "droneRange1",
+   "stationBuild1",
+   "storageComplex",
+   "smelterPatent",
+   "tradeCrystals",
+   "longRangeRelay",
+   "layoutOptimizer",
+   "aurexContacts"
+  ],
+  "probe": null
+ },
+ "difficulty": "normal",
+ "ship": {
+  "at": "field:alpha",
+  "travel": null
+ },
+ "storages": {},
+ "bays": {
+  "ship:slot:0": {
+   "kind": "miningDrone",
+   "level": 10,
+   "target": "field:alpha"
+  },
+  "ship:slot:1": {
+   "kind": "refinery",
+   "level": 10,
+   "target": null
+  },
+  "ship:solar:0": {
+   "kind": "solarArray",
+   "level": 6,
+   "target": null
+  },
+  "ship:slot:2": {
+   "kind": "miningDrone",
+   "level": 10,
+   "target": "field:alpha"
+  },
+  "ship:slot:3": {
+   "kind": "heavyDrone",
+   "level": 10,
+   "target": "field:alpha"
+  },
+  "s1:solar:0": {
+   "kind": "solarArray",
+   "level": 10,
+   "target": null
+  },
+  "s1:slot:0": {
+   "kind": "heavyDrone",
+   "level": 10,
+   "target": "field:alpha"
+  },
+  "s1:slot:1": {
+   "kind": "miningDrone",
+   "level": 10,
+   "target": "field:alpha"
+  },
+  "ship:slot:4": {
+   "kind": "refinery",
+   "level": 10,
+   "target": null
+  },
+  "s1:slot:2": {
+   "kind": "miningDrone",
+   "level": 10,
+   "target": "field:alpha"
+  },
+  "s1:slot:3": {
+   "kind": "miningDrone",
+   "level": 10,
+   "target": "field:alpha"
+  },
+  "s1:solar:1": {
+   "kind": "solarArray",
+   "level": 10,
+   "target": null
+  },
+  "s1:slot:4": {
+   "kind": "heavyDrone",
+   "level": 10,
+   "target": "field:alpha"
+  },
+  "ship:slot:5": {
+   "kind": "refinery",
+   "level": 10,
+   "target": null
+  },
+  "ship:slot:6": {
+   "kind": "miningDrone",
+   "level": 10,
+   "target": "field:alpha"
+  },
+  "s1:solar:2": {
+   "kind": "solarArray",
+   "level": 8,
+   "target": null
+  },
+  "ship:slot:7": {
+   "kind": "heavyDrone",
+   "level": 6,
+   "target": "field:alpha"
+  }
+ },
+ "depot": {},
+ "vessel": {
+  "hull": 1,
+  "modules": [],
+  "cargo": [],
+  "trader": {
+   "arrivedAt": 1800002760000,
+   "offers": [
+    {
+     "key": "trader:1800002760000:0",
+     "category": "hull",
+     "rarity": "common",
+     "price": 2000
+    },
+    {
+     "key": "trader:1800002760000:1",
+     "category": "defense",
+     "rarity": "common",
+     "price": 2000
+    },
+    {
+     "key": "trader:1800002760000:2",
+     "category": "defense",
+     "rarity": "common",
+     "price": 2000
+    }
+   ]
+  },
+  "nextTraderAt": 1800002760000,
+  "nextId": 1,
+  "bought": []
+ },
+ "stations": [
+  {
+   "id": "s1",
+   "at": "field:alpha",
+   "containers": [
+    {
+     "kind": "simple",
+     "level": 1,
+     "slots": [
+      {
+       "item": "ore",
+       "amount": 982
+      },
+      {
+       "item": "ore",
+       "amount": 1000
+      },
+      {
+       "item": "ore",
+       "amount": 1000
+      },
+      {
+       "item": "ore",
+       "amount": 1000
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "trade": {
+  "at": "field:alpha"
+ },
+ "station": {
+  "fee": "mid",
+  "fuelSales": true,
+  "repairs": true,
+  "rent": false,
+  "visits": 48.69999999999996,
+  "contracts": [
+   {
+    "id": 1,
+    "from": "aurex",
+    "resource": "ore",
+    "amount": 440,
+    "reward": {
+     "resource": "computeCores",
+     "amount": 14
+    },
+    "expiresAt": 1800009109168.9863
+   },
+   {
+    "id": 3,
+    "from": "aurex",
+    "resource": "crystals",
+    "amount": 3,
+    "reward": {
+     "resource": "computeCores",
+     "amount": 43
+    },
+    "expiresAt": 1800009655433.5742
+   },
+   {
+    "id": 6,
+    "from": "aurex",
+    "resource": "metal",
+    "amount": 170,
+    "reward": {
+     "resource": "computeCores",
+     "amount": 22
+    },
+    "expiresAt": 1800007165925.6824
+   }
+  ],
+  "nextContract": 7
+ }
+}
